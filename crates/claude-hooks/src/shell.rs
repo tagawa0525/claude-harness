@@ -207,12 +207,10 @@ pub struct Cmd {
 }
 
 /// 原文の範囲のバックスラッシュを、bash がどこで読むか（[`Shell::literal_at`]）
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Literal {
     /// 二重引用符の文字列の地の文（展開とコマンド置換の外）
     DoubleQuoted,
-    /// ヒアドキュメントの本文の地の文（展開とコマンド置換の外。区切りを引用したかは見ない）。値は木の本文の範囲
-    HeredocBody(std::ops::Range<usize>),
     /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき
     Other,
 }
@@ -266,30 +264,9 @@ impl Shell {
         shell
     }
 
-    /// 解析した原文。[`Shell::heredocs`] のうち、トップレベルのもの（`bash -c` などの文字列の中のものでない）の
-    /// `line` と `rest` は、この文字列の中を指す
+    /// 解析した原文
     pub fn src(&self) -> &str {
         &self.src
-    }
-
-    /// 木の中のヒアドキュメント（`heredoc_redirect`）の数。本文の中のものも数える（[`Shell::heredocs`] は数えない）
-    pub fn heredoc_redirect_count(&self) -> usize {
-        let mut cursor = self.tree.root_node().walk();
-        let mut count = 0;
-        loop {
-            count += usize::from(cursor.node().kind() == "heredoc_redirect");
-            if cursor.goto_first_child() || cursor.goto_next_sibling() {
-                continue;
-            }
-            loop {
-                if !cursor.goto_parent() {
-                    return count;
-                }
-                if cursor.goto_next_sibling() {
-                    break;
-                }
-            }
-        }
     }
 
     /// 原文の range を含む最も小さいノードから、そこを bash がどこで読むかを決める。木に構文の誤りがあれば
@@ -304,10 +281,6 @@ impl Shell {
         };
         match (node.kind(), node.parent().map(|p| p.kind())) {
             ("string_content", Some("string")) => Literal::DoubleQuoted,
-            ("heredoc_body", _) => Literal::HeredocBody(node.byte_range()),
-            ("heredoc_content", Some("heredoc_body")) => {
-                Literal::HeredocBody(node.parent().map_or(node.byte_range(), |p| p.byte_range()))
-            }
             _ => Literal::Other,
         }
     }

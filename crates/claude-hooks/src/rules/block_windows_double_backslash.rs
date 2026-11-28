@@ -6,19 +6,15 @@
 //! （`<<'EOF'`）、引用符なしのヒアドキュメント、`python -c`、単引用符の引数のどれでも書き換わる。Windows のパスを含む
 //! Python の文字列（`'C:\\Users'` が `'C:\Users'` になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れる。
 //!
-//! 止めるのは、書き換えで bash の結果が変わる並びだけ。1 つだけのバックスラッシュと `"` の直前の並びは書き換わらない。
-//! 二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文（展開とコマンド置換の外）の、ちょうど 2 つの並びは、
-//! bash が特別に読む文字（`$`、`` ` ``、改行。Git Bash が落とす CR も）の前でなければ、1 つにされても bash が同じ 1 つにするので通す
-//! （`grep "foo\\|bar"`）。地の文かは tree-sitter の木で決め（`Shell::literal_at`）、木に構文の誤りがあるときと、
-//! ヒアドキュメントの本文が bash の読む本文（`Shell::heredocs`）と合わないとき、本文が重なるとき、本文の中のコマンド
-//! 置換とバッククォートの中（その中の二重引用符の文字列も）は通さない。手で引用を追う走査にしない（#437 の採らなかった
-//! 案）。引用符の外のコマンド置換とバッククォートの中の二重引用符の文字列は地の文に数える（そこでも bash は 2 つを
-//! 1 つにし、ほかのバックスラッシュを残す）。コメントは 2 つでも止める（tree-sitter は
-//! エスケープした空白の後の `#` をコメントと読む）。バックスラッシュと改行（行の継続）がどこかにあれば、どの並びも通さない
-//! （bash は行をつなぐが、tree-sitter と `Shell::heredocs` はつながない）。
-//! Windows でない機械では止めない（Linux の Bash ツールは確かめていない）。エスケープは置かない（止めるときは、
-//! 書いたとおりに届かないことが決まっている）。止めずに入力を書き換えて並びを倍にしない（hook の後の書き換えは、
-//! Bash ツールの公開されない挙動に頼る。直ると、倍にした並びがそのまま届いて壊れる。#437）
+//! 書き換わる並びは止める。通すのは、二重引用符の文字列の地の文（展開とコマンド置換の中のものでない。tree-sitter の
+//! 木で決める。`Shell::literal_at`）の、ちょうど 2 つで、bash が特別に読む文字（`$`、`` ` ``、改行）の前でないもの
+//! だけ（`grep "foo\\|bar"`。1 つにされても bash が同じ 1 つにする）。コマンドに構文の誤り、ヒアドキュメント（`<<`）、
+//! `#`、CR、行の継続（バックスラッシュと改行）のどれかがあれば、それも通さない: そこで tree-sitter の引用の範囲は
+//! bash と食い違う（区切りの中の `\`、エスケープした空白の後の `#`、Git Bash が落とす CR、bash がつなぐ行。引用符
+//! なしのヒアドキュメントの本文も同じ理由で通さない。試して捨てた読み方は #437）。Windows でない機械では止めない
+//! （Linux の Bash ツールは確かめていない）。エスケープは置かない（止めるときは、書いたとおりに届かないことが
+//! 決まっている）。止めずに入力を書き換えて並びを倍にしない（hook の後の書き換えは、Bash ツールの公開されない挙動に
+//! 頼る。直ると、倍にした並びがそのまま届いて壊れる。#437）
 
 use std::ops::Range;
 
@@ -43,104 +39,37 @@ impl Rule for BlockWindowsDoubleBackslash {
     }
 }
 
-/// bash が読むヒアドキュメントの本文 1 つの、原文の中の位置
-struct Body {
-    /// 本文（閉じの行を除く）
-    text: Range<usize>,
-    /// 区切りを引用したか（本文を bash が読まない）
-    quoted: bool,
-}
-
-/// 原文の中の位置を決められるヒアドキュメントの本文。`bash -c` の文字列の中のもの（位置が原文の外）は除く
-fn heredoc_bodies(shell: &Shell) -> Vec<Body> {
-    let src = shell.src();
-    let base = src.as_ptr() as usize;
-    // 文字列の全体が原文の中にあるときだけ位置にする（隣の割り当ての文字列を原文の終わりと取り違えない）
-    let offset = |s: &str| {
-        (s.as_ptr() as usize)
-            .checked_sub(base)
-            .filter(|o| *o < src.len() && o + s.len() <= src.len())
-    };
-    shell
-        .heredocs()
-        .iter()
-        .filter_map(|span| {
-            let line = offset(span.line)?;
-            // 閉じの行で終わるコマンド（末尾の改行が無い）の rest は、原文の外の空の文字列
-            let resume = if span.rest.is_empty() {
-                src.len()
-            } else {
-                offset(span.rest)?
-            };
-            let start = (line + span.line.len() + 1).min(resume);
-            // 閉じの行の始まり（その前の改行の次）。閉じの行が多バイトの文字で終わりうるので、バイトで探す
-            let end = src.as_bytes()[..resume.saturating_sub(1)]
-                .iter()
-                .rposition(|b| *b == b'\n')
-                .map_or(start, |i| i + 1)
-                .max(start);
-            Some(Body {
-                text: start..end,
-                quoted: span.heredoc.quoted,
-            })
-        })
-        .collect()
-}
-
-/// bash が二重引用符の中と引用符なしのヒアドキュメントで、バックスラッシュの後ろを特別に読む文字（`"` は書き換わらない
-/// ので除く）。None はコマンドの終わり。CR は、Git Bash が落とすので、後ろの改行か `"` の前と同じに数える
+/// bash が二重引用符の中で、バックスラッシュの後ろを特別に読む文字（`"` は書き換わらないので除く）。None はコマンドの
+/// 終わり
 fn special_after_backslash(c: Option<u8>) -> bool {
-    matches!(c, None | Some(b'$' | b'`' | b'\n' | b'\r'))
+    matches!(c, None | Some(b'$' | b'`' | b'\n'))
+}
+
+/// tree-sitter の引用の範囲が bash と食い違いうる構文（ヒアドキュメント、`#`、CR、行の継続）があるか
+fn quoting_may_be_misread(src: &[u8]) -> bool {
+    src.windows(2).any(|w| w == b"<<" || w == b"\\\n")
+        || src.iter().any(|b| matches!(b, b'#' | b'\r'))
 }
 
 /// Windows の Bash ツールの書き換えで、bash の結果が変わる並びがあるか
 fn changes_result(shell: &Shell) -> bool {
-    let runs = runs(shell.src().as_bytes());
-    // ほとんどのコマンドは書き換わる並びを持たないので、ヒアドキュメントの本文は並びがあるときだけ読む
+    let src = shell.src().as_bytes();
+    let runs = runs(src);
     if runs.is_empty() {
         return false;
     }
-    // bash はバックスラッシュと改行を消して行をつなぐ（閉じの行、`$(`、`${` がつながる）が、tree-sitter と
-    // Shell::heredocs はつながないので、木の引用の範囲は bash と食い違いうる。どこにあってもどの並びも通さない
-    let src = shell.src().as_bytes();
-    if src.windows(2).any(|w| w == b"\\\n") || src.windows(3).any(|w| w == b"\\\r\n") {
-        return true;
-    }
-    let bodies = heredoc_bodies(shell);
-    // 木のヒアドキュメントに bash の読む本文の決まらないもの（tree-sitter だけが閉じと読む行、本文の中の入れ子）が
-    // あると、木の引用の範囲は bash と食い違いうるので、どの並びも通さない
-    if shell.heredoc_redirect_count() != bodies.len() {
+    if quoting_may_be_misread(src) {
         return true;
     }
     runs.into_iter()
-        .any(|(at, n, next)| !same_after_rewrite(shell, &bodies, at..at + n, next))
+        .any(|(at, n, next)| !same_after_rewrite(shell, at..at + n, next))
 }
 
-/// 書き換わる並び（at..at+n。次の文字は next）を 1 つにされても、bash が同じ結果にするか
-fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: Option<u8>) -> bool {
-    if run.len() != 2 || special_after_backslash(next) {
-        return false;
-    }
-    // bash の読む本文が 2 つ以上重なれば（tree-sitter が `EOF ` の行で先に閉じ、後ろを別のヒアドキュメントと読んだ）、
-    // 内側は bash には外側の本文の文字で、木の読み方は bash と食い違うので通さない
-    let mut containing = bodies.iter().filter(|b| b.text.contains(&run.start));
-    let body = containing.next();
-    if containing.next().is_some() || body.is_some_and(|b| b.quoted) {
-        return false;
-    }
-    match (shell.literal_at(run.clone()), body) {
-        (Literal::DoubleQuoted, None) => true,
-        // 木の本文が bash の読む本文と同じところから始まるときだけ。tree-sitter は本文の最初の空白と空の行を本文に
-        // 入れないので、その間が空白だけなら同じ本文
-        (Literal::HeredocBody(tree_body), Some(body)) => {
-            tree_body.start >= body.text.start
-                && shell.src().as_bytes()[body.text.start..tree_body.start]
-                    .iter()
-                    .all(u8::is_ascii_whitespace)
-                && run.end <= body.text.end
-        }
-        _ => false,
-    }
+/// 書き換わる並び（次の文字は next）を 1 つにされても、bash が同じ結果にするか
+fn same_after_rewrite(shell: &Shell, run: Range<usize>, next: Option<u8>) -> bool {
+    run.len() == 2
+        && !special_after_backslash(next)
+        && shell.literal_at(run) == Literal::DoubleQuoted
 }
 
 /// Bash ツールが書き換える並び（2 つ以上で、`"` の直前でない）の（位置, 長さ, 次の文字）
@@ -162,7 +91,7 @@ fn runs(src: &[u8]) -> Vec<(usize, usize, Option<u8>)> {
     found
 }
 
-const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、引用符つきのヒアドキュメント <<'EOF'、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文の 2 つは、$ ` 改行 CR の前でなく、コマンドに構文の誤りが無く、どのヒアドキュメントも本文の範囲を決められれば、bash も 1 つにするので止めません）。
+const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、ヒアドキュメント <<'EOF' と <<EOF、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の中の 2 つは、$ ` 改行の前でなく、コマンドにヒアドキュメント、#、CR、行の継続、構文の誤りが無ければ、bash も 1 つにするので止めません）。
 代わりに:
 - バックスラッシュを含むスクリプトやメッセージは、Write でファイルに書いてから、ファイルで渡す（python <ファイル>、git commit -F <ファイル>。Write はバックスラッシュを書いたとおりに残します）
 - Windows のパスは / で区切る（C:/Users/...。Python も Git Bash も受けます）
