@@ -239,6 +239,22 @@ mod tests {
         assert!(changes("cat <<'終'\nC:\\\\Users\n終"));
     }
 
+    /// 引用符なしのヒアドキュメントの本文の $(…) の中の、区切りを引用したヒアドキュメントは、内側の本文で読む
+    #[test]
+    fn a_quoted_heredoc_nested_in_an_unquoted_body_is_not_passed() {
+        assert!(changes("cat <<EOF\n$(cat <<'Q'\na\\\\b\nQ\n)\nEOF"));
+        assert!(changes(
+            "git commit -F - <<EOF\nmsg $(cat <<'X'\nC:\\\\Users\nX\n)\nEOF"
+        ));
+    }
+
+    /// Git Bash は CR を落とすので、CR の前の 2 つは、改行か閉じの " の前の 2 つになる
+    #[test]
+    fn a_run_before_a_carriage_return_changes_the_result() {
+        assert!(changes("echo \"a\\\\\r\"\r\necho b"));
+        assert!(changes("cat <<EOF\na\\\\\r\nEOF"));
+    }
+
     #[test]
     fn an_unclosed_quote_does_not_pass_a_run_read_as_double_quoted() {
         assert!(changes(r#"echo "a\\b"'"#));
