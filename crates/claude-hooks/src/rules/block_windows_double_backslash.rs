@@ -149,6 +149,7 @@ mod tests {
             r#"x="$(echo "${u:-"a\\b"}")""#,
             // $"…" は、バックスラッシュを含む原文で翻訳を引く
             r#"echo $"a\\b""#,
+            r#"echo $"x$(echo "a\\b")""#,
         ] {
             assert!(changes(src), "{src}");
         }
