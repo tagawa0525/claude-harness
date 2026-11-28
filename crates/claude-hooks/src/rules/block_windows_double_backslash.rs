@@ -86,9 +86,9 @@ fn heredoc_bodies(shell: &Shell) -> Vec<Body> {
 }
 
 /// bash が二重引用符の中と引用符なしのヒアドキュメントで、バックスラッシュの後ろを特別に読む文字（`"` は書き換わらない
-/// ので除く）。None はコマンドの終わり
+/// ので除く）。None はコマンドの終わり。CR は、Git Bash が落とすので、後ろの改行か `"` の前と同じに数える
 fn special_after_backslash(c: Option<u8>) -> bool {
-    matches!(c, None | Some(b'$' | b'`' | b'\n'))
+    matches!(c, None | Some(b'$' | b'`' | b'\n' | b'\r'))
 }
 
 /// Windows の Bash ツールの書き換えで、bash の結果が変わる並びがあるか
@@ -108,10 +108,23 @@ fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: O
     if run.len() != 2 || special_after_backslash(next) {
         return false;
     }
-    let body = bodies.iter().find(|b| b.text.contains(&run.start));
+    // 本文は入れ子になりうる（引用符なしの本文の $(…) の中のヒアドキュメント）。どれかが区切りを引用していれば、
+    // その本文のバックスラッシュを bash は読まないので通さない。そうでなければ一番内側の本文で読む
+    let containing: Vec<&Body> = bodies
+        .iter()
+        .filter(|b| b.text.contains(&run.start))
+        .collect();
+    if containing.iter().any(|b| b.quoted) {
+        return false;
+    }
+    let body = containing.into_iter().min_by_key(|b| b.text.len());
     match (shell.literal_at(run.clone()), body) {
         (Literal::DoubleQuoted, None) => true,
-        (Literal::HeredocBody, Some(body)) => !body.quoted && run.end <= body.text.end,
+        // 木の本文が bash の読む本文と同じところから始まるときだけ（Shell::heredocs は本文の中の入れ子の
+        // ヒアドキュメントを読まないので、木だけが知る内側の本文を外側の本文と取り違えない）
+        (Literal::HeredocBody(tree_body), Some(body)) => {
+            tree_body.start == body.text.start && run.end <= body.text.end
+        }
         _ => false,
     }
 }
@@ -135,7 +148,7 @@ fn runs(src: &[u8]) -> Vec<(usize, usize, Option<u8>)> {
     found
 }
 
-const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、引用符つきのヒアドキュメント <<'EOF'、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の文字列の地の文の 2 つは、$ ` 改行の前でなく、コマンドに構文の誤りが無ければ、bash も 1 つにするので止めません）。
+const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、引用符つきのヒアドキュメント <<'EOF'、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文の 2 つは、$ ` 改行 CR の前でなく、コマンドに構文の誤りが無ければ、bash も 1 つにするので止めません）。
 代わりに:
 - バックスラッシュを含むスクリプトやメッセージは、Write でファイルに書いてから、ファイルで渡す（python <ファイル>、git commit -F <ファイル>。Write はバックスラッシュを書いたとおりに残します）
 - Windows のパスは / で区切る（C:/Users/...。Python も Git Bash も受けます）

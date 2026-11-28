@@ -207,12 +207,12 @@ pub struct Cmd {
 }
 
 /// 原文の範囲のバックスラッシュを、bash がどこで読むか（[`Shell::literal_at`]）
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Literal {
     /// 二重引用符の文字列の地の文（展開とコマンド置換の外）
     DoubleQuoted,
-    /// ヒアドキュメントの本文の地の文（展開とコマンド置換の外。区切りを引用したかは見ない）
-    HeredocBody,
+    /// ヒアドキュメントの本文の地の文（展開とコマンド置換の外。区切りを引用したかは見ない）。値は木の本文の範囲
+    HeredocBody(std::ops::Range<usize>),
     /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき
     Other,
 }
@@ -284,7 +284,10 @@ impl Shell {
         };
         match (node.kind(), node.parent().map(|p| p.kind())) {
             ("string_content", Some("string")) => Literal::DoubleQuoted,
-            ("heredoc_body", _) | ("heredoc_content", Some("heredoc_body")) => Literal::HeredocBody,
+            ("heredoc_body", _) => Literal::HeredocBody(node.byte_range()),
+            ("heredoc_content", Some("heredoc_body")) => {
+                Literal::HeredocBody(node.parent().map_or(node.byte_range(), |p| p.byte_range()))
+            }
             _ => Literal::Other,
         }
     }
