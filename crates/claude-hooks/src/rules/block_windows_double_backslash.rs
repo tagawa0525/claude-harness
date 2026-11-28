@@ -310,6 +310,21 @@ mod tests {
         ));
     }
 
+    /// bash はバックスラッシュと改行を消して行をつなぐ（閉じの行、`$(`、`${` がつながる）が、tree-sitter と
+    /// Shell::heredocs はつながない。どこかにバックスラッシュと改行があれば通さない
+    #[test]
+    fn a_backslash_newline_anywhere_is_not_passed() {
+        for src in [
+            "cat <<EOF\na\\\nEOF\necho '$(echo ' \"foo\\\\|bar\" ')'\nEOF",
+            "echo \"$\\\n(printf '%s' 'a\\\\b')\"",
+            "cat <<EOF\n$\\\n(printf '%s' 'a\\\\b')\nEOF",
+            "cat <<-EOF\n\ta\\\n\tEOF\necho '$(echo ' \"foo\\\\|bar\" ')'\nEOF",
+            "echo \"$\\\r\n{p//\\\\//}\"",
+        ] {
+            assert!(changes(src), "{src}");
+        }
+    }
+
     #[test]
     fn an_unclosed_quote_does_not_pass_a_run_read_as_double_quoted() {
         assert!(changes(r#"echo "a\\b"'"#));
