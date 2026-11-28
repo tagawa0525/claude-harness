@@ -209,7 +209,7 @@ pub struct Cmd {
 /// 原文の範囲のバックスラッシュを、bash がどこで読むか（[`Shell::literal_at`]）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Literal {
-    /// 二重引用符の文字列の地の文（展開とコマンド置換の外）
+    /// 二重引用符の文字列の地の文（文字列の中の展開とコマンド置換の外。文字列が展開と `$"…"` の中でない）
     DoubleQuoted,
     /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき
     Other,
@@ -279,10 +279,26 @@ impl Shell {
         let Some(node) = root.descendant_for_byte_range(range.start, range.end) else {
             return Literal::Other;
         };
-        match (node.kind(), node.parent().map(|p| p.kind())) {
-            ("string_content", Some("string")) => Literal::DoubleQuoted,
-            _ => Literal::Other,
+        let Some(string) = node
+            .parent()
+            .filter(|p| node.kind() == "string_content" && p.kind() == "string")
+        else {
+            return Literal::Other;
+        };
+        // 展開（`${x:+"…"}`）の中の文字列を bash は二重引用符の中と読まず、`$"…"` は原文で翻訳を引く（木が
+        // `$"…"` を別のノードにしないことがあるので、開きの `"` の前の `$` も見る）
+        let start = string.start_byte();
+        if start > 0 && self.src.as_bytes()[start - 1] == b'$' {
+            return Literal::Other;
         }
+        let mut ancestor = string.parent();
+        while let Some(a) = ancestor {
+            if matches!(a.kind(), "expansion" | "translated_string") {
+                return Literal::Other;
+            }
+            ancestor = a.parent();
+        }
+        Literal::DoubleQuoted
     }
 
     fn text(&self, node: Node) -> &str {
