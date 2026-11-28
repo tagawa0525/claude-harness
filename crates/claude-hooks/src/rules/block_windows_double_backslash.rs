@@ -142,6 +142,13 @@ mod tests {
         for src in [
             r#"p='C:\Users/x'; echo "${p//\\//}""#,
             r#"x="$(case a in a) printf '%s' 'a\\b';; esac)""#,
+            // 展開の中の二重引用符の文字列は、bash が二重引用符の中と読まない
+            r#"echo "${x:+"C:\\Users"}""#,
+            r#"echo "${u:-"a\\b"}""#,
+            r#"echo ${u:-"${v:-"a\\b"}"}"#,
+            r#"x="$(echo "${u:-"a\\b"}")""#,
+            // $"…" は、バックスラッシュを含む原文で翻訳を引く
+            r#"echo $"a\\b""#,
         ] {
             assert!(changes(src), "{src}");
         }
