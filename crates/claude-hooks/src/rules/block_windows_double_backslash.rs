@@ -6,8 +6,8 @@
 //! （`<<'EOF'`）、引用符なしのヒアドキュメント、`python -c`、単引用符の引数のどれでも書き換わる。Windows のパスを含む
 //! Python の文字列（`'C:\\Users'` が `'C:\Users'` になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れる。
 //!
-//! 書き換わる並びは止める。通すのは、二重引用符の文字列の地の文（tree-sitter の木で決める。`Literal::DoubleQuoted`）
-//! の、ちょうど 2 つで、bash が特別に読む文字（`$`、`` ` ``、改行）の前でないものだけ（`grep "foo\\|bar"`。1 つに
+//! 書き換わる並びは止める。通すのは、二重引用符の文字列の地の文（tree-sitter の木で決める。展開 `${…}` の中の文字列は
+//! 数えない。`Literal::DoubleQuoted`）の、ちょうど 2 つで、bash が特別に読む文字（`$`、`` ` ``、改行）の前でないものだけ（`grep "foo\\|bar"`。1 つに
 //! されても bash が同じ 1 つにする）。コマンドに構文の誤り、ヒアドキュメント（`<<`）、`#`、CR、行の継続（バックスラッシュ
 //! と改行）、`$"…"`（原文で翻訳を引く）のどれかがあれば、それも通さない: そこで tree-sitter の引用の範囲は
 //! bash と食い違う（区切りの中の `\`、エスケープした空白の後の `#`、Git Bash が落とす CR、bash がつなぐ行。引用符
@@ -45,11 +45,10 @@ fn special_after_backslash(c: Option<u8>) -> bool {
     matches!(c, None | Some(b'$' | b'`' | b'\n'))
 }
 
-/// tree-sitter の引用の範囲が bash と食い違いうる構文（ヒアドキュメント、`#`、CR、行の継続）か、原文で翻訳を引く
-/// `$"…"` があるか
+/// tree-sitter の引用の範囲が bash と食い違いうる構文（ヒアドキュメント、`#`、CR、行の継続）があるか（`$"…"` は
+/// `Shell::literal_at` が見る）
 fn quoting_may_be_misread(src: &[u8]) -> bool {
-    src.windows(2)
-        .any(|w| w == b"<<" || w == b"\\\n" || w == b"$\"")
+    src.windows(2).any(|w| w == b"<<" || w == b"\\\n")
         || src.iter().any(|b| matches!(b, b'#' | b'\r'))
 }
 

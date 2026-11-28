@@ -209,8 +209,8 @@ pub struct Cmd {
 /// 原文の範囲のバックスラッシュを、bash がどこで読むか（[`Shell::literal_at`]）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Literal {
-    /// 二重引用符の文字列の地の文（文字列の中の展開とコマンド置換の外）で、文字列の祖先に展開（`${…}`）と、木が
-    /// `translated_string` と読む `$"…"` が無い（`$"…"` を木が別のノードにしないことがあり、使う側が原文でも見る）
+    /// 二重引用符の文字列の地の文（文字列の中の展開とコマンド置換の外）で、文字列の祖先に展開（`${…}`）が無く、
+    /// 原文に `$"` が無い
     DoubleQuoted,
     /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき
     Other,
@@ -286,10 +286,14 @@ impl Shell {
         else {
             return Literal::Other;
         };
-        // 展開（`${x:+"…"}`）の中の文字列を bash は二重引用符の中と読まず、`$"…"` は原文で翻訳を引く
+        // `$"…"` は原文で翻訳を引く。木が `$"…"` を別のノードにしないことがあるので、原文の `$"` で見る
+        if self.src.contains("$\"") {
+            return Literal::Other;
+        }
+        // 展開（`${x:+"…"}`）の中の文字列を bash は二重引用符の中と読まない
         let mut ancestor = string.parent();
         while let Some(a) = ancestor {
-            if matches!(a.kind(), "expansion" | "translated_string") {
+            if a.kind() == "expansion" {
                 return Literal::Other;
             }
             ancestor = a.parent();
