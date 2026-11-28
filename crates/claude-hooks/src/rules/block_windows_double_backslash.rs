@@ -268,6 +268,25 @@ mod tests {
         assert!(changes("cat <<EOF\na\\\\\r\nEOF"));
     }
 
+    /// tree-sitter は本文の最初の空白と空の行を本文に入れないが、bash の読む本文と同じ本文として読む
+    #[test]
+    fn an_unquoted_body_starting_with_blank_space_reads_like_double_quotes() {
+        for src in [
+            "cat <<EOF\n  foo\\\\|bar\nEOF",
+            "cat <<EOF\n\nfoo\\\\|bar\nEOF",
+            "cat <<-EOF\n\tfoo\\\\|bar\n\tEOF",
+        ] {
+            assert!(!changes(src), "{src}");
+        }
+    }
+
+    /// bash が閉じと読まない行（後ろに空白のある区切り）で tree-sitter が本文を終えても、後ろの行を二重引用符の
+    /// 文字列として通さない
+    #[test]
+    fn a_heredoc_that_bash_does_not_close_is_not_passed() {
+        assert!(changes("cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\""));
+    }
+
     #[test]
     fn an_unclosed_quote_does_not_pass_a_run_read_as_double_quoted() {
         assert!(changes(r#"echo "a\\b"'"#));
