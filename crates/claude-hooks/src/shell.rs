@@ -274,12 +274,23 @@ impl Shell {
 
     /// 木の中のヒアドキュメント（`heredoc_redirect`）の数。本文の中のものも数える（[`Shell::heredocs`] は数えない）
     pub fn heredoc_redirect_count(&self) -> usize {
-        fn count(node: Node) -> usize {
-            let mut cursor = node.walk();
-            usize::from(node.kind() == "heredoc_redirect")
-                + node.children(&mut cursor).map(count).sum::<usize>()
+        // 再帰しない（長い `a && b && …` は木が深く、Windows の主スレッドのスタックを使い切りうる）
+        let mut cursor = self.tree.root_node().walk();
+        let mut count = 0;
+        loop {
+            count += usize::from(cursor.node().kind() == "heredoc_redirect");
+            if cursor.goto_first_child() || cursor.goto_next_sibling() {
+                continue;
+            }
+            loop {
+                if !cursor.goto_parent() {
+                    return count;
+                }
+                if cursor.goto_next_sibling() {
+                    break;
+                }
+            }
         }
-        count(self.tree.root_node())
     }
 
     /// 原文の range を含む最も小さいノードから、そこを bash がどこで読むかを決める。木に構文の誤りがあれば

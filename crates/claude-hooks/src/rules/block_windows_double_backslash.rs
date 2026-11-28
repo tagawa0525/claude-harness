@@ -54,10 +54,11 @@ struct Body {
 fn heredoc_bodies(shell: &Shell) -> Vec<Body> {
     let src = shell.src();
     let base = src.as_ptr() as usize;
+    // 文字列の全体が原文の中にあるときだけ位置にする（隣の割り当ての文字列を原文の終わりと取り違えない）
     let offset = |s: &str| {
         (s.as_ptr() as usize)
             .checked_sub(base)
-            .filter(|o| *o <= src.len())
+            .filter(|o| *o < src.len() && o + s.len() <= src.len())
     };
     shell
         .heredocs()
@@ -113,8 +114,9 @@ fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: O
     if run.len() != 2 || special_after_backslash(next) {
         return false;
     }
-    // 本文は入れ子になりうる（引用符なしの本文の $(…) の中のヒアドキュメント）。どれかが区切りを引用していれば、
-    // その本文のバックスラッシュを bash は読まないので通さない。そうでなければ一番内側の本文で読む
+    // bash の読む本文は、tree-sitter が先に閉じた本文の後ろのヒアドキュメントと重なりうる（`EOF ` の行で木だけが
+    // 閉じ、bash は後の `EOF` で閉じる）。どれかが区切りを引用していれば、その本文のバックスラッシュを bash は
+    // 読まないので通さない。そうでなければ一番内側の本文で読む
     let containing: Vec<&Body> = bodies
         .iter()
         .filter(|b| b.text.contains(&run.start))
@@ -125,9 +127,8 @@ fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: O
     let body = containing.into_iter().min_by_key(|b| b.text.len());
     match (shell.literal_at(run.clone()), body) {
         (Literal::DoubleQuoted, None) => true,
-        // 木の本文が bash の読む本文と同じところから始まるときだけ（Shell::heredocs は本文の中の入れ子の
-        // ヒアドキュメントを読まないので、木だけが知る内側の本文を外側の本文と取り違えない）
-        // tree-sitter は本文の最初の空白と空の行を本文に入れないので、その間が空白だけなら同じ本文
+        // 木の本文が bash の読む本文と同じところから始まるときだけ（重なった本文の内側の木の本文を、外側の本文と
+        // 取り違えない）。tree-sitter は本文の最初の空白と空の行を本文に入れないので、その間が空白だけなら同じ本文
         (Literal::HeredocBody(tree_body), Some(body)) => {
             tree_body.start >= body.text.start
                 && shell.src().as_bytes()[body.text.start..tree_body.start]
@@ -158,7 +159,7 @@ fn runs(src: &[u8]) -> Vec<(usize, usize, Option<u8>)> {
     found
 }
 
-const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、引用符つきのヒアドキュメント <<'EOF'、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文の 2 つは、$ ` 改行 CR の前でなく、コマンドに構文の誤りが無ければ、bash も 1 つにするので止めません）。
+const DENY: &str = r#"コマンドに、Windows の Bash ツールが書き換えて bash の結果が変わるバックスラッシュの並びがあります。Bash ツールは、" の直前でないバックスラッシュの並びを、bash に渡す前に 2 つごとに 1 つにします（\\ が \ に。単引用符、引用符つきのヒアドキュメント <<'EOF'、引用符の外、$(…) の中のどれでも）。書いたとおりに届かず、Windows のパスを含む Python の文字列（'C:\\Users' が 'C:\Users' になり unicodeescape で落ちる）や、ファイルに書いた本文が崩れるので止めます（二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文の 2 つは、$ ` 改行 CR の前でなく、コマンドに構文の誤りが無く、どのヒアドキュメントも本文の範囲を決められれば、bash も 1 つにするので止めません）。
 代わりに:
 - バックスラッシュを含むスクリプトやメッセージは、Write でファイルに書いてから、ファイルで渡す（python <ファイル>、git commit -F <ファイル>。Write はバックスラッシュを書いたとおりに残します）
 - Windows のパスは / で区切る（C:/Users/...。Python も Git Bash も受けます）
@@ -295,6 +296,13 @@ mod tests {
     #[test]
     fn a_heredoc_that_bash_does_not_close_is_not_passed() {
         assert!(changes("cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\""));
+    }
+
+    /// tree-sitter が `EOF ` の行で閉じ、bash が後の `EOF` で閉じるとき、bash の本文の中の並びを木の読み方で通さない
+    #[test]
+    fn a_body_that_bash_closes_later_than_tree_sitter_is_read_as_bash_reads_it() {
+        assert!(changes("cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\"\nEOF"));
+        assert!(changes("cat <<EOF\nx\nEOF \necho \"C:\\\\Users\"\nEOF"));
     }
 
     #[test]
