@@ -10,10 +10,10 @@
 //! 二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文（展開とコマンド置換の外）の、ちょうど 2 つの並びは、
 //! bash が特別に読む文字（`$`、`` ` ``、改行。Git Bash が落とす CR も）の前でなければ、1 つにされても bash が同じ 1 つにするので通す
 //! （`grep "foo\\|bar"`）。地の文かは tree-sitter の木で決め（`Shell::literal_at`）、木に構文の誤りがあるときと、
-//! ヒアドキュメントの本文が bash の読む本文（`Shell::heredocs`）と合わないときと、本文の中のコマンド置換の中は通さない。手で引用を追う走査にしない
-//! （`case` の `)`、`${…}`、本文の中の `$(…)` で読み違えた。#437）。コマンド置換の中の二重引用符の文字列も地の文に
-//! 数える（バッククォートの中のものと、ヒアドキュメントの本文の中のバッククォートも、tree-sitter が地の文と読めば
-//! 通す。そこでも bash は 2 つを 1 つにし、ほかのバックスラッシュを残す）。コメントは 2 つでも止める（tree-sitter は
+//! ヒアドキュメントの本文が bash の読む本文（`Shell::heredocs`）と合わないとき、本文が重なるとき、本文の中のコマンド
+//! 置換とバッククォートの中（その中の二重引用符の文字列も）は通さない。手で引用を追う走査にしない（#437 の採らなかった
+//! 案）。引用符の外のコマンド置換とバッククォートの中の二重引用符の文字列は地の文に数える（そこでも bash は 2 つを
+//! 1 つにし、ほかのバックスラッシュを残す）。コメントは 2 つでも止める（tree-sitter は
 //! エスケープした空白の後の `#` をコメントと読む）。
 //! Windows でない機械では止めない（Linux の Bash ツールは確かめていない）。エスケープは置かない（止めるときは、
 //! 書いたとおりに届かないことが決まっている）。止めずに入力を書き換えて並びを倍にしない（hook の後の書き換えは、
@@ -114,21 +114,17 @@ fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: O
     if run.len() != 2 || special_after_backslash(next) {
         return false;
     }
-    // bash の読む本文は、tree-sitter が先に閉じた本文の後ろのヒアドキュメントと重なりうる（`EOF ` の行で木だけが
-    // 閉じ、bash は後の `EOF` で閉じる）。どれかが区切りを引用していれば、その本文のバックスラッシュを bash は
-    // 読まないので通さない。そうでなければ一番内側の本文で読む
-    let containing: Vec<&Body> = bodies
-        .iter()
-        .filter(|b| b.text.contains(&run.start))
-        .collect();
-    if containing.iter().any(|b| b.quoted) {
+    // bash の読む本文が 2 つ以上重なれば（tree-sitter が `EOF ` の行で先に閉じ、後ろを別のヒアドキュメントと読んだ）、
+    // 内側は bash には外側の本文の文字で、木の読み方は bash と食い違うので通さない
+    let mut containing = bodies.iter().filter(|b| b.text.contains(&run.start));
+    let body = containing.next();
+    if containing.next().is_some() || body.is_some_and(|b| b.quoted) {
         return false;
     }
-    let body = containing.into_iter().min_by_key(|b| b.text.len());
     match (shell.literal_at(run.clone()), body) {
         (Literal::DoubleQuoted, None) => true,
-        // 木の本文が bash の読む本文と同じところから始まるときだけ（重なった本文の内側の木の本文を、外側の本文と
-        // 取り違えない）。tree-sitter は本文の最初の空白と空の行を本文に入れないので、その間が空白だけなら同じ本文
+        // 木の本文が bash の読む本文と同じところから始まるときだけ。tree-sitter は本文の最初の空白と空の行を本文に
+        // 入れないので、その間が空白だけなら同じ本文
         (Literal::HeredocBody(tree_body), Some(body)) => {
             tree_body.start >= body.text.start
                 && shell.src().as_bytes()[body.text.start..tree_body.start]

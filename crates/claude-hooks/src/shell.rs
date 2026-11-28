@@ -274,7 +274,6 @@ impl Shell {
 
     /// 木の中のヒアドキュメント（`heredoc_redirect`）の数。本文の中のものも数える（[`Shell::heredocs`] は数えない）
     pub fn heredoc_redirect_count(&self) -> usize {
-        // 再帰しない（長い `a && b && …` は木が深く、Windows の主スレッドのスタックを使い切りうる）
         let mut cursor = self.tree.root_node().walk();
         let mut count = 0;
         loop {
