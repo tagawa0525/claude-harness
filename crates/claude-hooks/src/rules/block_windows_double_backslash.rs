@@ -8,9 +8,9 @@
 //!
 //! 止めるのは、書き換えで bash の結果が変わる並びだけ。1 つだけのバックスラッシュと `"` の直前の並びは書き換わらない。
 //! 二重引用符の文字列と引用符なしのヒアドキュメントの本文の地の文（展開とコマンド置換の外）の、ちょうど 2 つの並びは、
-//! bash が特別に読む文字（`$`、`` ` ``、改行）の前でなければ、1 つにされても bash が同じ 1 つにするので通す
+//! bash が特別に読む文字（`$`、`` ` ``、改行。Git Bash が落とす CR も）の前でなければ、1 つにされても bash が同じ 1 つにするので通す
 //! （`grep "foo\\|bar"`）。地の文かは tree-sitter の木で決め（`Shell::literal_at`）、木に構文の誤りがあるときと、
-//! ヒアドキュメントの本文が bash の読む本文（`Shell::heredocs`）と合わないときは通さない。手で引用を追う走査にしない
+//! ヒアドキュメントの本文が bash の読む本文（`Shell::heredocs`）と合わないときと、本文の中のコマンド置換の中は通さない。手で引用を追う走査にしない
 //! （`case` の `)`、`${…}`、本文の中の `$(…)` で読み違えた。#437）。コマンド置換の中の二重引用符の文字列も地の文に
 //! 数える（バッククォートの中のものと、ヒアドキュメントの本文の中のバッククォートも、tree-sitter が地の文と読めば
 //! 通す。そこでも bash は 2 つを 1 つにし、ほかのバックスラッシュを残す）。コメントは 2 つでも止める（tree-sitter は
@@ -99,6 +99,11 @@ fn changes_result(shell: &Shell) -> bool {
         return false;
     }
     let bodies = heredoc_bodies(shell);
+    // 木のヒアドキュメントに bash の読む本文の決まらないもの（tree-sitter だけが閉じと読む行、本文の中の入れ子）が
+    // あると、木の引用の範囲は bash と食い違いうるので、どの並びも通さない
+    if shell.heredoc_redirect_count() != bodies.len() {
+        return true;
+    }
     runs.into_iter()
         .any(|(at, n, next)| !same_after_rewrite(shell, &bodies, at..at + n, next))
 }
@@ -122,8 +127,13 @@ fn same_after_rewrite(shell: &Shell, bodies: &[Body], run: Range<usize>, next: O
         (Literal::DoubleQuoted, None) => true,
         // 木の本文が bash の読む本文と同じところから始まるときだけ（Shell::heredocs は本文の中の入れ子の
         // ヒアドキュメントを読まないので、木だけが知る内側の本文を外側の本文と取り違えない）
+        // tree-sitter は本文の最初の空白と空の行を本文に入れないので、その間が空白だけなら同じ本文
         (Literal::HeredocBody(tree_body), Some(body)) => {
-            tree_body.start == body.text.start && run.end <= body.text.end
+            tree_body.start >= body.text.start
+                && shell.src().as_bytes()[body.text.start..tree_body.start]
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                && run.end <= body.text.end
         }
         _ => false,
     }

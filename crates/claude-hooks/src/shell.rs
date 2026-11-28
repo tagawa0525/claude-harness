@@ -272,6 +272,16 @@ impl Shell {
         &self.src
     }
 
+    /// 木の中のヒアドキュメント（`heredoc_redirect`）の数。本文の中のものも数える（[`Shell::heredocs`] は数えない）
+    pub fn heredoc_redirect_count(&self) -> usize {
+        fn count(node: Node) -> usize {
+            let mut cursor = node.walk();
+            usize::from(node.kind() == "heredoc_redirect")
+                + node.children(&mut cursor).map(count).sum::<usize>()
+        }
+        count(self.tree.root_node())
+    }
+
     /// 原文の range を含む最も小さいノードから、そこを bash がどこで読むかを決める。木に構文の誤りがあれば
     /// [`Literal::Other`]（誤りから立て直した木は、引用の範囲を誤りうる）
     pub fn literal_at(&self, range: std::ops::Range<usize>) -> Literal {
