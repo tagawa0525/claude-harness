@@ -209,10 +209,10 @@ pub struct Cmd {
 /// 原文の範囲のバックスラッシュを、bash がどこで読むか（[`Shell::literal_at`]）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Literal {
-    /// 二重引用符の文字列の地の文（文字列の中の展開とコマンド置換の外）で、文字列の祖先に展開（`${…}`）が無く、
-    /// 原文に `$"` が無い
+    /// 二重引用符の文字列の地の文（文字列の中の展開とコマンド置換の外）で、文字列の祖先に展開（`${…}`）が無い
     DoubleQuoted,
-    /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき
+    /// そのほか（引用符の外、単引用符、`$'…'`、展開とコマンド置換の中、コメント）と、木に構文の誤りがあるとき、
+    /// 木の引用の範囲が bash と食い違いうる原文のとき（どの範囲も）
     Other,
 }
 
@@ -270,11 +270,11 @@ impl Shell {
         &self.src
     }
 
-    /// 原文の range を含む最も小さいノードから、そこを bash がどこで読むかを決める。木に構文の誤りがあれば
-    /// [`Literal::Other`]（誤りから立て直した木は、引用の範囲を誤りうる）
+    /// 原文の range を含む最も小さいノードから、そこを bash がどこで読むかを決める。木に構文の誤りがあるときと、
+    /// 木の引用の範囲が bash と食い違いうる原文（[`Shell::quoting_may_be_misread`]）では [`Literal::Other`]
     pub fn literal_at(&self, range: std::ops::Range<usize>) -> Literal {
         let root = self.tree.root_node();
-        if root.has_error() {
+        if root.has_error() || self.quoting_may_be_misread() {
             return Literal::Other;
         }
         let Some(node) = root.descendant_for_byte_range(range.start, range.end) else {
@@ -286,10 +286,6 @@ impl Shell {
         else {
             return Literal::Other;
         };
-        // `$"…"` は原文で翻訳を引く。木が `$"…"` を別のノードにしないことがあるので、原文の `$"` で見る
-        if self.src.contains("$\"") {
-            return Literal::Other;
-        }
         // 展開（`${x:+"…"}`）の中の文字列を bash は二重引用符の中と読まない
         let mut ancestor = string.parent();
         while let Some(a) = ancestor {
@@ -299,6 +295,16 @@ impl Shell {
             ancestor = a.parent();
         }
         Literal::DoubleQuoted
+    }
+
+    /// tree-sitter の引用の範囲が bash と食い違いうる原文か: ヒアドキュメント（`<<`。区切りの中の `\`、tree-sitter
+    /// だけが閉じと読む行）、`#`（エスケープした空白の後の `#` を木はコメントと読む）、CR（Git Bash が落とす）、
+    /// 行の継続（bash は行をつなぐ）、`$"…"`（原文で翻訳を引く。木が別のノードにしないことがある）
+    fn quoting_may_be_misread(&self) -> bool {
+        let src = self.src.as_bytes();
+        src.windows(2)
+            .any(|w| w == b"<<" || w == b"\\\n" || w == b"$\"")
+            || src.iter().any(|b| matches!(b, b'#' | b'\r'))
     }
 
     fn text(&self, node: Node) -> &str {

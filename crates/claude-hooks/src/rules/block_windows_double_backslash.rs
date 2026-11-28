@@ -45,24 +45,11 @@ fn special_after_backslash(c: Option<u8>) -> bool {
     matches!(c, None | Some(b'$' | b'`' | b'\n'))
 }
 
-/// tree-sitter の引用の範囲が bash と食い違いうる構文（ヒアドキュメント、`#`、CR、行の継続）があるか（`$"…"` は
-/// `Shell::literal_at` が見る）
-fn quoting_may_be_misread(src: &[u8]) -> bool {
-    src.windows(2).any(|w| w == b"<<" || w == b"\\\n")
-        || src.iter().any(|b| matches!(b, b'#' | b'\r'))
-}
-
-/// Windows の Bash ツールの書き換えで、bash の結果が変わる並びがあるか
+/// Windows の Bash ツールの書き換えで、bash の結果が変わる並びがあるか（引用の範囲を木で決められない原文は、
+/// `Shell::literal_at` がどの範囲も Other にする）
 fn changes_result(shell: &Shell) -> bool {
-    let src = shell.src().as_bytes();
-    let runs = runs(src);
-    if runs.is_empty() {
-        return false;
-    }
-    if quoting_may_be_misread(src) {
-        return true;
-    }
-    runs.into_iter()
+    runs(shell.src().as_bytes())
+        .into_iter()
         .any(|(at, n, next)| !same_after_rewrite(shell, at..at + n, next))
 }
 
