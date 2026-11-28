@@ -207,15 +207,15 @@ mod tests {
         }
     }
 
+    /// 二重引用符の中でも、展開（`${…}`）とコマンド置換（`case` の `)` を含む）の中は、bash が引用符の外と同じに読む
     #[test]
-    fn an_unquoted_heredoc_body_reads_like_double_quotes() {
-        assert!(!changes("cat <<EOF\nfoo\\\\|bar\nEOF"));
-        assert!(changes("cat <<EOF\nC:\\\\\\\\Users\nEOF"));
-        assert!(changes("cat <<EOF\na\\\\$HOME\nEOF"));
-        assert!(changes("cat <<'EOF'\nfoo\\\\|bar\nEOF"));
-        assert!(changes(
-            "git commit -F - <<EOF\nfoo\\\\|bar\nEOF\necho 'a\\\\b'"
-        ));
+    fn a_run_inside_an_expansion_in_double_quotes_changes_the_result() {
+        for src in [
+            r#"p='C:\Users/x'; echo "${p//\\//}""#,
+            r#"x="$(case a in a) printf '%s' 'a\\b';; esac)""#,
+        ] {
+            assert!(changes(src), "{src}");
+        }
     }
 
     #[test]
@@ -228,107 +228,38 @@ mod tests {
             r#"grep -n "foo\\|bar" f"#,
             r#"python -c "print(r'C:\\Users')""#,
             r#"echo "a\\.b" "$(echo x)" "c\\d""#,
+            r#"x="$(echo "a\\b")""#,
             "echo a",
         ] {
             assert!(!changes(src), "{src}");
         }
     }
 
-    /// 二重引用符の中でも、展開（`${…}`）とコマンド置換（`case` の `)` を含む）の中は、bash が引用符の外と同じに読む
+    /// ヒアドキュメント、コメント（`#`）、CR、行の継続があるコマンドは、tree-sitter の引用の範囲が bash と食い違い
+    /// うる（区切りの中の `\`、エスケープした空白の後の `#`、Git Bash が落とす CR、bash がつなぐ行）ので、二重引用符の
+    /// 中の 2 つも通さない
     #[test]
-    fn a_run_inside_an_expansion_in_double_quotes_changes_the_result() {
+    fn a_command_whose_quoting_tree_sitter_may_misread_is_not_passed() {
         for src in [
-            r#"p='C:\Users/x'; echo "${p//\\//}""#,
-            r#"x="$(case a in a) printf '%s' 'a\\b';; esac)""#,
-            "cat <<EOF\n$(printf '%s' 'a\\\\b')\nEOF",
-        ] {
-            assert!(changes(src), "{src}");
-        }
-    }
-
-    /// 本文の位置を決められないヒアドキュメントと、コメントらしく見える語の中は、二重引用符の中として通さない
-    #[test]
-    fn a_run_whose_quoting_is_not_certain_is_not_passed() {
-        for src in [
-            "cat <<A <<'B'\nx\nA\nprint(\"C:\\\\Users\")\nB",
-            "echo \\ #'a\\\\b'",
-            "# a\\\\b\necho a",
-        ] {
-            assert!(changes(src), "{src}");
-        }
-    }
-
-    /// 区切りが ASCII でないヒアドキュメントは、tree-sitter が構文の誤りとして読むので、本文の 2 つも通さない（閉じの
-    /// 行が多バイトの文字で終わっても panic しない）
-    #[test]
-    fn a_heredoc_with_a_non_ascii_delimiter_is_not_passed() {
-        assert!(changes("cat <<終\nfoo\\\\|bar\n終"));
-        assert!(changes("cat <<'終'\nC:\\\\Users\n終"));
-    }
-
-    /// 引用符なしのヒアドキュメントの本文の $(…) の中の、区切りを引用したヒアドキュメントは、内側の本文で読む
-    #[test]
-    fn a_quoted_heredoc_nested_in_an_unquoted_body_is_not_passed() {
-        assert!(changes("cat <<EOF\n$(cat <<'Q'\na\\\\b\nQ\n)\nEOF"));
-        assert!(changes(
-            "git commit -F - <<EOF\nmsg $(cat <<'X'\nC:\\\\Users\nX\n)\nEOF"
-        ));
-    }
-
-    /// Git Bash は CR を落とすので、CR の前の 2 つは、改行か閉じの " の前の 2 つになる
-    #[test]
-    fn a_run_before_a_carriage_return_changes_the_result() {
-        assert!(changes("echo \"a\\\\\r\"\r\necho b"));
-        assert!(changes("cat <<EOF\na\\\\\r\nEOF"));
-    }
-
-    /// tree-sitter は本文の最初の空白と空の行を本文に入れないが、bash の読む本文と同じ本文として読む
-    #[test]
-    fn an_unquoted_body_starting_with_blank_space_reads_like_double_quotes() {
-        for src in [
+            "cat <<EOF\nfoo\\\\|bar\nEOF",
             "cat <<EOF\n  foo\\\\|bar\nEOF",
-            "cat <<EOF\n\nfoo\\\\|bar\nEOF",
-            "cat <<-EOF\n\tfoo\\\\|bar\n\tEOF",
-        ] {
-            assert!(!changes(src), "{src}");
-        }
-    }
-
-    /// bash が閉じと読まない行（後ろに空白のある区切り）で tree-sitter が本文を終えても、後ろの行を二重引用符の
-    /// 文字列として通さない
-    #[test]
-    fn a_heredoc_that_bash_does_not_close_is_not_passed() {
-        assert!(changes("cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\""));
-    }
-
-    /// tree-sitter が `EOF ` の行で閉じ、bash が後の `EOF` で閉じるとき、bash の本文の中の並びを木の読み方で通さない
-    #[test]
-    fn a_body_that_bash_closes_later_than_tree_sitter_is_read_as_bash_reads_it() {
-        assert!(changes("cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\"\nEOF"));
-        assert!(changes("cat <<EOF\nx\nEOF \necho \"C:\\\\Users\"\nEOF"));
-    }
-
-    /// bash の読む本文が重なるとき（木が先に閉じた本文の後ろに、木だけがヒアドキュメントと読むものがある）、内側の本文は
-    /// bash には外側の本文の文字なので、内側の読み方で通さない
-    #[test]
-    fn overlapping_bodies_are_not_passed() {
-        assert!(changes(
-            "cat <<EOF\nx\nEOF \necho '$(' ; cat <<EOF2\nfoo\\\\|bar\nEOF2\necho ')'\nEOF"
-        ));
-    }
-
-    /// bash はバックスラッシュと改行を消して行をつなぐ（閉じの行、`$(`、`${` がつながる）が、tree-sitter と
-    /// Shell::heredocs はつながない。どこかにバックスラッシュと改行があれば通さない
-    #[test]
-    fn a_backslash_newline_anywhere_is_not_passed() {
-        for src in [
-            "cat <<EOF\na\\\nEOF\necho '$(echo ' \"foo\\\\|bar\" ')'\nEOF",
+            "python - <<EOF\nprint('C:\\\\Users')\nEOF",
+            "cat <<EOF\n$(printf '%s' 'a\\\\b')\nEOF",
+            "cat <<EOF\n$(cat <<'Q'\na\\\\b\nQ\n)\nEOF",
+            "cat <<A <<'B'\nx\nA\nprint(\"C:\\\\Users\")\nB",
+            "cat <<'EOF'\nx\nEOF \necho \"C:\\\\Users\"\nEOF",
+            "cat <<'EO\\F'\nx\nEOF\necho \"C:\\\\y\"\nEO\\F",
+            "cat <<'終'\nC:\\\\Users\n終",
+            "echo \\ #'\necho \"C:\\\\y\"\n#'",
+            "echo a\r#'\necho \"C:\\\\y\"\n#'",
+            "# a\\\\b\necho a",
+            "echo \"$\r(echo 'C:\\\\y')\"",
+            "echo \"x\\\r\" \"'C:\\\\y'\" \"\\\r\"",
+            "echo \"a\\\\\r\"\r\necho b",
             "echo \"$\\\n(printf '%s' 'a\\\\b')\"",
-            "cat <<EOF\n$\\\n(printf '%s' 'a\\\\b')\nEOF",
-            "cat <<-EOF\n\ta\\\n\tEOF\necho '$(echo ' \"foo\\\\|bar\" ')'\nEOF",
             "echo \"$\\\r\n{p//\\\\//}\"",
         ] {
-            assert!(changes(src), "{src}");
+            assert!(changes(src), "{src:?}");
         }
     }
 

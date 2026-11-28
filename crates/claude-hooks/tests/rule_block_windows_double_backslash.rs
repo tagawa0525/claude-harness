@@ -62,8 +62,6 @@ fn a_double_backslash_that_does_not_change_what_bash_runs_passes() {
         r#"bash -c "echo \\\"hi\\\"""#,
         r#"grep -n "foo\\|bar" f"#,
         r#"python -c "print(r'C:\\Users')""#,
-        "cat <<EOF\nfoo\\\\|bar\nEOF",
-        "python - <<EOF\nprint('C:\\\\Users')\nEOF",
     ] {
         assert!(command.contains(r"\\"), "{command}");
         assert_eq!(deny_reason(command), None, "{command}");
