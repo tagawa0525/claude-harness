@@ -305,6 +305,15 @@ mod tests {
         assert!(changes("cat <<EOF\nx\nEOF \necho \"C:\\\\Users\"\nEOF"));
     }
 
+    /// bash の読む本文が重なるとき（木が先に閉じた本文の後ろに、木だけがヒアドキュメントと読むものがある）、内側の本文は
+    /// bash には外側の本文の文字なので、内側の読み方で通さない
+    #[test]
+    fn overlapping_bodies_are_not_passed() {
+        assert!(changes(
+            "cat <<EOF\nx\nEOF \necho '$(' ; cat <<EOF2\nfoo\\\\|bar\nEOF2\necho ')'\nEOF"
+        ));
+    }
+
     #[test]
     fn an_unclosed_quote_does_not_pass_a_run_read_as_double_quoted() {
         assert!(changes(r#"echo "a\\b"'"#));
