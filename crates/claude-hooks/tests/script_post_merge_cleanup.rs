@@ -905,3 +905,79 @@ fn an_unreadable_push_url_keeps_the_branch_on_every_push_url() {
         format!("{tip}\trefs/heads/feat/x")
     );
 }
+
+#[test]
+fn another_branch_in_the_main_worktree_stays_when_no_worktree_has_the_default_branch() {
+    // メインの worktree がほかのセッションの作業中のブランチを取り出していて、既定のブランチはどの worktree にも無い。
+    // linked worktree のブランチを片付けても、メインの worktree のブランチと未コミットの変更はそのまま残る
+    let repo = Repo::new();
+    repo.git(&["switch", "-q", "-c", "feat/a"]);
+    let wt = repo.root.join("app-feat-b");
+    repo.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "feat/b",
+        wt.to_str().unwrap(),
+        "main",
+    ]);
+    std::fs::write(wt.join("b.txt"), "b\n").unwrap();
+    repo.git(&["-C", wt.to_str().unwrap(), "add", "-A"]);
+    repo.git(&["-C", wt.to_str().unwrap(), "commit", "-q", "-m", "feat: b"]);
+    repo.git(&["update-ref", "refs/heads/main", "refs/heads/feat/b"]);
+    repo.write("wip.txt", "wip\n");
+    let out = repo.run(&["feat/b"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(repo.git(&["branch", "--show-current"]), "feat/a");
+    assert!(repo.app().join("wip.txt").exists());
+    assert!(!wt.exists());
+    assert_eq!(repo.git(&["branch", "--list", "feat/b"]), "");
+    // 一時に作った worktree を残さない
+    assert_eq!(
+        repo.git(&["worktree", "list", "--porcelain"])
+            .matches("worktree ")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn the_default_branch_is_updated_without_switching_the_main_worktree() {
+    // GitHub でマージした（リモートの既定のブランチが進んだ）後も、メインの worktree を既定のブランチへ切り替えずに、
+    // 手元の既定のブランチを追跡ブランチへ進める
+    let repo = Repo::new();
+    let bare = repo.root.join("origin.git");
+    repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
+    repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    repo.git(&["push", "-q", "-u", "origin", "main"]);
+    repo.git(&["switch", "-q", "-c", "feat/a"]);
+    let wt = repo.root.join("app-feat-b");
+    repo.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "feat/b",
+        wt.to_str().unwrap(),
+        "main",
+    ]);
+    std::fs::write(wt.join("b.txt"), "b\n").unwrap();
+    repo.git(&["-C", wt.to_str().unwrap(), "add", "-A"]);
+    repo.git(&["-C", wt.to_str().unwrap(), "commit", "-q", "-m", "feat: b"]);
+    repo.git(&["push", "-q", "origin", "feat/b:main"]);
+    let out = repo.run(&["feat/b"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(repo.git(&["branch", "--show-current"]), "feat/a");
+    assert_eq!(
+        repo.git(&["rev-parse", "main"]),
+        repo.git(&["rev-parse", "origin/main"])
+    );
+    assert_eq!(repo.git(&["branch", "--list", "feat/b"]), "");
+    assert_eq!(
+        repo.git(&["worktree", "list", "--porcelain"])
+            .matches("worktree ")
+            .count(),
+        1
+    );
+}
