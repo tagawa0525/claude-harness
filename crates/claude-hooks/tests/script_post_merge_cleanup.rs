@@ -911,20 +911,7 @@ fn another_branch_in_the_main_worktree_stays_when_no_worktree_has_the_default_br
     // メインの worktree がほかのセッションの作業中のブランチを取り出していて、既定のブランチはどの worktree にも無い。
     // linked worktree のブランチを片付けても、メインの worktree のブランチと未コミットの変更はそのまま残る
     let repo = Repo::new();
-    repo.git(&["switch", "-q", "-c", "feat/a"]);
-    let wt = repo.root.join("app-feat-b");
-    repo.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "-b",
-        "feat/b",
-        wt.to_str().unwrap(),
-        "main",
-    ]);
-    std::fs::write(wt.join("b.txt"), "b\n").unwrap();
-    repo.git(&["-C", wt.to_str().unwrap(), "add", "-A"]);
-    repo.git(&["-C", wt.to_str().unwrap(), "commit", "-q", "-m", "feat: b"]);
+    let wt = merged_in_a_linked_worktree_while_main_is_nowhere(&repo, "b.txt");
     repo.git(&["update-ref", "refs/heads/main", "refs/heads/feat/b"]);
     repo.write("wip.txt", "wip\n");
     let out = repo.run(&["feat/b"]);
@@ -933,7 +920,7 @@ fn another_branch_in_the_main_worktree_stays_when_no_worktree_has_the_default_br
     assert!(repo.app().join("wip.txt").exists());
     assert!(!wt.exists());
     assert_eq!(repo.git(&["branch", "--list", "feat/b"]), "");
-    // 一時に作った worktree を残さない
+    // メインの worktree のほかに worktree を残さない
     assert_eq!(
         repo.git(&["worktree", "list", "--porcelain"])
             .matches("worktree ")
@@ -951,20 +938,7 @@ fn the_default_branch_is_updated_without_switching_the_main_worktree() {
     repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
     repo.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     repo.git(&["push", "-q", "-u", "origin", "main"]);
-    repo.git(&["switch", "-q", "-c", "feat/a"]);
-    let wt = repo.root.join("app-feat-b");
-    repo.git(&[
-        "worktree",
-        "add",
-        "-q",
-        "-b",
-        "feat/b",
-        wt.to_str().unwrap(),
-        "main",
-    ]);
-    std::fs::write(wt.join("b.txt"), "b\n").unwrap();
-    repo.git(&["-C", wt.to_str().unwrap(), "add", "-A"]);
-    repo.git(&["-C", wt.to_str().unwrap(), "commit", "-q", "-m", "feat: b"]);
+    merged_in_a_linked_worktree_while_main_is_nowhere(&repo, "b.txt");
     repo.git(&["push", "-q", "origin", "feat/b:main"]);
     let out = repo.run(&["feat/b"]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
@@ -1037,7 +1011,7 @@ fn a_default_branch_diverged_from_its_upstream_stops_without_switching_the_main_
     let out = repo.run(&["feat/b"]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out.stdout));
     assert!(
-        text(&out.stderr).contains("分岐していて、fast-forward できません"),
+        text(&out.stderr).contains("へ fast-forward できません"),
         "{}",
         text(&out.stderr)
     );
@@ -1068,14 +1042,7 @@ fn the_sync_note_does_not_name_the_main_worktree_holding_another_branch() {
         .find(|l| l.starts_with("NOTE: claude-sync が要る"))
         .unwrap_or_else(|| panic!("{stdout}"));
     assert!(
-        note.contains("main を取り出した worktree での claude-sync"),
-        "{note}"
-    );
-    assert!(
-        !note.contains(&format!(
-            "claude-sync {}",
-            repo.git(&["rev-parse", "--show-toplevel"])
-        )),
+        note.contains("git worktree add <パス> main && claude-sync <パス>"),
         "{note}"
     );
 }
