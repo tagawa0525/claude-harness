@@ -10,10 +10,11 @@
 //! - 段階 1: branch をチェックアウトしている worktree を消す（既定のブランチの worktree に移ってから）。メインの worktree
 //!   なら消さずに、段階 2 で既定のブランチへ切り替える（未コミットの変更があるか、既定のブランチが別の worktree にあれば、
 //!   何も変えずに止まる）。既定のブランチがどの worktree にも無く、メインの worktree が branch でないブランチか
-//!   detached HEAD なら、どの worktree も切り替えず、段階 2 は refs/heads/<既定のブランチ> を update-ref で進める
+//!   detached HEAD なら、どの worktree も切り替えず、段階 2 は refs/heads/<既定のブランチ> を fetch . で進める
 //! - 段階 2: 既定のブランチへ切り替え、fetch --prune、追跡ブランチへ merge --ff-only（既定のブランチの上流がリモートの追跡ブランチでなければ省き、上流が無く origin があれば NOTE）。配置するものが変われば NOTE（差の起点は第 2 引数か、pull の前の HEAD）
 //! - 段階 3: origin から予約のタグを取り、既定のブランチの履歴に記録が入った番号のタグを消す（design-records prune）
-//! - 段階 4: ローカルのブランチを消す（-d）
+//! - 段階 4: ローカルのブランチを消す（-d。メインの worktree を切り替えなかったときは、既定のブランチに入っていることを確かめ
+//!   直して -D。-d は上流の無いブランチを、既定のブランチでない HEAD と比べて拒む）
 //! - 段階 5: リモートのブランチを消す（ls-remote の今の先端で比べ、リモートの既定のブランチが先端を含まないとき、手元の既定のブランチに
 //!   無いコミットがあるとき、リモートの既定のブランチが手元に無いとき、リモートを読めないときと、open の PR の head か base のときは残す。
 //!   PR は push 先の GitHub のリポジトリで探し、head は gh の既定のリポジトリでも探す）
@@ -682,7 +683,7 @@ fn update_default(
             Ok(root) => format!("claude-sync {}", sh_word(root)),
             // メインの worktree を渡すと、そこに取り出した別のブランチの版を配る
             Err(main_root) => format!(
-                "{default} を取り出した worktree での claude-sync <その worktree>（{default} はどの worktree にも無く、メインの worktree {} は別のブランチを取り出していて、渡すとその版を配る）",
+                "{default} を取り出した worktree での claude-sync（git worktree add <パス> {default} && claude-sync <パス>。{default} はどの worktree にも無く、メインの worktree {} は {default} でない HEAD（別のブランチか detached HEAD）なので、渡すとその版を配る）",
                 sh_word(main_root)
             ),
         };
@@ -700,36 +701,43 @@ fn update_default(
 }
 
 /// どの worktree も切り替えずに、既定のブランチを上流へ fast-forward する（merge --ff-only と同じく、上流が手元に
-/// 入っていれば何もせず、分岐していれば止める）。update-ref に前の値を渡し、読んだ後にほかが進めていれば失敗させる
+/// 入っていれば何もせず、進められなければ止める）
 fn fast_forward_ref(default: &str, upstream: &str) -> Result<(), i32> {
     let local = format!("refs/heads/{default}");
-    let (Some(old), Some(new)) = (git(&["rev-parse", &local]), git(&["rev-parse", upstream]))
-    else {
-        eprintln!(
-            "ERROR: {default} か {upstream} を読めません。ここまでの出力の段階は済み、ローカルのブランチは残っています"
-        );
-        return Err(1);
-    };
-    if ok(&["merge-base", "--is-ancestor", &new, &old]) {
+    // fetch . は手元が上流より先にあると non-fast-forward で拒むので、先に見て何もしない
+    match run(&["merge-base", "--is-ancestor", upstream, &local]) {
+        Some(o) if o.status.success() => return Ok(()),
+        Some(o) if o.status.code() == Some(1) => {}
+        _ => {
+            eprintln!(
+                "ERROR: {upstream} が {default} に入っているかを確かめられません（git merge-base が失敗）。どの worktree も切り替えていません。ローカルのブランチは残っています"
+            );
+            return Err(1);
+        }
+    }
+    // update-ref でなく fetch . にするのは、fast-forward でなければ拒み、どこかの worktree で取り出し中（rebase や bisect の
+    // 途中を含む）のブランチも拒むため（worktree の一覧を読んだ後に、ほかのセッションが取り出すことがある）。FETCH_HEAD は
+    // 書かない（同じ clone の pull が読むものを書き換えない）
+    let out = run(&[
+        "fetch",
+        "-q",
+        "--no-write-fetch-head",
+        ".",
+        &format!("{upstream}:{local}"),
+    ]);
+    if out.as_ref().is_some_and(|o| o.status.success()) {
         return Ok(());
     }
-    if !ok(&["merge-base", "--is-ancestor", &old, &new]) {
-        eprintln!(
-            "ERROR: {default} と {upstream} が分岐していて、fast-forward できません。どの worktree も切り替えていません。ローカルのブランチは残っています"
-        );
-        eprintln!(
-            "  修正方法: git log {default}...{upstream} で分岐を確かめて直してから、もう一度実行する"
-        );
-        return Err(1);
+    if let Some(o) = &out {
+        eprint!("{}", String::from_utf8_lossy(&o.stderr));
     }
-    step(&[
-        "update-ref",
-        "-m",
-        "post-merge-cleanup: fast-forward",
-        &local,
-        &new,
-        &old,
-    ])
+    eprintln!(
+        "ERROR: {default} を {upstream} へ fast-forward できません（分岐しているか、ほかの worktree が {default} を取り出した）。どの worktree も切り替えていません。ローカルのブランチは残っています"
+    );
+    eprintln!(
+        "  修正方法: git log {default}...{upstream} で分岐を、git worktree list で取り出しを確かめて直してから、もう一度実行する"
+    );
+    Err(1)
 }
 
 /// 段階 3: 番号の予約のタグ。記録の形と番号の規則は design-records が持つ。既定のブランチ（リモートがあればリモートの）の
