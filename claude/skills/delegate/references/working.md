@@ -119,7 +119,7 @@ cd <worktree> && ~/.claude/scripts/kept-sentences.sh --base <base> <パス>…
 
 どちらも:
 
-- 指摘の前提の確かめ方、blocking と non-blocking の扱い、ADR を合わせる範囲、hook の抜け道、周の終わりは、/git-merge の
+- 指摘の前提の確かめ方、blocking と non-blocking の扱い、ADR を合わせる範囲、hook のルールへの反例、周の終わりは、/git-merge の
   「レビュー」の節（「直す指摘の基準」）に従う。直したらコミットし、チェックからやり直す（rebase は手順 8 で行う。例外は
   「作業中の規則」の計算の前）
 - 報告には、直した指摘ごとに「再現: <テスト名 | 手順 | 出典>」を「確かめたこと」に、直さない指摘ごとに「再現なし: <指摘の要旨>」
