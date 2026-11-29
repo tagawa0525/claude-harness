@@ -78,7 +78,7 @@ Copilot の指摘も、直すかは /git-merge の「レビュー」の節の「
 
 - decline は、検証で得た事実か、直さない（non-blocking）に当たる理由を返信に書けるときだけ。書けないなら fix か escalate
 - claude-hooks のルールの判定への反例は、/git-merge の「レビュー」の節の claude-hooks の項で直さないものなら、重大度によらず
-  decline し、返信にはその項の括弧の中の理由を書く
+  decline する。返信の根拠は「hook は境界ではなく、普通に書かない形はモデルの判断と人のレビューに任せる」
 
 文書だけの PR（変更ファイルがすべて `docs/` 配下。`decide-next.sh` の `docs_only`）は、上の基準の代わりに次で分ける:
 
