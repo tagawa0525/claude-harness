@@ -28,6 +28,9 @@
 #      どの worktree から実行しても、既定ブランチの worktree に移ってから行う。メインの worktree でチェックアウトして
 #      いれば削除せず、2 で既定ブランチへ切り替える（未コミットの変更があるか、git status が失敗するか、既定ブランチが
 #      別の worktree にあれば、何も変えずに ERROR で止まる。当たったものをまとめて示す）
+#      既定ブランチがどの worktree にも無く、メインの worktree が <branch> でないブランチ（ほかのセッションの作業）か
+#      detached HEAD を取り出していれば、メインの worktree は切り替えず、2 から後を一時の worktree に既定ブランチを
+#      取り出して行い、終わったら消す
 #   2. 既定ブランチ（main / master）へ切り替え、fetch --prune、追跡ブランチへ merge --ff-only（既定ブランチの上流がリモートの追跡ブランチでなければ省く）
 #      （ローカルとリモートの履歴が分岐していれば ff できずに失敗し、気づける）
 #      merge で配置するものが変われば NOTE で知らせる（上流が無くても、第 2 引数があれば見る。判定の目印のファイルは、差の起点と HEAD のどちらかにあればよい）。ハーネス（同期のコマンドの claude-setup か claude-sync.sh を持つ）では、crates、nix、claude-settings.json か flake なら取り込む側の

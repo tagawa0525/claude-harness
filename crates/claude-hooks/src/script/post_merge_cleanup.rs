@@ -9,7 +9,8 @@
 //!   既定のブランチの第 1 親の列に、branch の先端を 2 番目以降の親に持つマージコミットが無ければ、何も消さずに止める
 //! - 段階 1: branch をチェックアウトしている worktree を消す（既定のブランチの worktree に移ってから）。メインの worktree
 //!   なら消さずに、段階 2 で既定のブランチへ切り替える（未コミットの変更があるか、既定のブランチが別の worktree にあれば、
-//!   何も変えずに止まる）
+//!   何も変えずに止まる）。既定のブランチがどの worktree にも無く、メインの worktree が branch でないブランチか
+//!   detached HEAD なら、段階 2 から後は一時の worktree に既定のブランチを取り出して行い、終わったら消す
 //! - 段階 2: 既定のブランチへ切り替え、fetch --prune、追跡ブランチへ merge --ff-only（既定のブランチの上流がリモートの追跡ブランチでなければ省き、上流が無く origin があれば NOTE）。配置するものが変われば NOTE（差の起点は第 2 引数か、pull の前の HEAD）
 //! - 段階 3: origin から予約のタグを取り、既定のブランチの履歴に記録が入った番号のタグを消す（design-records prune）
 //! - 段階 4: ローカルのブランチを消す（-d）
@@ -192,7 +193,15 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
         None => println!("WORKTREE_REMOVED: none"),
     }
 
-    update_default(default, before.as_deref())?;
+    // 既定のブランチがどの worktree にも無いとき、メインの worktree が branch でないブランチ（ほかのセッションの作業中の
+    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を外してしまう。一時の
+    // worktree に既定のブランチを取り出して段階 2 から後を行い、戻るときに消す（`_temp` の Drop）
+    let _temp = if default_root.is_none() && !in_main {
+        Some(TempWorktree::add(default, &main_root)?)
+    } else {
+        None
+    };
+    update_default(default, before.as_deref(), &base.to_string_lossy())?;
     reservations()?;
 
     if ok(&[
@@ -208,6 +217,45 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
     }
 
     remote_branch(branch, &remote, default)
+}
+
+/// 段階 2 から後を行う一時の worktree。作るときにそこへ移り、Drop でメインの worktree に戻って消す（途中で止まって
+/// 戻るときも消す。残すと既定のブランチがその worktree にあることになり、次の実行がそこへ移ろうとする）
+struct TempWorktree {
+    path: PathBuf,
+    main_root: String,
+}
+
+impl TempWorktree {
+    fn add(default: &str, main_root: &str) -> Result<TempWorktree, i32> {
+        let path = std::env::temp_dir().join(format!("post-merge-cleanup-{}", std::process::id()));
+        let shown = path.to_string_lossy().into_owned();
+        step(&["worktree", "add", "-q", &shown, default])?;
+        let temp = TempWorktree {
+            path,
+            main_root: main_root.to_string(),
+        };
+        if let Err(e) = std::env::set_current_dir(&temp.path) {
+            eprintln!("ERROR: {shown} に移れません: {e}");
+            return Err(1);
+        }
+        Ok(temp)
+    }
+}
+
+impl Drop for TempWorktree {
+    fn drop(&mut self) {
+        // 今いる worktree は消せない（Windows）ので、先にメインの worktree へ戻る
+        let _ = std::env::set_current_dir(&self.main_root);
+        let shown = self.path.to_string_lossy().into_owned();
+        if !ok(&["worktree", "remove", "--force", &shown]) {
+            eprintln!(
+                "WARN: 一時の worktree {shown} を消せませんでした。git -C {} worktree remove --force {} で消す",
+                sh_word(&self.main_root),
+                sh_word(&shown)
+            );
+        }
+    }
 }
 
 /// メインの worktree でチェックアウトしているブランチは、段階 2 でメインの worktree を既定のブランチへ切り替えて外す。
@@ -539,7 +587,8 @@ fn merge_commit_of(branch: &str, default: &str, before: &str) -> Result<(), i32>
 /// 差の起点は、呼ぶ側が渡したマージの前の既定のブランチ（/git-merge は pull より前に手元で main を進めるので、pull の前後だけを
 /// 見ると差が空になる）。渡されなければ pull の前の HEAD（reflog から取らないのは、reflog はマージのほかの更新も含み、
 /// 期限で消え、どのエントリが今回のマージの前かを決められないため。#4）
-fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
+/// `root` は claude-sync の NOTE に示すこのリポジトリの worktree（一時の worktree で行うときも、残る worktree を示す）
+fn update_default(default: &str, base: Option<&str>, root: &str) -> Result<(), i32> {
     // 既定のブランチがリモートの追跡ブランチを上流にしていないリポジトリ（リモートが無いか、送るためだけのリモートを
     // 足した。/git-merge でローカルにマージした後）では最新にする先が無い。リモートの有無で決めると、上流の無い
     // merge --ff-only @{upstream} で止まる。手元のブランチの上流は、段階 0 と同じく追わない
@@ -639,10 +688,7 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
     };
     if has_sync && changed(sources) {
         // 引数なしの claude-sync は既定の clone を読む。pull したのがそこと限らないので、このリポジトリを元に渡す形で示す
-        let sync_cmd = format!(
-            "claude-sync {}",
-            git(&["rev-parse", "--show-toplevel"]).unwrap_or_default()
-        );
+        let sync_cmd = format!("claude-sync {root}");
         if has_rebuild {
             println!(
                 "NOTE: claude-sync が要る（配る元が変わった）。{sync_cmd} か rebuild まで ~/.claude は古い版のまま"
