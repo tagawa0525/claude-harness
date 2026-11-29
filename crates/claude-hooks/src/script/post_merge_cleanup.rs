@@ -9,10 +9,12 @@
 //!   既定のブランチの第 1 親の列に、branch の先端を 2 番目以降の親に持つマージコミットが無ければ、何も消さずに止める
 //! - 段階 1: branch をチェックアウトしている worktree を消す（既定のブランチの worktree に移ってから）。メインの worktree
 //!   なら消さずに、段階 2 で既定のブランチへ切り替える（未コミットの変更があるか、既定のブランチが別の worktree にあれば、
-//!   何も変えずに止まる）
+//!   何も変えずに止まる）。既定のブランチがどの worktree にも無く、メインの worktree が branch でないブランチか
+//!   detached HEAD なら、どの worktree も切り替えず、段階 2 は refs/heads/<既定のブランチ> を fetch . で進める
 //! - 段階 2: 既定のブランチへ切り替え、fetch --prune、追跡ブランチへ merge --ff-only（既定のブランチの上流がリモートの追跡ブランチでなければ省き、上流が無く origin があれば NOTE）。配置するものが変われば NOTE（差の起点は第 2 引数か、pull の前の HEAD）
 //! - 段階 3: origin から予約のタグを取り、既定のブランチの履歴に記録が入った番号のタグを消す（design-records prune）
-//! - 段階 4: ローカルのブランチを消す（-d）
+//! - 段階 4: ローカルのブランチを消す（-d。メインの worktree を切り替えなかったときは、既定のブランチに入っていることを確かめ
+//!   直して -D。-d は上流の無いブランチを、既定のブランチでない HEAD と比べて拒む）
 //! - 段階 5: リモートのブランチを消す（ls-remote の今の先端で比べ、リモートの既定のブランチが先端を含まないとき、手元の既定のブランチに
 //!   無いコミットがあるとき、リモートの既定のブランチが手元に無いとき、リモートを読めないときと、open の PR の head か base のときは残す。
 //!   PR は push 先の GitHub のリポジトリで探し、head は gh の既定のリポジトリでも探す）
@@ -192,7 +194,16 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
         None => println!("WORKTREE_REMOVED: none"),
     }
 
-    update_default(default, before.as_deref())?;
+    // 既定のブランチがどの worktree にも無いとき、メインの worktree が branch でないブランチ（ほかのセッションの作業中の
+    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を外してしまう。そのときは
+    // worktree を切り替えず、ref だけを進める（一時の worktree に取り出す案を捨てた理由は #453 のコメント）
+    let checkout = default_root.is_some() || in_main;
+    let sync_root = if checkout {
+        Ok(base.to_string_lossy().into_owned())
+    } else {
+        Err(main_root.as_str())
+    };
+    update_default(default, before.as_deref(), sync_root)?;
     reservations()?;
 
     if ok(&[
@@ -201,7 +212,24 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
         "--quiet",
         &format!("refs/heads/{branch}"),
     ]) {
-        step(&["branch", "-d", "-q", branch])?;
+        if checkout {
+            step(&["branch", "-d", "-q", branch])?;
+        } else {
+            // -d は、上流の無いブランチを HEAD（メインの worktree の別のブランチ）に入っているかで見て拒む。既定の
+            // ブランチに入っていることを確かめ直してから -D で消す（段階 0 の後に先端が動いていれば止める）
+            if !ok(&[
+                "merge-base",
+                "--is-ancestor",
+                &format!("refs/heads/{branch}"),
+                &format!("refs/heads/{default}"),
+            ]) {
+                eprintln!(
+                    "ERROR: {branch} は {default} にまだマージされていません（段階 0 の後に先端が動いた）。ローカルのブランチは残っています"
+                );
+                return Err(1);
+            }
+            step(&["branch", "-D", "-q", branch])?;
+        }
         println!("LOCAL_BRANCH: deleted");
     } else {
         println!("LOCAL_BRANCH: none");
@@ -539,7 +567,14 @@ fn merge_commit_of(branch: &str, default: &str, before: &str) -> Result<(), i32>
 /// 差の起点は、呼ぶ側が渡したマージの前の既定のブランチ（/git-merge は pull より前に手元で main を進めるので、pull の前後だけを
 /// 見ると差が空になる）。渡されなければ pull の前の HEAD（reflog から取らないのは、reflog はマージのほかの更新も含み、
 /// 期限で消え、どのエントリが今回のマージの前かを決められないため。#4）
-fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
+///
+/// `sync_root` は、`Ok` なら既定のブランチへ切り替える worktree（今いる worktree。claude-sync の NOTE に示す）。`Err` なら
+/// 既定のブランチはどの worktree にも無く、メインの worktree（中身）は別のブランチなので、切り替えずに ref を進める
+fn update_default(
+    default: &str,
+    base: Option<&str>,
+    sync_root: Result<String, &str>,
+) -> Result<(), i32> {
     // 既定のブランチがリモートの追跡ブランチを上流にしていないリポジトリ（リモートが無いか、送るためだけのリモートを
     // 足した。/git-merge でローカルにマージした後）では最新にする先が無い。リモートの有無で決めると、上流の無い
     // merge --ff-only @{upstream} で止まる。手元のブランチの上流は、段階 0 と同じく追わない
@@ -558,21 +593,26 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
         );
         return Err(1);
     };
-    if git(&["branch", "--show-current"]).as_deref() != Some(default) {
+    let local = format!("refs/heads/{default}");
+    if sync_root.is_ok() && git(&["branch", "--show-current"]).as_deref() != Some(default) {
         step(&["switch", "-q", default])?;
     }
     let mut before = base
         .map(str::to_string)
-        .or_else(|| git(&["rev-parse", "HEAD"]))
+        .or_else(|| git(&["rev-parse", &local]))
         .unwrap_or_default();
     if upstream.starts_with("refs/remotes/") {
         step(&["fetch", "-q", "--prune"])?;
         if base.is_none() {
-            before = git(&["rev-parse", "HEAD"]).unwrap_or_default();
+            before = git(&["rev-parse", &local]).unwrap_or_default();
         }
-        // pull は FETCH_HEAD を読み、同じ clone の別の fetch が書き換えると Cannot rebase onto multiple branches で止まる。
-        // fetch の後の追跡ブランチへ進める merge は FETCH_HEAD に頼らない
-        step(&["merge", "-q", "--ff-only", "@{upstream}"])?;
+        if sync_root.is_ok() {
+            // pull は FETCH_HEAD を読み、同じ clone の別の fetch が書き換えると Cannot rebase onto multiple branches で止まる。
+            // fetch の後の追跡ブランチへ進める merge は FETCH_HEAD に頼らない
+            step(&["merge", "-q", "--ff-only", "@{upstream}"])?;
+        } else {
+            fast_forward_ref(default, &upstream)?;
+        }
     } else if upstream.is_empty() && ok(&["remote", "get-url", "origin"]) {
         // -u を付けずに push した clone では、GitHub でマージした既定のブランチが手元に来ないまま古く残る。origin に
         // 絞るのは、ほかの名前の送るためだけのリモート（バックアップや別のホスト）は上流にしない構成で、マージの
@@ -586,7 +626,7 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
     // 目印は差の起点と HEAD のどちらかにあればよい（目印を消すコミットを取り込んでも、その変更に知らせが要る）。
     // ls-tree は、無いときは空の出力で成功し、オブジェクトの破損などでは失敗する。後者は無いことにせず止める
     let has = |path: &str| -> Result<bool, i32> {
-        for rev in [before.as_str(), "HEAD"] {
+        for rev in [before.as_str(), local.as_str()] {
             match git(&["ls-tree", "--name-only", rev, "--", path]) {
                 Some(s) if !s.is_empty() => return Ok(true),
                 Some(_) => {}
@@ -604,7 +644,7 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
     let has_sync = harness || has("modules/home/scripts/claude-sync.sh")?;
     let has_rebuild = has("modules/home/scripts/nix-rebuild.sh")?;
     let changed = |paths: &[&str]| {
-        let mut args = vec!["diff", "--name-only", before.as_str(), "HEAD", "--"];
+        let mut args = vec!["diff", "--name-only", before.as_str(), local.as_str(), "--"];
         args.extend(paths);
         git(&args).is_some_and(|s| !s.is_empty())
     };
@@ -639,10 +679,14 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
     };
     if has_sync && changed(sources) {
         // 引数なしの claude-sync は既定の clone を読む。pull したのがそこと限らないので、このリポジトリを元に渡す形で示す
-        let sync_cmd = format!(
-            "claude-sync {}",
-            git(&["rev-parse", "--show-toplevel"]).unwrap_or_default()
-        );
+        let sync_cmd = match &sync_root {
+            Ok(root) => format!("claude-sync {}", sh_word(root)),
+            // メインの worktree を渡すと、そこに取り出した別のブランチの版を配る
+            Err(main_root) => format!(
+                "{default} を取り出した worktree での claude-sync（git worktree add <パス> {default} && claude-sync <パス>。{default} はどの worktree にも無く、メインの worktree {} は {default} でない HEAD（別のブランチか detached HEAD）なので、渡すとその版を配る）",
+                sh_word(main_root)
+            ),
+        };
         if has_rebuild {
             println!(
                 "NOTE: claude-sync が要る（配る元が変わった）。{sync_cmd} か rebuild まで ~/.claude は古い版のまま"
@@ -654,6 +698,46 @@ fn update_default(default: &str, base: Option<&str>) -> Result<(), i32> {
         }
     }
     Ok(())
+}
+
+/// どの worktree も切り替えずに、既定のブランチを上流へ fast-forward する（merge --ff-only と同じく、上流が手元に
+/// 入っていれば何もせず、進められなければ止める）
+fn fast_forward_ref(default: &str, upstream: &str) -> Result<(), i32> {
+    let local = format!("refs/heads/{default}");
+    // fetch . は手元が上流より先にあると non-fast-forward で拒むので、先に見て何もしない
+    match run(&["merge-base", "--is-ancestor", upstream, &local]) {
+        Some(o) if o.status.success() => return Ok(()),
+        Some(o) if o.status.code() == Some(1) => {}
+        _ => {
+            eprintln!(
+                "ERROR: {upstream} が {default} に入っているかを確かめられません（git merge-base が失敗）。どの worktree も切り替えていません。ローカルのブランチは残っています"
+            );
+            return Err(1);
+        }
+    }
+    // update-ref でなく fetch . にするのは、fast-forward でなければ拒み、どこかの worktree で取り出し中（rebase や bisect の
+    // 途中を含む）のブランチも拒むため（worktree の一覧を読んだ後に、ほかのセッションが取り出すことがある）。FETCH_HEAD は
+    // 書かない（同じ clone の pull が読むものを書き換えない）
+    let out = run(&[
+        "fetch",
+        "-q",
+        "--no-write-fetch-head",
+        ".",
+        &format!("{upstream}:{local}"),
+    ]);
+    if out.as_ref().is_some_and(|o| o.status.success()) {
+        return Ok(());
+    }
+    if let Some(o) = &out {
+        eprint!("{}", String::from_utf8_lossy(&o.stderr));
+    }
+    eprintln!(
+        "ERROR: {default} を {upstream} へ fast-forward できません（分岐しているか、ほかの worktree が {default} を取り出した）。どの worktree も切り替えていません。ローカルのブランチは残っています"
+    );
+    eprintln!(
+        "  修正方法: git log {default}...{upstream} で分岐を、git worktree list で取り出しを確かめて直してから、もう一度実行する"
+    );
+    Err(1)
 }
 
 /// 段階 3: 番号の予約のタグ。記録の形と番号の規則は design-records が持つ。既定のブランチ（リモートがあればリモートの）の
