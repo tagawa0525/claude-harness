@@ -77,7 +77,7 @@ cd ~/github/solver && ~/.claude/scripts/slurm-run.sh --class decision --ref '#02
   （`RATIO`、`MAX_RATIO`）、`MAX_RSS` を出す。
 - 実績のない計算は、小さい入力で測って見積もる。種類ごとに 1 段階（1 状態）を測ってから本数を掛ける
 - 過去のジョブの測定（時間、`MaxRSS` などのメモリ）を、見積もりに使う、「前は同じ入力で X だった」と比べる、依頼の前提に書くときは、
-  先に `~/.claude/skills/slurm-run/references/past-jobs.md` を読み、取るジョブがコマンドと中身の同じ排他のジョブかを確かめる
+  先に `~/.claude/skills/slurm-run/references/past-jobs.md` を読み、取るジョブがコマンドと内容の同じ排他のジョブかを確かめる
   （`--by-name` の表は名前でしか結ばず、名前の似たジョブが同じ仕事をしたとは限らない）
 - 名前は `<ツール>-<題材>`（`solver-large-grid`、`bench-sort-radix`）。
 - ジョブは `slurm-run.sh` を呼んだときの `$PWD` で、`--export=ALL`（今の環境変数、nix の開発シェルの PATH を含む）で走り、
@@ -85,7 +85,7 @@ cd ~/github/solver && ~/.claude/scripts/slurm-run.sh --class decision --ref '#02
   （`cd ... &` と `&` で切ると、ジョブは cd の前の場所で走る。クォートしたコマンドの中の `cd` は連絡先に反映されない）。
 - r995 以外のホストは `/mnt/r995/github` の下で投げる。その入口の無いホスト（Windows の PC など）は、`slurm-run.sh` の ERROR に続く
   `NEXT:` のとおり、push したブランチの worktree を r995 に用意し、ssh 越しに r995 の `slurm-run.sh` を呼ぶ（ジョブは r995 の
-  worktree の版で走る）。待ち方と出力の行は同じで、ジョブの環境（開発シェルの PATH、連絡先の `claude=`）の違いと補い方は `NEXT:` に出る
+  worktree のバージョンで走る）。待ち方と出力の行は同じで、ジョブの環境（開発シェルの PATH、連絡先の `claude=`）の違いと補い方は `NEXT:` に出る
 - ジョブの中のプログラムの時間とメモリは、`TIME:` 行と `sacct -j <番号>.batch -o Elapsed,MaxRSS`（MaxRSS は `.batch` の行に
   だけ入る）で取る。
 
@@ -129,7 +129,7 @@ cd <作業ディレクトリ> && ~/.claude/scripts/slurm-run.sh --class decision
   ロックを取る `timed` のジョブとは、どちらも進まない（DVC はすぐ失敗する）。走っている `main` のジョブと同じ target ディレクトリ、DVC のリポジトリでは投げない（同じ worktree は `slurm-run.sh` が止める）。worktree によらないロック（cargo の `$CARGO_HOME` の
   パッケージのキャッシュ、nix の評価のキャッシュ）でも起きうる。`timed` のジョブがロックを待って進まなければ（ログに
   `Blocking waiting for file lock` など）、自分の `timed` のジョブを取り消し、止められたジョブが終わってから投げ直す
-- 止まるのはジョブのプロセスだけで、ジョブが頼んだ外のデーモンの仕事（nix-daemon のビルドなど）と、親から外れたプロセス
+- 止まるのはジョブのプロセスだけで、ジョブが依頼した外のデーモンの仕事（nix-daemon のビルドなど）と、親から切り離されたプロセス
   （デーモン化、二重 fork）は走り続け、測定の時間を乱しうる
 
 ## 複数のジョブを待つ
@@ -161,9 +161,9 @@ cd <作業ディレクトリ> && ~/.claude/scripts/slurm-run.sh <区分と目的
 1 コアに限る、待つ、手元でビルドするなど）。`run-checks.sh` は自分で 1 コアに限って遅く実行する。`main` の排他のジョブは時間を
 記録に使わないので、その間の手元の計算は限らない。
 
-- 排他のジョブ中の手元の試行の時間は、測定から外す
+- 排他のジョブ中の手元の試行の時間は、測定から除外する
 - 手元のビルドや 1 コアの計算、Slurm 外のプロセス（nix-daemon のビルドなど）との重なりは、数 % のブレとして受け入れ、追加の隔離の
-  仕組み（測定から物理コアを外す、手元の計算を止める hook）は作らない（`--timed` の一時停止は、経過時間を壊すので残す）
+  仕組み（測定から物理コアを除外する、手元の計算を止める hook）は作らない（`--timed` の一時停止は、経過時間を壊すので残す）
 - 測定の時間を比べるときは、同じ時間帯の手元の計算と Slurm 外のプロセスを、差の原因の候補に先に挙げる。高速化の判断は、同じ
   ジョブの中の A/B、プログラムが出す時間の内訳、反復の回数で比べる
 
