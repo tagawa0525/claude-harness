@@ -31,7 +31,7 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    ```
 
    - lock が既に進んでいれば「No changes to commit」で終わる（正常）
-   - rebuild が止まり（下の「止まったとき」）、マージした変更が `claude-setup sync` の配布するもの（`claude/`、`config/`、
+   - rebuild が止まり（下の「止まったとき」）、マージした変更が `claude-setup sync` の配布対象（`claude/`、`config/`、
      共通の辞書 `crates/ja-terms/prh.yml`）だけなら、`claude-sync ~/nix/claude-harness` だけを実行して先に効かせ、rebuild は
      原因を直してからやり直す。lock が古い間に rebuild すると、activation が lock のバージョンに戻すので、やり直すまでほかの
      rebuild を挟まない。ほかの `crates/` か `nix/` の変更を含むときは、スキルと hook のバージョンがずれるので、rebuild が通るまで
