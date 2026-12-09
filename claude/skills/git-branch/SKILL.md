@@ -64,7 +64,7 @@ git switch -c [branch-name]
 # origin/mainから分岐する場合
 git switch --no-track -c [branch-name] origin/main
 
-# 既存のブランチ名を origin/main から作り直す場合（そのブランチのコミットは外れる）
+# 既存のブランチ名を origin/main から作り直す場合（そのブランチのコミットは含まれなくなる）
 git switch -C [branch-name] --no-track origin/main
 git branch --unset-upstream [branch-name]
 ```
@@ -74,7 +74,7 @@ git branch --unset-upstream [branch-name]
 - 先に `git worktree list` でそのブランチが別の worktree で使われていないことを確かめ、
   `git rev-parse [branch-name]` で元の位置を控える
 - `--unset-upstream` は `&&` でつながずに実行する。一度も push していないブランチでは
-  `has no upstream information`（終了コード 128）で失敗するが、外す上流が無いだけなのでそのまま進める
+  `has no upstream information`（終了コード 128）で失敗するが、解除する上流が無いだけなのでそのまま進める
 
 ## featureブランチの場合: リネーム
 

@@ -5,14 +5,14 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
 
 # ハーネスの配備
 
-マージした変更を、この機械の `~/.claude`、hook、git hook に入れる。ユーザーに頼まず自分で実行する（sudoers の NOPASSWD で
+マージした変更を、この機械の `~/.claude`、hook、git hook に入れる。ユーザーに依頼せず自分で実行する（sudoers の NOPASSWD で
 通る）。複数の PR を続けてマージするときは、最後のマージの後に 1 度でよい。
 
 ## いつ実行するか
 
 このリポジトリの `post-merge-cleanup.sh` が `NOTE: lock の更新と rebuild が要る` か `NOTE: claude-sync が要る` を出したとき。どの `NOTE:` でも下の
-手順は同じで、lock を進めて rebuild し、claude-sync で main の版を入れる。スキル、スクリプト、CLAUDE.md、共通の辞書の規則は
-`claude-sync` だけで効くが、lock は進める（lock が古いと、次の rebuild の activation が lock の版の中身に戻す）。
+手順は同じで、lock を進めて rebuild し、claude-sync で main のバージョンを入れる。スキル、スクリプト、CLAUDE.md、共通の辞書の規則は
+`claude-sync` だけで効くが、lock は進める（lock が古いと、次の rebuild の activation が lock のバージョンの内容に戻す）。
 
 ## 手順
 
@@ -31,10 +31,10 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    ```
 
    - lock が既に進んでいれば「No changes to commit」で終わる（正常）
-   - rebuild が止まり（下の「止まったとき」）、マージした変更が `claude-setup sync` の配るもの（`claude/`、`config/`、
+   - rebuild が止まり（下の「止まったとき」）、マージした変更が `claude-setup sync` の配布するもの（`claude/`、`config/`、
      共通の辞書 `crates/ja-terms/prh.yml`）だけなら、`claude-sync ~/nix/claude-harness` だけを実行して先に効かせ、rebuild は
-     原因を直してからやり直す。lock が古い間に rebuild すると、activation が lock の版に戻すので、やり直すまでほかの
-     rebuild を挟まない。ほかの `crates/` か `nix/` の変更を含むときは、スキルと hook の版がずれるので、rebuild が通るまで
+     原因を直してからやり直す。lock が古い間に rebuild すると、activation が lock のバージョンに戻すので、やり直すまでほかの
+     rebuild を挟まない。ほかの `crates/` か `nix/` の変更を含むときは、スキルと hook のバージョンがずれるので、rebuild が通るまで
      claude-sync も実行しない
 3. 確かめる
 
@@ -45,15 +45,15 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
 
    変えた hook かスクリプトを、変更が見分けられる入力で 1 度動かす（新しく拒否する形、新しい出力の行）。バイナリへの
    grep は、文字列が圧縮や分割で見つからないことがあり、確認にならない
-4. ほかのセッションが配備を待っていれば知らせる
+4. ほかのセッションが配備を待っていれば伝える
 
 ## 止まったとき
 
-どの場合も、nix-rebuild は lock を元に戻して終わり、配備は前の版のまま。
+どの場合も、nix-rebuild は lock を元に戻して終わり、配備は前のバージョンのまま。
 
 - hook（guard-exclusive-slurm）の拒否: 排他の `timed` の Slurm のジョブが走っている。拒否の文言の指示に従う
 - `Harness contract check failed` で、出力に `✗` の行がある: nixfiles の `modules/home/parts/tests/harness-contract.sh` が、
-  進めた lock の版のハーネスを動かして、nixfiles との約束を確かめている（確かめる約束はそのスクリプトの冒頭）。`✗` の行が
+  進めた lock のバージョンのハーネスを動かして、nixfiles との約束を確かめている（確かめる約束はそのスクリプトの冒頭）。`✗` の行が
   食い違い。ハーネスの側が約束を変えたなら nixfiles を合わせる PR を先に出し、検査の側の前提が古ければ検査を直す
   （マージの前に同じ検査を実行するのは `scripts/check-nixfiles-contract.sh`。直した後の確認にも使える）
 - 同じ文言で `✗` の行が無い: 進めた lock で、この機械の構成を評価できない（nix の error の行が原因）
