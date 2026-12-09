@@ -91,7 +91,7 @@ git -C [TARGET_WORKTREE] rebase main
 ブランチのコミットを変えた後（rebase、番号の振り直し、コミットの追加や amend）は `~/.claude/scripts/git-merge-state.sh [branch]` を
 再実行して取り直す（読み込んだときの none や行の無さで、この手順を飛ばさない）。一覧に加えて、次も見る:
 
-- このブランチが追加するか直した proposed の ADR（`git diff --name-status main...[branch] -- docs/adr`）
+- このブランチが追加したか直した proposed の ADR（`git diff --name-status main...[branch] -- docs/adr`）
 - `Refs:` の無いコミットや perf などの型のコミットだけが実装した main の ADR（一覧にも diff にも出ないので、実装から見る）
 - 番号を振り直した ADR（一覧から漏れる。前のコミットの `Refs:` に残る古い番号は main の別の ADR を指しうるので、一覧の ADR が
   このブランチの実装したものかを本文で確かめてから直す）
