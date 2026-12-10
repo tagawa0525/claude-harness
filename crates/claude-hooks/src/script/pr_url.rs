@@ -20,8 +20,11 @@ static PR_URL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub struct Pr {
-    /// ホスト（`github.com` か GitHub Enterprise のホスト。小文字）
+    /// ホスト（`github.com` か GitHub Enterprise のホスト。小文字で、ポートを除く。gh はポートを除いたホスト名で
+    /// ログインを記録するので、GH_HOST と `--hostname` にはこれを渡す）
     pub host: String,
+    /// URL のホストとポート（URL を書き戻すときに使う）
+    authority: String,
     /// `<owner>/<repo>`
     pub repo: String,
     pub number: String,
@@ -32,7 +35,10 @@ pub struct Pr {
 impl Pr {
     /// `#` 以降と下のページを除いた PR の URL
     pub fn url(&self) -> String {
-        format!("https://{}/{}/pull/{}", self.host, self.repo, self.number)
+        format!(
+            "https://{}/{}/pull/{}",
+            self.authority, self.repo, self.number
+        )
     }
 
     /// gh の `-R` に渡すリポジトリ（`[HOST/]OWNER/REPO`）。github.com ならホストを省く。省くと gh は GH_HOST の
@@ -60,7 +66,12 @@ impl Pr {
 /// （コメントの URL を渡した呼び出しが、別に渡す comment_id と食い違っても気付けないため）。受けられなければ、
 /// 標準エラーに出す理由を返す
 pub fn parse(url: &str) -> Result<Pr, String> {
-    let pr = parse_allowing_fragment(url)?;
+    parse_in(url, &crate::github::Hosts::from_env())
+}
+
+/// [`parse`] と同じだが、ホストを hosts で確かめる
+fn parse_in(url: &str, hosts: &crate::github::Hosts) -> Result<Pr, String> {
+    let pr = read(url, Some(hosts))?;
     if pr.fragment.is_some() {
         return Err(format!(
             "ERROR: PR の URL に # 以降を付けないでください（コメントは別の引数で渡す）: '{url}'"
@@ -73,15 +84,6 @@ pub fn parse(url: &str) -> Result<Pr, String> {
 ///
 pub fn parse_allowing_fragment(url: &str) -> Result<Pr, String> {
     read(url, Some(&crate::github::Hosts::from_env()))
-}
-
-/// [`parse`] と同じだが、ホストを hosts で確かめる
-#[cfg(test)]
-fn parse_with(url: &str, hosts: &crate::github::Hosts) -> Result<Pr, String> {
-    read(url, Some(hosts)).and_then(|pr| match pr.fragment {
-        Some(_) => Err(format!("ERROR: # 以降の付いた URL: '{url}'")),
-        None => Ok(pr),
-    })
 }
 
 /// gh が返した PR の url（`gh pr view --json url`）を、ホストを確かめずに解析する。gh が解いてつないだホストなので、
@@ -111,8 +113,13 @@ fn read(url: &str, hosts: Option<&crate::github::Hosts>) -> Result<Pr, String> {
     {
         return Err(not_a_pr_url());
     }
+    let authority = caps[1].to_ascii_lowercase();
     Ok(Pr {
-        host: caps[1].to_ascii_lowercase(),
+        host: authority
+            .split_once(':')
+            .map_or(authority.as_str(), |(h, _)| h)
+            .to_string(),
+        authority,
         repo: format!("{}/{}", &caps[2], &caps[3]),
         number: caps[4].to_string(),
         fragment: caps.get(8).map(|m| m.as_str().to_string()),

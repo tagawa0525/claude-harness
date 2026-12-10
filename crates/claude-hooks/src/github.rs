@@ -30,7 +30,8 @@ impl Hosts {
                         .strip_prefix("https://")
                         .or_else(|| h.strip_prefix("http://"))
                         .unwrap_or(h);
-                    without_port(h.trim_end_matches('/')).to_ascii_lowercase()
+                    // API のパス（https://ghe.corp/api/v3）を書いても、最初の / までをホストとして読む
+                    without_port(h.split('/').next().unwrap_or("")).to_ascii_lowercase()
                 })
                 .filter(|h| !h.is_empty()),
         );
@@ -49,13 +50,18 @@ impl Hosts {
     pub fn mentions(&self, text: &str) -> bool {
         text.to_ascii_lowercase().contains(DEFAULT_HOST)
             || text.split_whitespace().any(|word| {
+                // ssh の設定の別名は、ssh が読む scp の形でだけ書け、ホスト名と違い . を含まない（git.corp-work）。
+                // . を含む名前（git.corp-legacy.example.org）は実在のホストなので数えない
+                let scp = !word.contains("://");
                 host_and_path(word).is_some_and(|(host, _)| {
                     let host = host.to_ascii_lowercase();
                     self.0.iter().skip(1).any(|h| {
                         host == *h
-                            || host
-                                .strip_prefix(h.as_str())
-                                .is_some_and(|r| r.starts_with('-'))
+                            || scp
+                                && host
+                                    .strip_prefix(h.as_str())
+                                    .and_then(|r| r.strip_prefix('-'))
+                                    .is_some_and(|alias| !alias.is_empty() && !alias.contains('.'))
                     })
                 })
             })

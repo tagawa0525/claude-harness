@@ -864,10 +864,14 @@ impl Rule for PreMergeCheck {
             // API の呼び先のホスト。gh api は cwd のリポジトリのホストでなく GH_HOST（無ければ gh の既定のホスト）に
             // つなぐので、gh が解いた PR の url のホスト（一覧を問わない）、-R のホスト、cwd のリポジトリの url の
             // ホストの順に取って渡す。どれも読めなければ None で、GH_HOST を触らず gh の既定に任せる
+            // -R がホストを持たない（OWNER/REPO）なら、gh はそれを GH_HOST か github.com で解くので、cwd のホストを使わない
             let host: Option<String> = url_pr
                 .map(|pr| pr.host)
                 .or_else(|| repo.as_deref().and_then(repo_host))
                 .or_else(|| {
+                    if repo.is_some() {
+                        return None;
+                    }
                     gh::gh(&dir, &["repo", "view", "--json", "url", "--jq", ".url"])
                         .ok()
                         .and_then(|u| {
