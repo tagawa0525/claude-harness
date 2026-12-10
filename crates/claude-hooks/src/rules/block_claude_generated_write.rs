@@ -139,14 +139,19 @@ mod tests {
         std::fs::create_dir_all(site.join("claude/skills/run")).unwrap();
         std::fs::write(site.join("claude/skills/run/SKILL.md"), "x").unwrap();
         std::fs::write(site.join("claude/CLAUDE.md"), "x").unwrap();
-        let from_site = source_hint("skills/run/SKILL.md", Some(&site));
-        let common = source_hint("skills/delegate/SKILL.md", Some(&site));
-        let claude_md = source_hint("CLAUDE.md", Some(&site));
+        let from_site = source_hint("skills/run/SKILL.md", Some(&site), None);
+        let common = source_hint("skills/delegate/SKILL.md", Some(&site), None);
+        let claude_md = source_hint("CLAUDE.md", Some(&site), None);
         // 層のスキルに新しく作るファイルも、層を示す
-        let new_in_site = source_hint("skills/run/notes.md", Some(&site));
+        let new_in_site = source_hint("skills/run/notes.md", Some(&site), None);
+        // clone の作業ツリーに無くても、同期が配ったコピー（origin のコミット）にあれば層のもの
+        let snapshot = site.join("snapshot");
+        std::fs::create_dir_all(snapshot.join("claude/skills/pushed")).unwrap();
+        let pushed = source_hint("skills/pushed/SKILL.md", Some(&site), Some(&snapshot));
         let _ = std::fs::remove_dir_all(&site);
         assert!(from_site.contains("環境の層"), "{from_site}");
         assert!(new_in_site.contains("環境の層"), "{new_in_site}");
+        assert!(pushed.contains("環境の層"), "{pushed}");
         assert!(!from_site.contains("claude-harness"), "{from_site}");
         assert!(
             common.contains("claude-harness の claude/skills/delegate/SKILL.md"),
@@ -155,7 +160,7 @@ mod tests {
         // CLAUDE.md は共通の分と層の分をつなげたもの
         assert!(claude_md.contains("claude-harness"), "{claude_md}");
         assert!(claude_md.contains("環境の層"), "{claude_md}");
-        assert!(source_hint("CLAUDE.md", None).contains("claude-harness"));
+        assert!(source_hint("CLAUDE.md", None, None).contains("claude-harness"));
     }
 
     #[test]
