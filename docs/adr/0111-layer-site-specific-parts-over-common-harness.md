@@ -70,11 +70,11 @@ CLAUDE.md の重ね方:
   nixfiles を前提にした手順をそこに移す。共通のハーネスには、特定のホストとパスを残さない
 - `claude-setup sync` は、層を指定されると、共通のハーネスを置いた後に層を重ねる
   - CLAUDE.md: 共通の CLAUDE.md の後ろに、層の CLAUDE.md をつなげて書く（案 M1）
-  - skills と scripts: 層のものを足す。共通に同じ名前のスキルかスクリプトがあれば、置かずに止める
+  - skills と scripts: 層のものを追加する。共通に同じ名前のスキルかスクリプトがあれば、置かずに止める
   - 配布したファイルの一覧（ADR-0091）に層の分も載せ、層から消したファイルも消す
 - 引数なしの sync は、層の clone も、共通のハーネスと同じ条件（既定のブランチで、未コミットの変更が無い）で
   `git pull --ff-only` してから重ねる。引数なしの sync が使う層の場所は、ユーザーが 1 度決めて `~/.claude` の下に記録する
-- settings.json の許可の一覧（`permissions.allow`）は、層の分を共通の分に足す（例: `slurm-run.sh` の許可は層に移す）
+- settings.json の許可の一覧（`permissions.allow`）は、層の分を共通の分に加える（例: `slurm-run.sh` の許可は層に移す）
 
 案 B を採らないのは、このリポジトリが public で会社の層を置けず、個人の層だけが `sites/` に、会社の層が外にある、
 2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
@@ -89,7 +89,7 @@ CLAUDE.md の重ね方:
 ### 帰結
 
 - 実装は未着手。`claude-setup sync` に層を受ける引数、層の場所の記録、重ねる処理、同じ名前の衝突の検査、
-  `claude-setup settings` に許可の一覧を足す処理を追加する
+  `claude-setup settings` に許可の一覧を加える処理を追加する
 - 個人の層のリポジトリを作り、`claude/CLAUDE.md` のツールの節の Slurm の項、`claude/skills/slurm-run/`、
   `claude/scripts/slurm-*.sh`、`.claude/skills/harness-deploy` の nixfiles の手順のうち環境に固有の部分を移す。
   `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを
