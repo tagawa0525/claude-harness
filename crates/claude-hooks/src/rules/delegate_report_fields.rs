@@ -244,6 +244,26 @@ mod tests {
     }
 
     #[test]
+    fn former_field_name_placed_after_another_section_is_denied() {
+        let report = "## 親が先に読む要点
+- x
+
+## ブランチと worktree
+- y
+
+## 外したもの、後回しにしたもの
+なし
+";
+        let findings = check("SendMessage", report);
+        let reason = deny_reason(&findings);
+        assert!(reason.contains("直後"), "{reason}");
+        assert!(
+            reason.contains("外したもの、後回しにしたもの` も受け付け"),
+            "{reason}"
+        );
+    }
+
+    #[test]
     fn empty_field_is_denied() {
         let report = REPORT.replace(
             "## 除外したもの、後回しにしたもの\nなし\n",
