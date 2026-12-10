@@ -4,7 +4,7 @@
 #
 # Usage: get-pr-info.sh <PR の URL | コメントの URL>
 #
-# URL: https://github.com/{owner}/{repo}/pull/{n}[#discussion_r{comment_id}]
+# URL: https://{host}/{owner}/{repo}/pull/{n}[#discussion_r{comment_id}]（{host} は github.com か GH_HOST のホスト）
 #      comment_id（#discussion_r でなければ null）を PR 情報に添える
 # Output: JSON形式のPR情報
 . "$(dirname "$0")/../../../scripts/lib/claude-hooks-script.sh"
