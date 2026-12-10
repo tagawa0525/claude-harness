@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn a_pr_url_of_a_listed_host_is_read_with_its_host() {
-        let pr = parse_with(GHE, &Hosts::with("ghe.example.com")).unwrap();
+        let pr = parse_in(GHE, &Hosts::with("ghe.example.com")).unwrap();
         assert_eq!(pr.host, "ghe.example.com");
         assert_eq!(pr.repo, "octo/repo");
         assert_eq!(pr.url(), GHE);
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn a_pr_url_of_a_host_that_is_not_listed_is_refused() {
-        assert!(parse_with(GHE, &Hosts::with("")).is_err());
+        assert!(parse_in(GHE, &Hosts::with("")).is_err());
     }
 
     #[test]
@@ -158,5 +158,20 @@ mod tests {
         let pr = parse_resolved(GHE).unwrap();
         assert_eq!(pr.host, "ghe.example.com");
         assert_eq!(pr.repo, "octo/repo");
+    }
+
+    #[test]
+    fn a_fragment_is_refused() {
+        assert!(parse_in(&format!("{GHE}#x"), &Hosts::with("ghe.example.com")).is_err());
+    }
+
+    #[test]
+    fn a_port_stays_in_the_url_but_not_in_the_host() {
+        let url = "https://ghe.corp:8443/octo/repo/pull/7";
+        let pr = parse_in(url, &Hosts::with("ghe.corp")).unwrap();
+        assert_eq!(pr.host, "ghe.corp");
+        assert_eq!(pr.url(), url);
+        assert_eq!(pr.spec(), "ghe.corp/octo/repo");
+        assert_eq!(pr.api_command(), "gh api --hostname ghe.corp");
     }
 }

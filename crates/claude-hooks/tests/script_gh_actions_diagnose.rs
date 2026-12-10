@@ -112,6 +112,22 @@ fn a_branch_name_that_contains_pull_is_diagnosed_as_a_branch() {
 }
 
 #[test]
+fn a_branch_name_with_a_dot_before_pull_is_diagnosed_as_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls(
+        "gh-actions-diagnose",
+        &["release-1.2/pull/5-fix"],
+        &[("[]", 0), ("", 1)],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("BRANCH: release-1.2/pull/5-fix\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
 fn no_run_is_none_and_unreachable_checks_are_unavailable() {
     let fake = FakeGh::new();
     let out = fake.run_calls("gh-actions-diagnose", &["feat/x"], &[("[]", 0), ("", 1)]);

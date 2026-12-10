@@ -141,6 +141,19 @@ mod tests {
     }
 
     #[test]
+    fn a_real_host_that_starts_with_a_listed_host_and_a_hyphen_is_not_an_alias() {
+        let hosts = Hosts::with("git.corp");
+        assert!(!hosts.mentions("origin\tgit@git.corp-legacy.example.org:team/repo.git (fetch)\n"));
+        assert!(!hosts.mentions("origin\thttps://git.corp-work/team/repo.git (fetch)\n"));
+        assert!(hosts.mentions("origin\tgit@git.corp-work:team/repo.git (fetch)\n"));
+    }
+
+    #[test]
+    fn a_listed_host_written_with_a_path_is_read_as_its_host() {
+        assert!(Hosts::with("https://ghe.corp/api/v3").is_host("ghe.corp"));
+    }
+
+    #[test]
     fn a_listed_host_that_is_only_part_of_a_remote_host_or_path_is_not_mentioned() {
         let hosts = Hosts::with("git.corp");
         assert!(!hosts.mentions("origin\tssh://git.corp.example.org/team/repo.git (fetch)\n"));
