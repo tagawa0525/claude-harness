@@ -22,7 +22,7 @@ home-manager のモジュールは、nixfiles のときのパス `modules/home/p
   Nix のモジュールとその部品が 3（`claude-code.nix`、`git-hooks.nix`、`lib/git-check-config.nix`）、`claude-setup settings` に
   渡す静的な設定が 1（`claude-settings.json`）。リポジトリ全体は 454（2026-11-17、a3155d81）
 - ハーネスのツールは Rust に寄せ、ネイティブの Windows では Nix を使わずに `cargo install --path modules/home/parts/<crate>` で
-  入れる（ADR-0082、ADR-0084）。Nix を使わない利用者が、home-manager のモジュールの階層の名前を打つ
+  入れる（ADR-0082、ADR-0084）。Nix を使わないユーザーが、home-manager のモジュールの階層の名前を打つ
 
 リポジトリに入った人は、名前から中身（大半が Rust）を読み取れない。
 

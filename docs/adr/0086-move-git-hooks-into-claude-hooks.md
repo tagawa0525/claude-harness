@@ -35,8 +35,8 @@ Nix の無い Windows では流せない。
 
 - PreToolUse hook と git hook の同じ判定を 1 つの関数にする（ADR-0082 の理由。照合のテストが要らなくなる）
 - Linux と Windows で、hook のファイルと中身を同じにする
-- Linux の配備（Nix）は今のまま使う。git hook は Claude Code の外（利用者の端末の git）でも走るので、Linux では、hook が
-  呼ぶハーネスの検査（`ja-terms`、`gitleaks`、`commit-refs`）を利用者の PATH に頼らない
+- Linux の配備（Nix）は今のまま使う。git hook は Claude Code の外（ユーザーの端末の git）でも走るので、Linux では、hook が
+  呼ぶハーネスの検査（`ja-terms`、`gitleaks`、`commit-refs`）をユーザーの PATH に頼らない
 - 移す途中も、hook が止めるものと通すものを変えない
 
 ## 検討した案
@@ -74,7 +74,7 @@ hook のファイル:
   `std::os::unix` を使い Windows でビルドできないので、post-rewrite を移す PR で Windows に対応させ、`windows.yml` の
   matrix に足す。見つからないときの扱いは今と同じ
   （gitleaks が無ければ止め、post-rewrite の付け直しは失敗を示して対応を残す）。書式と lint のツール（nixfmt、ruff、
-  markdownlint、rustfmt と、edition を読む cargo）と `prek` は、今のとおり利用者の PATH のものを使い、無ければ飛ばす。
+  markdownlint、rustfmt と、edition を読む cargo）と `prek` は、今のとおりユーザーの PATH のものを使い、無ければ飛ばす。
   段階 6 まで sh と Python のままのもの（pre-merge-commit が呼ぶ `run-checks.sh`、Markdown の自動修正の
   `fix-markdown-lint.py`）は、今のとおり `~/.claude` の下のものを `bash` と `python3` で呼び、`python3` が無ければ
   自動修正を飛ばす
@@ -120,7 +120,7 @@ hook のファイル:
   その場で試せた。ADR-0082 の帰結と同じ）
 - 悪い点: `claude-hooks` の `package.nix` が包むものが、`ja-terms` に加えて `gitleaks` と `commit-refs` に増える
 - Windows の git hook は、`claude-setup git-hooks --bin <claude-hooks>` が `~/.config/git/hooks` に置き、グローバルの
-  `core.hooksPath` を向ける（README の「Windows で使う」）。利用者がほかの置き場を `core.hooksPath` にしていれば奪わずに
+  `core.hooksPath` を向ける（README の「Windows で使う」）。ユーザーがほかの置き場を `core.hooksPath` にしていれば奪わずに
   止める。PATH の `staged-checks` は Linux にしか置かないので、段階 6 までは Windows の `run-checks.sh` の Markdown のチェックが
   飛ぶ
 - マージを締めるコミットの pre-commit は、隣の pre-merge-commit を、前の sh の自分の隣（`dirname "$0"`）でなく、git が hook を

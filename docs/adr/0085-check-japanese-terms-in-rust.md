@@ -207,7 +207,7 @@ ADR-0084 は、Nix の包む store のパスと `ja-terms-files` を Windows で
   違いとして残す。pulldown-cmark はその段落を読まず、textlint は Str にする。main の切り出しから同じで、比べた入力には
   無い（5 周目のレビューの生成した入力で見つかった）
 - 2026-11-13: `ja-terms staged`（`modules/home/parts/ja-terms/src/staged.rs`）のレビューで、次の版を捨てた。
-  - `.textlintignore` を一時のディレクトリの、プロセスの番号だけの名前のファイルに書いた。ほかの利用者が先に同じ名前の
+  - `.textlintignore` を一時のディレクトリの、プロセスの番号だけの名前のファイルに書いた。ほかのユーザーが先に同じ名前の
     symlink を置けば行き先を書き換えて消し、PID の名前空間が違えば同じ番号の別のプロセスとも重なる。今は git dir の中に
     `create_new` で作る
   - git を今のディレクトリで実行した。`git diff --cached --raw` は直下からのパスを出すが、pathspec と `git ls-files` は今の

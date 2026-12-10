@@ -2,7 +2,7 @@
 
 * [ADR-0004: 文書（docs/）だけの PR は最初の自動レビューで足りるとする](0004-docs-only-pr-single-review-round.md)
 * [ADR-0006: ADR は MADR を基準にした形で書き、その形をスキルで示す](0006-adopt-madr-for-adrs.md)
-* [ADR-0007: r995 の Slurm の待ち行列を、見積もりの時間と利用者の並べ替えで組み替えられるようにする](0007-plan-slurm-queue-with-estimates.md)
+* [ADR-0007: r995 の Slurm の待ち行列を、見積もりの時間とユーザーの並べ替えで組み替えられるようにする](0007-plan-slurm-queue-with-estimates.md)
 * [ADR-0008: ADR の形は MADR へのリンクと違う点だけをスキルに書き、テンプレートはスクリプトで作る](0008-link-madr-from-adr-skill.md)
 * [ADR-0009: 設計の記録の形は nixfiles に置いた CLI で作って検査し、各プロジェクトは pre-commit で PATH から呼ぶ](0009-check-design-records-with-nixfiles-cli.md)
 * [ADR-0012: コミットの番号の付け直しを Rust の CLI commit-refs にまとめる](0012-unify-commit-ref-remapping-in-rust-cli.md)
@@ -24,7 +24,7 @@
 * [ADR-0028: pre-commit の既定の検査は、ステージした版を書き出して見て、作業ツリーを書き換えない](0028-check-staged-blobs-without-touching-worktree.md)
 * [ADR-0029: slurm-run.sh に、排他でない投げ方 -c を足し、時間は当てにならない印を付ける](0029-add-shared-mode-to-slurm-run.md)
 * [ADR-0032: PR のスクリプトは PR の URL で対象を受け、cwd のリポジトリに頼らない](0032-pr-scripts-take-pr-url.md)
-* [ADR-0033: claude-hooks は判定できない理由を systemMessage で利用者に見せる](0033-report-undecidable-in-system-message.md)
+* [ADR-0033: claude-hooks は判定できない理由を systemMessage でユーザーに見せる](0033-report-undecidable-in-system-message.md)
 * [ADR-0034: Copilot への再レビューは、直前のレビューに High が残るときだけ依頼し、それ以外はローカルレビューで確かめて終える](0034-rereview-copilot-only-on-new-high.md)
 * [ADR-0036: run-checks が Python のテストをサブディレクトリでも実行する](0036-python-tests-in-subdirectories.md)
 * [ADR-0037: 振り返り（/retro）の入力に、会話の文脈に加えて Claude Code の会話の記録（transcript）を読む](0037-read-session-transcript-for-retro.md)
@@ -89,7 +89,7 @@
 * [ADR-0102: require-pipefail は、止める形を拒否せず、判断を返さない updatedInput で set -o pipefail; を前に付けて通し、additionalContext で知らせる](0102-rewrite-pipefail-commands-in-hook-instead-of-denying.md) - require-pipefail は止める形を拒否せず、許可の判断を返さない updatedInput で command の前に set -o pipefail; を付けて通し、付けたことを additionalContext で知らせる。ほかのルールが拒否する呼び出しでは拒否だけを返す
 * [ADR-0103: 0 件のローカルレビューの記録は、その周の /code-review の記録に PR の差分が入っているときだけ付ける](0103-check-zero-finding-records-against-review-transcripts.md) - 0 件のローカルレビューの記録は、count-review-rounds の行に書いたセッションの /code-review のサブエージェントの記録の tool の結果に、前の周から変わった PR の差分の追加行が全部入っているときだけ record-local-review.sh が付ける。記録を引けなければ --unlogged の理由を求める
 * [ADR-0104: fix-markdown-lint は Markdown のブロックの構造を pulldown-cmark で読み、表の揃え直しとフェンスの言語の付け足しをその範囲だけに当てる](0104-read-markdown-blocks-with-pulldown-cmark-in-fix-markdown-lint.md) - fix-markdown-lint は、表とフェンスの範囲を pulldown-cmark で読み、表の揃え直しは表の範囲の行だけに、言語の付け足しは言語の無いフェンスの開きの行だけに当てる
-* [ADR-0105: git のグローバルの attributes に、改行を LF にそろえる規則を、Windows は claude-setup、Linux は home-manager の programs.git.attributes で置く](0105-deliver-global-git-attributes-with-lf.md) - git のグローバルの attributes に、すべてのパスの text=auto eol=lf と、拡張子 bat と cmd の eol=crlf を置く。正は config/git/attributes で、Windows は claude-setup git-attributes、Linux は home-manager の programs.git.attributes が置き、利用者のファイルと core.attributesFile は奪わない
+* [ADR-0105: git のグローバルの attributes に、改行を LF にそろえる規則を、Windows は claude-setup、Linux は home-manager の programs.git.attributes で置く](0105-deliver-global-git-attributes-with-lf.md) - git のグローバルの attributes に、すべてのパスの text=auto eol=lf と、拡張子 bat と cmd の eol=crlf を置く。正は config/git/attributes で、Windows は claude-setup git-attributes、Linux は home-manager の programs.git.attributes が置き、ユーザーのファイルと core.attributesFile は奪わない
 * [ADR-0106: Claude Code のセッションの env に PYTHONUTF8=1 を置き、セッションの Python を UTF-8 モードで動かす](0106-set-python-utf8-mode-in-session-env.md) - 静的な設定（claude-settings.json）の env に PYTHONUTF8=1 を置き、Claude Code のセッションが起動する Python を、すべての機械で UTF-8 モードで動かす
 * [ADR-0107: 静的な設定に remoteControlAtStartup=true を置き、すべての機械の対話セッションを Remote Control に自動で接続する](0107-connect-all-sessions-to-remote-control.md) - 静的な設定（claude-settings.json）に remoteControlAtStartup=true を置き、ハーネスを入れたすべての機械の対話セッションを Remote Control に自動で接続する
 * [ADR-0108: Stop の hook（claude-hooks stop）で、最後の応答が日本語で書かれていなければ終了コード 2 で応答を続けさせ、日本語で書き直させる](0108-send-back-english-responses-from-stop-hook.md) - claude-hooks stop が、自動メモリの退避の後に、hook の入力の last_assistant_message を数え、英語の語が 15 以上で日本語の文字が 20 未満なら、日本語で書き直す理由を出して終了コード 2 で応答を続けさせる。Stop の登録は今の 1 件のまま変えない
