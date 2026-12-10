@@ -118,7 +118,7 @@ fn no_review_after_since_times_out() {
 
 #[test]
 fn a_ghe_pr_is_waited_for_on_its_host_and_shown_with_its_url() {
-    let ghe = "https://ghe.example.com/octo/repo/pull/42";
+    let ghe = "https://ghe2.example.com/octo/repo/pull/42";
     let fake = FakeGh::new();
     let out = fake.run_calls_with_env(
         "gh-wait-review",
@@ -134,7 +134,7 @@ fn a_ghe_pr_is_waited_for_on_its_host_and_shown_with_its_url() {
         &[
             NO_WAIT[0],
             NO_WAIT[1],
-            ("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com"),
+            ("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe2.example.com"),
         ],
     );
     assert_eq!(out.status.code(), Some(1));
@@ -146,7 +146,7 @@ fn a_ghe_pr_is_waited_for_on_its_host_and_shown_with_its_url() {
     assert!(
         fake.env()
             .lines()
-            .all(|l| l == "GH_REPO=octo/repo" || l == "GH_HOST=ghe.example.com"),
+            .all(|l| l == "GH_REPO=octo/repo" || l == "GH_HOST=ghe2.example.com"),
         "{}",
         fake.env()
     );

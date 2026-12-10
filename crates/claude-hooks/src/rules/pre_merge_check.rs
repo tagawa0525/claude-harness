@@ -1309,6 +1309,23 @@ mod tests {
     }
 
     #[test]
+    fn a_pr_on_a_host_that_is_not_listed_is_stopped_with_the_variable_to_set() {
+        use crate::github::Hosts;
+        let reason = unlisted_host_reason(Some("ghe.corp"), &Hosts::with("")).unwrap();
+        assert!(reason.contains("ghe.corp"), "{reason}");
+        assert!(reason.contains("CLAUDE_HOOKS_GITHUB_HOSTS"), "{reason}");
+        assert_eq!(
+            unlisted_host_reason(Some("ghe.corp"), &Hosts::with("ghe.corp")),
+            None
+        );
+        assert_eq!(
+            unlisted_host_reason(Some("github.com"), &Hosts::with("")),
+            None
+        );
+        assert_eq!(unlisted_host_reason(None, &Hosts::with("")), None);
+    }
+
+    #[test]
     fn split_repo_strips_one_dot_git() {
         assert_eq!(super::split_repo("octo/x.git.git"), ("octo", "x.git"));
     }

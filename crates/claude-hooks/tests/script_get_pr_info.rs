@@ -41,12 +41,12 @@ fn reads_a_ghe_pr_on_the_host_of_the_url() {
     let fake = FakeGh::new();
     let out = fake.run_calls_with_env(
         "get-pr-info",
-        &["https://ghe.example.com/octo/repo/pull/42"],
+        &["https://ghe2.example.com/octo/repo/pull/42"],
         &[(PR_JSON, 0)],
-        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com")],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe2.example.com")],
     );
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=ghe.example.com\n");
+    assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=ghe2.example.com\n");
 }
 
 #[test]

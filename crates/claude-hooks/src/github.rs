@@ -105,6 +105,21 @@ mod tests {
     }
 
     #[test]
+    fn a_host_with_a_port_is_compared_without_the_port() {
+        let hosts = Hosts::with("ghe.corp");
+        assert!(hosts.is_host("ghe.corp:8443"));
+        assert!(Hosts::with("ghe.corp:8443").is_host("ghe.corp"));
+        assert!(hosts.mentions("origin\tssh://git@ghe.corp:8443/octo/repo.git (fetch)\n"));
+    }
+
+    #[test]
+    fn listed_hosts_written_as_urls_are_read_as_hosts() {
+        let hosts = Hosts::with("https://ghe.corp/, ghe2.corp/");
+        assert!(hosts.is_host("ghe.corp"));
+        assert!(hosts.is_host("ghe2.corp"));
+    }
+
+    #[test]
     fn remotes_mention_a_listed_host_by_their_host_or_its_ssh_alias() {
         let hosts = Hosts::with("ghe.example.com");
         assert!(hosts.mentions("origin\tgit@ghe.example.com:octo/repo.git (fetch)\n"));
