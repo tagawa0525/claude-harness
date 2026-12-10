@@ -26,8 +26,9 @@ pub struct DelegateReportFields;
 const SUMMARY: &str = "親が先に読む要点";
 /// その直後に置く節の名前
 const DEFERRED: &str = "除外したもの、後回しにしたもの";
-/// DEFERRED の前の名前。hook（rebuild で入る）とスキル（claude-sync で入る）の配備の間と、前の working.md を読んで
-/// 動いている担当の報告を拒否しないよう、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）
+/// DEFERRED の前の名前。この hook が入った後も、前の working.md を読んだ担当（スキルの claude-sync がまだの機械と、
+/// 配備の前から動いている担当）は前の名前で報告するので、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）。
+/// 逆の向き（新しいスキルと前の hook）は覆わないので、スキルだけを先に claude-sync しない
 const DEFERRED_FORMER: &str = "外したもの、後回しにしたもの";
 
 /// 見出しの名前の部分が DEFERRED の節か
@@ -144,7 +145,12 @@ impl Rule for DelegateReportFields {
             Some((at, title)) if is_deferred(title) => {
                 let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
                 if lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
-                    format!("「{DEFERRED}」の節の内容が空です")
+                    let written = if is_named(title, DEFERRED_FORMER) {
+                        DEFERRED_FORMER
+                    } else {
+                        DEFERRED
+                    };
+                    format!("「{written}」の節の内容が空です")
                 } else {
                     return Vec::new();
                 }
