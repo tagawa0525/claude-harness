@@ -1,4 +1,4 @@
-//! `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --no-site]`: ハーネスの claude（CLAUDE.md、commands、
+//! `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --try-site <ディレクトリ> | --no-site]`: ハーネスの claude（CLAUDE.md、commands、
 //! skills、scripts）を ~/.claude に同期する（ADR-0084）。nixos-rebuild を待たずに作業中のスキルの変更を反映するためのコマンドで、home-manager の
 //! activation も同じものを呼ぶ。
 //!
@@ -115,10 +115,11 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     }
     // 配布する層のコピー。記録した層の clone はコミットから、ほかは作業ツリーから作る
     fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
-    let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new"));
+    // 作業のディレクトリは名前に pid を入れる（同時に走る同期と、互いのコピーを消し合わない）
+    let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new-{}", std::process::id()));
     let _ = fs::remove_dir_all(&snapshot_new);
     if let Some(dir) = &site_dir {
-        if matches!(site, Site::Recorded) && has_origin(dir) {
+        if matches!(site, Site::Recorded) && has_origin(dir)? {
             export_origin_default(dir, source.is_none(), &snapshot_new)?;
         } else {
             copy_working_tree(dir, &snapshot_new)?;
@@ -128,7 +129,7 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     if !from.is_dir() {
         return Err(stop(&[
             format!("❌ ソースが見つかりません: {}", from.display()),
-            "Usage: claude-setup sync [source-repo] [--site <site-repo> | --no-site]".to_string(),
+            "Usage: claude-setup sync [source-repo] [--site <site-repo> | --try-site <dir> | --no-site]".to_string(),
         ]));
     }
     let site_from = site_dir.as_ref().map(|_| snapshot_new.join(SOURCE));
@@ -224,7 +225,7 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     }
     // 古いコピーを脇に退けてから新しいコピーを置き、その後で古いコピーを消す（置けなかったとき、コピーが無い状態を残さない）
     let snapshot = to.join(SITE_SNAPSHOT);
-    let snapshot_old = to.join(format!("{SITE_SNAPSHOT}.old"));
+    let snapshot_old = to.join(format!("{SITE_SNAPSHOT}.old-{}", std::process::id()));
     let _ = fs::remove_dir_all(&snapshot_old);
     if snapshot.exists() {
         fs::rename(&snapshot, &snapshot_old).map_err(|e| io_stop(&snapshot, &e))?;
@@ -368,9 +369,19 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     Err(stop(&lines))
 }
 
-/// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配布する）
-fn has_origin(dir: &Path) -> bool {
-    dir.join(".git").exists() && git_quiet(dir, &["remote", "get-url", "origin"]).is_some()
+/// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配布する）。.git があって
+/// git が失敗すれば（safe.directory の拒否、壊れた .git）、origin が無いとみなして書きかけを配布せずに止める
+fn has_origin(dir: &Path) -> Result<bool, Stop> {
+    if !dir.join(".git").exists() {
+        return Ok(false);
+    }
+    let Some(remotes) = git_out(dir, &["remote"]) else {
+        return Err(stop(&[format!(
+            "❌ 環境の層 {} を git で読めません（上の git の出力を参照）。書きかけを配布しないよう、ここで止めます",
+            dir.display()
+        )]));
+    };
+    Ok(remotes.lines().any(|r| r == "origin"))
 }
 
 /// 記録した層の clone の、origin の既定のブランチのコミットの claude と claude-settings.json を dest に書き出す（clone の
@@ -465,6 +476,8 @@ fn copy_working_tree(dir: &Path, dest: &Path) -> Result<(), Stop> {
 
 /// 層のスキルとスクリプトの名前が、~/.claude に既にあって、前の同期が配布していない（一覧に無い）もの（ユーザーが置いた
 /// スキル、Nix の activation が置く外部のスキル）と重なれば止める（層が黙って上書きし、後で一覧から消さない）
+/// Nix の外部のスキルは、同期より前に ~/.claude にあるときだけ見つかる（同期の後に activation が置くものと、層のスキルを
+/// 配布した後に加えたものは見つからない。ADR-0111 の帰結の既知の隙間）
 fn check_unowned(to: &Path, site: &Path, manifest: &str) -> Result<(), Stop> {
     let mut site_files = Vec::new();
     for name in SITE_PLACES {

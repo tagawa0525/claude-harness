@@ -2,7 +2,7 @@
 //!
 //! 使い方:
 //!
-//! - `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --no-site]`: ハーネスの claude を ~/.claude に同期し、
+//! - `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --try-site <ディレクトリ> | --no-site]`: ハーネスの claude を ~/.claude に同期し、
 //!   環境の層を重ねる（[`sync`]。ADR-0111）
 //! - `claude-setup settings --static <JSON> [--pre-tool-use <バイナリ>] [--stop <バイナリ>] [--user-prompt-submit <バイナリ>] [--legacy <ファイル名>]...`:
 //!   ~/.claude/settings.json に静的な設定を重ね、ハーネスの hook を登録する（[`settings`]）
