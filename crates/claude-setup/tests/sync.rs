@@ -923,3 +923,86 @@ fn without_arguments_pulls_the_remembered_site_clone_too() {
     home.sync_default();
     assert_eq!(read(&home.dest("scripts/run.sh")), "v2");
 }
+
+#[test]
+fn a_site_file_where_common_has_a_directory_or_the_reverse_stops() {
+    for (common_rel, site_rel) in [
+        ("claude/scripts/lib/x.sh", "claude/scripts/lib"),
+        ("claude/scripts/a.sh", "claude/scripts/a.sh/x"),
+    ] {
+        let home = Home::new();
+        let (src, site) = common_and_site(&home);
+        write(&src.join(common_rel), "common");
+        write(&site.join(site_rel), "site");
+        let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+        assert_eq!(out.status.code(), Some(1), "{site_rel}: {}", stderr(&out));
+        assert!(!home.dest("CLAUDE.md").exists(), "{site_rel}");
+    }
+}
+
+#[test]
+fn a_site_path_that_differs_only_in_case_stops() {
+    // Windows と macOS のファイルシステムは大文字と小文字を区別せず、同じファイルになる
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/S/SKILL.md"), "site");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("skills/S/SKILL.md"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn an_unreadable_common_claude_md_stops_instead_of_dropping_the_common_rules() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    std::fs::write(src.join("claude/CLAUDE.md"), [0xff, 0xfe, b'x']).unwrap();
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(!home.dest("CLAUDE.md").exists());
+}
+
+/// 層の origin と、それを clone して記録した層
+fn site_clone(home: &Home) -> PathBuf {
+    let origin = home.0.join("site-origin.git");
+    home.git(&home.0, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    let site = home.0.join("site");
+    home.git(
+        &home.0,
+        &[
+            "clone",
+            "-q",
+            origin.to_str().unwrap(),
+            site.to_str().unwrap(),
+        ],
+    );
+    write(&site.join("claude/scripts/run.sh"), "v1");
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "v1"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    site
+}
+
+#[test]
+fn without_arguments_a_draft_the_site_does_not_deliver_does_not_stop() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude/commands/draft.md"), "draft");
+    home.sync_default();
+}
+
+#[test]
+fn without_arguments_a_draft_of_the_site_settings_stops() {
+    // claude-setup settings は層の claude-settings.json を作業ツリーから読むので、書きかけを配らない
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude-settings.json"), "{}");
+    home.stops(&format!("claude-sync --site {}", site.display()));
+}

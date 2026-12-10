@@ -103,6 +103,29 @@ mod tests {
     }
 
     #[test]
+    fn a_file_the_site_delivered_points_to_the_site_not_the_common_harness() {
+        let site =
+            std::env::temp_dir().join(format!("generated-write-site-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&site);
+        std::fs::create_dir_all(site.join("claude/skills/run")).unwrap();
+        std::fs::write(site.join("claude/skills/run/SKILL.md"), "x").unwrap();
+        let from_site = source_hint("skills/run/SKILL.md", Some(&site));
+        let common = source_hint("skills/delegate/SKILL.md", Some(&site));
+        let claude_md = source_hint("CLAUDE.md", Some(&site));
+        let _ = std::fs::remove_dir_all(&site);
+        assert!(from_site.contains("環境の層"), "{from_site}");
+        assert!(!from_site.contains("claude-harness"), "{from_site}");
+        assert!(
+            common.contains("claude-harness の claude/skills/delegate/SKILL.md"),
+            "{common}"
+        );
+        // CLAUDE.md は共通の分と層の分をつなげたもの
+        assert!(claude_md.contains("claude-harness"), "{claude_md}");
+        assert!(claude_md.contains("環境の層"), "{claude_md}");
+        assert!(source_hint("CLAUDE.md", None).contains("claude-harness"));
+    }
+
+    #[test]
     fn other_paths_are_allowed() {
         let h = home();
         for p in [

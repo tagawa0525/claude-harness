@@ -539,3 +539,36 @@ fn a_recorded_site_without_settings_adds_nothing() {
     let settings = home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
     assert_eq!(settings["permissions"], json!({"allow": ["Read"]}));
 }
+
+#[test]
+fn a_site_env_that_changes_a_common_value_stops() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"PYTHONUTF8": "0"}}));
+    let out = home.run(&json!({"env": {"PYTHONUTF8": "1"}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("PYTHONUTF8"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!home.settings().exists());
+}
+
+#[test]
+fn a_site_env_with_the_same_value_as_the_common_one_is_fine() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"PYTHONUTF8": "1"}}));
+    let settings = home.ok(&json!({"env": {"PYTHONUTF8": "1"}}), &[]);
+    assert_eq!(settings["env"], json!({"PYTHONUTF8": "1"}));
+}
+
+#[test]
+fn a_common_permissions_that_is_not_an_object_is_named_as_the_settings_not_the_site() {
+    let home = Home::new();
+    record_site(&home, &json!({"permissions": {"allow": ["Read"]}}));
+    let out = home.run(&json!({"permissions": []}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("重ねられません"), "{err}");
+    assert!(err.contains("permissions"), "{err}");
+}
