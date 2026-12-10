@@ -7,7 +7,7 @@ description: ネイティブの Windows（WSL を使わない）と NixOS でな
 # cargo install で入れる
 
 ネイティブの Windows（WSL を使わない）と NixOS でない Linux では、Nix の代わりに `cargo install` と `claude-setup` で入れる
-（ADR-0084、ADR-0114）。home-manager でハーネスを入れた機械（README の「取り込み方」）では、スクリプトは何も変えずに止まる。
+（ADR-0084、ADR-0114）。home-manager でハーネスを入れた機械（README の「取り込み方」）と NixOS の機械では、スクリプトは何も変えずに止まる。
 今入るのは、`~/.claude` の内容（CLAUDE.md、スキル、スクリプト）、settings.json の静的な設定、PreToolUse hook、
 現在時刻と既定ブランチの進みを出す UserPromptSubmit hook、自動メモリを退避する Stop の hook、グローバルの git hook（pre-commit、pre-merge-commit、
 commit-msg、post-rewrite。`~/.config/git/hooks` に置き、グローバルの `core.hooksPath` を向ける）、改行を LF にそろえる
@@ -75,7 +75,8 @@ SKIP になる）。設定を持たないリポジトリで効くグローバル
 として検査を止め、コミットが通らない。辞書の規則だけが変わったときは、clone を更新して `claude-setup sync` を流せば効く。
 
 スクリプトは、`~/.bashrc`（Windows は Git Bash の）で `~/.claude/bin` を PATH の先頭に追加する（Claude Code の Bash ツールも `~/.bashrc` を
-読む）。追加したときはそう表示するので、シェル（Windows は Git Bash）を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
+読む）。Linux は `~/.profile` にも追加する（Debian 系の `~/.bashrc` は対話でないシェルでは冒頭で読むのを止める）。ログインシェルが
+zsh なら、同じ行を `~/.zshrc` に書く。追加したときはそう表示するので、シェル（Windows は Git Bash）を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
 名前で呼ぶ。前の手順で `~/.cargo/bin` に入れていたら、古いバージョンが残らないよう削除する（スクリプトはしない）:
 
 ```bash

@@ -100,14 +100,20 @@ fi
 ~/.claude/bin/claude-setup sync "$repo"
 ~/.claude/bin/claude-setup settings --static claude-settings.json --pre-tool-use "$hook" --stop "$hook" --user-prompt-submit "$hook"
 
-# スキルと hook の修正方法の文は claude-setup と commit-refs を名前で呼ぶ。Claude Code の Bash ツールも ~/.bashrc を読む
+# スキルと hook の修正方法の文は claude-setup と commit-refs を名前で呼ぶ。Claude Code の Bash ツールも ~/.bashrc を読む。
+# Linux は ~/.profile にも書く（Debian 系の ~/.bashrc は対話でないシェルでは冒頭で return し、末尾の行に届かない。
+# ログインシェルは ~/.profile を読む）
 path_line='export PATH="$HOME/.claude/bin:$PATH"'
-if ! grep -qsxF "$path_line" ~/.bashrc; then
-  echo "$path_line" >>~/.bashrc
-  # 通知の文の ~ は、ユーザーに見せるパスの表記で、展開しない
-  # shellcheck disable=SC2088
-  echo "~/.bashrc で ~/.claude/bin を PATH の先頭に追加しました。Git Bash を開き直してください"
+rcs=(~/.bashrc)
+if [ -z "$windows" ]; then
+  rcs+=(~/.profile)
 fi
+for rc_file in "${rcs[@]}"; do
+  if ! grep -qsxF "$path_line" "$rc_file"; then
+    echo "$path_line" >>"$rc_file"
+    echo "$rc_file で ~/.claude/bin を PATH の先頭に追加しました。シェル（Windows は Git Bash）を開き直してください"
+  fi
+done
 
 # Stop の hook が自動メモリを refs/memory-backup に退避する先。.gitignore は同期したものと自動メモリだけを除外の対象から
 # 取り除く（すべてを除外すると、Claude Code の Grep が ~/.claude の中のスキルも自動メモリも見つけなくなる）。
