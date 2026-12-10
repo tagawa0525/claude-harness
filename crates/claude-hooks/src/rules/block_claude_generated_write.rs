@@ -141,8 +141,11 @@ mod tests {
         let from_site = source_hint("skills/run/SKILL.md", Some(&site));
         let common = source_hint("skills/delegate/SKILL.md", Some(&site));
         let claude_md = source_hint("CLAUDE.md", Some(&site));
+        // 層のスキルに新しく作るファイルも、層を示す
+        let new_in_site = source_hint("skills/run/notes.md", Some(&site));
         let _ = std::fs::remove_dir_all(&site);
         assert!(from_site.contains("環境の層"), "{from_site}");
+        assert!(new_in_site.contains("環境の層"), "{new_in_site}");
         assert!(!from_site.contains("claude-harness"), "{from_site}");
         assert!(
             common.contains("claude-harness の claude/skills/delegate/SKILL.md"),
