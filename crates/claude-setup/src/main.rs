@@ -110,7 +110,13 @@ fn sync_options(args: &[OsString]) -> Option<(Option<&Path>, sync::Site<'_>)> {
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let next = match arg.to_str() {
-            Some("--site") => sync::Site::Use(Path::new(args.next()?)),
+            Some("--site") => {
+                // 空の値（未設定の変数）と、次のオプションを層の場所と読まない
+                let value = args
+                    .next()
+                    .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))?;
+                sync::Site::Use(Path::new(value))
+            }
             Some("--no-site") => sync::Site::Forget,
             _ if source.is_none() => {
                 source = Some(Path::new(arg));

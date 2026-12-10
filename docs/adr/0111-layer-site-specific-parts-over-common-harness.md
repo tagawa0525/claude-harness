@@ -59,6 +59,12 @@ CLAUDE.md の重ね方:
 - 案 M2: 共通の CLAUDE.md に、層のファイルを指す import（`@` の参照）を書き、層のファイルを `~/.claude` の下に置く
 - 案 M3: 層の文を `~/.claude/rules/` の下に置く
 
+記録した層の clone の読み方:
+
+- 案 R1: origin の既定のブランチのコミットから配る（作業ツリーを見ない）
+- 案 R2: 作業ツリーから配り、既定のブランチにいないか書きかけがあれば、activation を含むすべての同期を止める
+- 案 R3: 作業ツリーから配り、書きかけの層は activation では警告して外し、共通の分だけを配る
+
 ## 決定と理由
 
 案 A と案 M1 を採る。
@@ -77,9 +83,12 @@ CLAUDE.md の重ね方:
   渡さない（nix store の層を記録すると clone の記録を上書きし、GC の後に同期が止まるので、store のパスは記録を拒む）。
   `--no-site` で記録を消す。記録した層が無くなれば、黙って層を外さずに止める。層を変えた sync は、settings の再実行を
   知らせる
-- 記録した層の clone は、どの sync でも、共通のハーネスと同じ条件（既定のブランチで、配る場所と `claude-settings.json` に
-  未コミットの変更が無い）を確かめる（層は作業ツリーから配るので、確かめないと書きかけを配る）。引数なしの sync は、
-  共通と層の両方の clone を確かめてから `git pull --ff-only` する（片方で止めたとき、もう片方を進めない）
+- 記録した層の clone は、作業ツリーでなく origin の既定のブランチのコミットから配る（案 R1。ユーザー 2026-12-10）。
+  引数なしの sync は層を `git fetch` してから、activation は手元の origin の ref から配る。`--site` で渡した層と clone で
+  ない層は、作業ツリーのまま配る（書きかけの層をその回だけ試すため）。配った層は `~/.claude/.claude-sync-site-snapshot` に
+  コピーし、`claude-setup settings` もそのコピーの `claude-settings.json` を読む（sync と settings が同じ版を使う）
+- 層のスキルとスクリプトの名前が、`~/.claude` に既にあって前の同期が配っていないもの（ユーザーが置いたスキル、Nix の
+  activation が置く外部のスキル）と重なれば止める
 - `claude-setup settings` は、記録した層のルートの `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
   設定の上に重ねる。`permissions.allow` は共通の許可の後ろに無いものだけを加え（例: `slurm-run.sh` の許可は層に移す）、
   `env` はキーごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。共通と違う値の `env` と
@@ -92,6 +101,10 @@ CLAUDE.md の重ね方:
 2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
 かかるため。案 D を採らないのは、`claude-setup` だけで入れる機械（Windows）でも、層のために nixfiles を clone することに
 なるため。
+
+案 R2 を採らないのは、層の clone でブランチを切って作業している間、毎日の rebuild を含む activation が止まるため
+（実装の途中で試し、ローカルレビューで見つかった）。案 R3 を採らないのは、層の規則とスキルが黙って一時的に消えるため。
+案 R1 は、層の clone の状態によらず、レビューしてマージした内容だけを配る。
 
 案 M2 を採らないのは、層が無い環境で import の先が無いときの Claude Code の挙動を確かめておらず、共通の CLAUDE.md に
 層の存在を前提にした行を置くことになるため。案 M3 も、Claude Code の `rules` のディレクトリの読み方（ユーザーの

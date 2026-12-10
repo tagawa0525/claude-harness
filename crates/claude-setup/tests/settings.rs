@@ -469,17 +469,24 @@ fn a_failing_binary_keeps_the_date_line_and_says_it_failed() {
     );
 }
 
-/// 環境の層（ADR-0111）を記録し、層の claude-settings.json を置く
+/// 環境の層（ADR-0111）を記録し、同期の後の状態（層のコピーに claude-settings.json）を作る。返すのはコピーのディレクトリ
+/// （settings が読む場所）
 fn record_site(home: &Home, site_settings: &Value) -> PathBuf {
     let site = home.0.join("site");
     std::fs::create_dir_all(&site).unwrap();
-    std::fs::write(site.join("claude-settings.json"), site_settings.to_string()).unwrap();
     std::fs::write(
         home.0.join(".claude/.claude-sync-site"),
         format!("{}\n", site.display()),
     )
     .unwrap();
-    site
+    let snapshot = home.0.join(".claude/.claude-sync-site-snapshot");
+    std::fs::create_dir_all(&snapshot).unwrap();
+    std::fs::write(
+        snapshot.join("claude-settings.json"),
+        site_settings.to_string(),
+    )
+    .unwrap();
+    snapshot
 }
 
 #[test]

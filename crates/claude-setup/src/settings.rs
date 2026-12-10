@@ -83,12 +83,9 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
         settings.insert(key, value);
     }
     // 記録した環境の層（ADR-0111）の設定を、共通の静的な設定の上に重ねる
-    let site = crate::sync::recorded_site(&home.join(".claude"))
+    let site_settings = crate::sync::site_settings(&home.join(".claude"))
         .map_err(|crate::sync::Stop(lines)| lines.join("\n"))?;
-    if let Some(site_settings) = site
-        .map(|dir| dir.join(crate::sync::SITE_SETTINGS))
-        .filter(|p| p.is_file())
-    {
+    if let Some(site_settings) = site_settings {
         layer_site(
             &mut settings,
             &common_env,

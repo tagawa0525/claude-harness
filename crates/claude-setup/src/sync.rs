@@ -1,5 +1,5 @@
-//! `claude-setup sync [<ソースのリポジトリ>]`: ハーネスの claude（CLAUDE.md、commands、skills、scripts）を ~/.claude に
-//! 同期する（ADR-0084）。nixos-rebuild を待たずに作業中のスキルの変更を反映するためのコマンドで、home-manager の
+//! `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --no-site]`: ハーネスの claude（CLAUDE.md、commands、
+//! skills、scripts）を ~/.claude に同期する（ADR-0084）。nixos-rebuild を待たずに作業中のスキルの変更を反映するためのコマンドで、home-manager の
 //! activation も同じものを呼ぶ。
 //!
 //! - CLAUDE.md、skills、scripts: ソースが正。内容を比べ、違うファイルを上書きする（nix store のソースも ~/.claude 側も
@@ -25,8 +25,12 @@
 //! 上に重ねる。層の CLAUDE.md は共通の CLAUDE.md の後ろにつなげ、層の skills と scripts は追加する。共通と同じパスの
 //! ファイルが層にあれば、どちらが効いているか分からなくなるので、何も変えずに止める。渡した層は
 //! `~/.claude/.claude-sync-site` に記録し、層を渡さない次の同期（activation、claude-sync）も重ねる。`--no-site` で
-//! 記録を消す（層の配布したファイルは一覧から消える）。記録した層が無くなれば、黙って層を外さずに止める。引数なしの
-//! 同期は、記録した層が clone なら、共通のハーネスと同じ条件で pull してから重ねる
+//! 記録を消す（層の配布したファイルは一覧から消える）。記録した層が無くなれば、黙って層を外さずに止める。
+//!
+//! 記録した層が clone なら、作業ツリーでなく origin の既定のブランチのコミットから配る（ユーザーの決定 2026-12-10。
+//! 層の clone で作業中でも、activation と同期が書きかけを配らず、止まりもしない）。引数なしの同期は、層を fetch して
+//! から配る。--site で渡した層と clone でない層は、作業ツリーのまま配る（書きかけの層をその回だけ試すため）。
+//! 配った層は ~/.claude/.claude-sync-site-snapshot にコピーし、settings もそこの claude-settings.json を読む
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -64,6 +68,9 @@ const MANAGED: [&str; 2] = ["skills", "scripts"];
 /// 記録した環境の層のパス（~/.claude の下。1 行）
 const SITE_RECORD: &str = ".claude-sync-site";
 
+/// 配った層のコピー（~/.claude の下。settings が claude-settings.json を読む）
+const SITE_SNAPSHOT: &str = ".claude-sync-site-snapshot";
+
 /// 層の設定のファイル（層のルート。共通のハーネスの claude-settings.json と同じ置き場所。settings が重ねる）
 pub const SITE_SETTINGS: &str = "claude-settings.json";
 
@@ -93,46 +100,27 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let repo = source.map_or_else(|| home.join("nix/claude-harness"), Path::to_path_buf);
     let to = home.join(".claude");
     let site_dir = site_dir(&to, &site)?;
-    // 共通の clone は引数なしの同期でだけ最新にする（ソースを渡せば、その内容のまま）。記録した層の clone は、ソースを
-    // 渡した同期（activation）でも、既定のブランチで書きかけが無いことを確かめる（層は作業ツリーから配るので、確かめ
-    // ないと書きかけを配る）。両方を確かめてから pull する（片方で止めたとき、もう片方を進めない）
-    let harness = (source.is_none() && repo.join(".git").exists()).then(|| {
+    // 共通の clone は引数なしの同期でだけ最新にする（ソースを渡せば、その内容のまま）
+    if source.is_none() && repo.join(".git").exists() {
         let places: Vec<String> = PLACES
             .iter()
             .map(|(n, _)| format!("{SOURCE}/{n}"))
             .chain(HOME_FILES.iter().map(|(rel, _)| (*rel).to_string()))
             .collect();
-        (
-            repo.clone(),
-            format!("claude-sync {}", repo.display()),
-            places,
-        )
-    });
-    let site_clone = match (&site, &site_dir) {
-        (Site::Recorded, Some(dir)) if dir.join(".git").exists() => {
-            // 層が配るもの（CLAUDE.md、skills、scripts）と、settings が作業ツリーから読む claude-settings.json だけを見る
-            let places: Vec<String> = std::iter::once(format!("{SOURCE}/CLAUDE.md"))
-                .chain(SITE_PLACES.iter().map(|n| format!("{SOURCE}/{n}")))
-                .chain(std::iter::once(SITE_SETTINGS.to_string()))
-                .collect();
-            Some((
-                dir.clone(),
-                format!("claude-sync --site {}", dir.display()),
-                places,
-            ))
+        let as_is = format!("claude-sync {}", repo.display());
+        let default = check_clone(&repo, &as_is, &places)?;
+        fast_forward(&repo, &as_is, &default)?;
+    }
+    // 配る層のコピー。記録した層の clone はコミットから、ほかは作業ツリーから作る
+    fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
+    let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new"));
+    let _ = fs::remove_dir_all(&snapshot_new);
+    if let Some(dir) = &site_dir {
+        if matches!(site, Site::Recorded) && dir.join(".git").exists() {
+            export_origin_default(dir, source.is_none(), &snapshot_new)?;
+        } else {
+            copy_working_tree(dir, &snapshot_new)?;
         }
-        _ => None,
-    };
-    let mut checked = Vec::new();
-    for (clone, as_is, places) in harness.iter().chain(site_clone.iter()) {
-        checked.push(check_clone(clone, as_is, places)?);
-    }
-    let mut checked = checked.into_iter();
-    if let Some((clone, as_is, _)) = &harness {
-        fast_forward(clone, as_is, &checked.next().unwrap_or_default())?;
-    }
-    if let (None, Some((clone, as_is, _))) = (source, &site_clone) {
-        fast_forward(clone, as_is, &checked.next().unwrap_or_default())?;
     }
     let from = repo.join(SOURCE);
     if !from.is_dir() {
@@ -141,15 +129,19 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
             "Usage: claude-setup sync [source-repo] [--site <site-repo> | --no-site]".to_string(),
         ]));
     }
-    let site_from = site_dir.as_ref().map(|dir| dir.join(SOURCE));
+    let site_from = site_dir.as_ref().map(|_| snapshot_new.join(SOURCE));
+    let old_manifest = fs::read_to_string(to.join(MANIFEST)).ok();
     if let Some(site_from) = &site_from {
         if !site_from.is_dir() {
             return Err(stop(&[format!(
-                "❌ 環境の層のソースが見つかりません: {}",
-                site_from.display()
+                "❌ 環境の層のソース（claude）が見つかりません: {}",
+                site_dir
+                    .as_ref()
+                    .map_or_else(String::new, |d| d.display().to_string())
             )]));
         }
         check_overlaps(&from, site_from)?;
+        check_unowned(&to, site_from, old_manifest.as_deref().unwrap_or(""))?;
     }
     // 層の CLAUDE.md をつなげた内容は、~/.claude に何か書く前に作る（共通の CLAUDE.md を読めなければ、何も変えずに止める）
     let site_claude_md = site_from
@@ -160,8 +152,6 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
         .as_ref()
         .map(|site_md| layered_claude_md(&from.join("CLAUDE.md"), site_md))
         .transpose()?;
-    fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
-    let old_manifest = fs::read_to_string(to.join(MANIFEST)).ok();
     let mut delivered = Vec::new();
     for (name, overwrite) in PLACES {
         // 層の CLAUDE.md があれば、共通の分とつなげて下で 1 度に書く（共通の分だけの CLAUDE.md を見せない）
@@ -224,6 +214,14 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let text: String = delivered.iter().map(|p| format!("{p}\n")).collect();
     replace_with(&to.join(MANIFEST), |tmp| fs::write(tmp, &text))
         .map_err(|e| io_stop(&to.join(MANIFEST), &e))?;
+    // コピーを置き換える（settings が読む。層が無ければ消す）
+    let snapshot = to.join(SITE_SNAPSHOT);
+    if snapshot.exists() {
+        fs::remove_dir_all(&snapshot).map_err(|e| io_stop(&snapshot, &e))?;
+    }
+    if snapshot_new.exists() {
+        fs::rename(&snapshot_new, &snapshot).map_err(|e| io_stop(&snapshot, &e))?;
+    }
     record_site(&to, &site)?;
     if !matches!(site, Site::Recorded) {
         println!(
@@ -246,8 +244,13 @@ fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
         Site::Use(dir) => {
             let dir = std::path::absolute(dir).map_err(|e| read_stop(dir, &e))?;
             // nix store の層は記録しない。activation が store の層を渡すと clone の記録を上書きし、GC の後に同期が止まる。
-            // activation は --site を渡さず、ユーザーが 1 度記録した clone を使う
-            if dir.starts_with("/nix/store") {
+            // activation は --site を渡さず、ユーザーが 1 度記録した clone を使う。リンク（nix build の result など）は
+            // 辿った先で判定する
+            let resolved = fs::canonicalize(&dir)
+                .ok()
+                .or_else(|| fs::read_link(&dir).ok())
+                .unwrap_or_else(|| dir.clone());
+            if dir.starts_with("/nix/store") || resolved.starts_with("/nix/store") {
                 return Err(stop(&[
                     format!("❌ nix store の層は記録しません: {}", dir.display()),
                     "   層の clone を claude-setup sync --site <clone> で 1 度記録し、activation には --site を渡しません".to_string(),
@@ -341,6 +344,115 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     lines.extend(overlaps.iter().map(|f| format!("   {f}")));
     lines.push("   層のスキルかスクリプトの名前を変えてから、もう一度実行します".to_string());
     Err(stop(&lines))
+}
+
+/// 記録した層の clone の、origin の既定のブランチのコミットを dest に書き出す（作業ツリーと index は触らない）。fetch なら
+/// 先に origin を fetch する（引数なしの同期。activation はネットワークにつながず、手元の origin の ref を使う）
+fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), Stop> {
+    let shown = repo.display();
+    if fetch && git_out(repo, &["fetch", "-q", "origin"]).is_none() {
+        return Err(stop(&[format!(
+            "❌ 環境の層 {shown} を git fetch できません（上の git の出力を参照）。古い層を配らないよう、ここで止めます"
+        )]));
+    }
+    let rev = git_quiet(
+        repo,
+        &["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"],
+    )
+    .filter(|r| !r.is_empty())
+    .unwrap_or_else(|| "origin/main".to_string());
+    fs::create_dir_all(dest).map_err(|e| io_stop(dest, &e))?;
+    // 別の index に読み、その index から dest の下に書き出す（clone の index と作業ツリーを変えない）
+    let index = dest.join(".index");
+    let prefix = format!("{}/", dest.display().to_string().replace('\\', "/"));
+    let exported = git(repo)
+        .env("GIT_INDEX_FILE", &index)
+        .args(["read-tree", &rev])
+        .stderr(Stdio::inherit())
+        .status()
+        .is_ok_and(|s| s.success())
+        && git(repo)
+            .env("GIT_INDEX_FILE", &index)
+            .args(["checkout-index", "-a", "-f", &format!("--prefix={prefix}")])
+            .stderr(Stdio::inherit())
+            .status()
+            .is_ok_and(|s| s.success());
+    let _ = fs::remove_file(&index);
+    if !exported {
+        return Err(stop(&[format!(
+            "❌ 環境の層 {shown} の {rev} を書き出せません（上の git の出力を参照）。ここで止めます"
+        )]));
+    }
+    println!(
+        "📥 {shown}: {rev} {}",
+        git_out(repo, &["rev-parse", "--short", &rev]).unwrap_or_default()
+    );
+    Ok(())
+}
+
+/// 層の作業ツリー（claude と claude-settings.json）を dest にコピーする
+fn copy_working_tree(dir: &Path, dest: &Path) -> Result<(), Stop> {
+    fs::create_dir_all(dest).map_err(|e| io_stop(dest, &e))?;
+    for name in [SOURCE, SITE_SETTINGS] {
+        if dir.join(name).exists() {
+            copy(&dir.join(name), &dest.join(name), true)?;
+        }
+    }
+    Ok(())
+}
+
+/// 層のスキルとスクリプトの名前が、~/.claude に既にあって、前の同期が配っていない（一覧に無い）もの（ユーザーが置いた
+/// スキル、Nix の activation が置く外部のスキル）と重なれば止める（層が黙って上書きし、後で一覧から消さない）
+fn check_unowned(to: &Path, site: &Path, manifest: &str) -> Result<(), Stop> {
+    let mut site_files = Vec::new();
+    for name in SITE_PLACES {
+        if site.join(name).exists() {
+            list_files(&site.join(name), name, &mut site_files)?;
+        }
+    }
+    let unit = |f: &str| f.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+    let mut units: Vec<String> = site_files.iter().map(|f| unit(f)).collect();
+    units.sort();
+    units.dedup();
+    let owned = |u: &str| {
+        let u = u.to_ascii_lowercase();
+        manifest.lines().any(|l| {
+            let l = l.to_ascii_lowercase();
+            l == u || l.starts_with(&format!("{u}/"))
+        })
+    };
+    let unowned: Vec<&String> = units
+        .iter()
+        .filter(|u| fs::symlink_metadata(to.join(u)).is_ok() && !owned(u))
+        .collect();
+    if unowned.is_empty() {
+        return Ok(());
+    }
+    let mut lines = vec![format!(
+        "❌ 環境の層のスキルかスクリプトと同じ名前のものが、{} に既にあります（同期が配ったものでない。ユーザーか Nix の外部のスキル）。上書きしないよう、何も変えずに止めます:",
+        to.display()
+    )];
+    lines.extend(unowned.iter().map(|u| format!("   {u}")));
+    lines.push(
+        "   層の名前を変えるか、~/.claude の側のものを片付けてから、もう一度実行します".to_string(),
+    );
+    Err(stop(&lines))
+}
+
+/// 記録した層の設定のファイル（settings が重ねる）。同期が書いたコピーから読む（記録した層の clone なら、コミット済みの
+/// 内容）。記録が無いか、層に設定が無ければ None。記録があってコピーが無ければ止める（同期の前の作業ツリーを読まない）
+pub fn site_settings(to: &Path) -> Result<Option<PathBuf>, Stop> {
+    if recorded_site(to)?.is_none() {
+        return Ok(None);
+    }
+    let snapshot = to.join(SITE_SNAPSHOT);
+    if !snapshot.is_dir() {
+        return Err(stop(&[format!(
+            "❌ 環境の層のコピー {} がありません。先に claude-setup sync を実行します",
+            snapshot.display()
+        )]));
+    }
+    Ok(Some(snapshot.join(SITE_SETTINGS)).filter(|p| p.is_file()))
 }
 
 /// 共通の CLAUDE.md の後ろに、空行を挟んで層の CLAUDE.md をつなげた内容。共通の CLAUDE.md が無ければ層の分だけ、
