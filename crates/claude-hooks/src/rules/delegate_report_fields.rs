@@ -274,6 +274,20 @@ mod tests {
     }
 
     #[test]
+    fn empty_field_under_the_former_name_is_denied_naming_the_written_heading() {
+        let report = REPORT.replace(
+            "## 除外したもの、後回しにしたもの\nなし\n",
+            "## 外したもの、後回しにしたもの\n  \n",
+        );
+        let findings = check("SendMessage", &report);
+        let reason = deny_reason(&findings);
+        assert!(
+            reason.contains("「外したもの、後回しにしたもの」の節の内容が空です"),
+            "{reason}"
+        );
+    }
+
+    #[test]
     fn empty_field_at_the_end_of_the_message_is_denied() {
         let report = "## 親が先に読む要点\n- x\n\n## 除外したもの、後回しにしたもの\n";
         assert_eq!(check("SubagentHandback", report).len(), 1);
