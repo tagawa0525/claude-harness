@@ -25,14 +25,13 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    cat ~/.claude/.claude-sync-site   # 環境の層（~/nix/claude-harness-home）を記録していること
    L=~/nix/claude-harness-home
    git -C $L fetch -q && git -C $L remote set-head origin -a   # 同期は origin/HEAD の指すブランチを配布する
-   git -C $L cat-file -e origin/HEAD:claude/skills/slurm-run/SKILL.md && git -C $L cat-file -e origin/HEAD:claude/scripts/slurm-run.sh && echo layer-ok
+   for f in claude/skills/slurm-run/SKILL.md claude/scripts/slurm-run.sh claude/scripts/slurm-wait.sh claude/scripts/slurm-queue.sh claude-settings.json; do git -C $L cat-file -e origin/HEAD:$f || echo "missing $f"; done
+   git -C $L show origin/HEAD:claude/CLAUDE.md | grep -q '^### 計算' && echo layer-ok
    ```
 
-   層の記録が無ければ、配備の前に、層の clone を書きかけの無い main にしてから `claude-sync --site ~/nix/claude-harness-home` で
-   記録する（`--site` の回は作業ツリーを配布し、記録した後の同期は origin/HEAD の指すブランチを配布する）。`layer-ok` が
-   出なければ、層の PR のマージを待つ。どちらかが欠けたまま配備すると、層に移した /slurm-run と slurm-*.sh が ~/.claude から消え、
-   共通の CLAUDE.md の「計算」の項が無い機械として、重い計算を手元で実行する。層の許可（slurm-*.sh、squeue）が settings.json に
-   入るのは、手順 2 の rebuild の activation が `claude-setup settings` を実行した後
+   `layer-ok` が出ないか `missing` の行が出れば、層の PR のマージを待つ（同期は記録した層の origin/HEAD の指すブランチを
+   配布する）。欠けたまま配備すると、共通から除いた /slurm-run と slurm-*.sh が ~/.claude から消え、共通の CLAUDE.md の
+   「計算」の項が無い機械として、重い計算を手元で実行する。層の記録が無いときの記録は、手順 2 の後（下の 2 の最後の項）
 
 2. 配備する。`run_in_background=true` の Bash で 1 本にし、終わりの通知を待つ（数分のビルドがある）
 
@@ -48,6 +47,10 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
      claude-sync も実行しない。マージした変更が `claude/` だけでも、そのスキルが lock にまだ入っていない hook の変更と対に
      なっている（hook が照合する文字列を変えた前の PR の続き）ときは、先に入れると新しいスキルを前の hook が拒否するので、
      rebuild が通るまで claude-sync を実行しない
+   - 層の記録が無かったなら、rebuild の後（`--site` を知る claude-setup が入った後）で、層の clone を書きかけの無い main に
+     してから `claude-sync --site ~/nix/claude-harness-home` で記録し、層の許可を settings.json に入れるため rebuild をもう 1 度
+     実行する（`--site` の回は作業ツリーを配布し、記録した後の同期は origin/HEAD の指すブランチを配布する）。共通に同じ名前の
+     スキルが残っている間（層に移す PR を配備する前）に記録すると、同期が重なりで止まる
 3. 確かめる
 
    ```bash
