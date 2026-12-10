@@ -115,9 +115,11 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     }
     // 配布する層のコピー。記録した層の clone はコミットから、ほかは作業ツリーから作る
     fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
-    // 作業のディレクトリは名前に pid を入れる（同時に走る同期と、互いのコピーを消し合わない）
+    // 作業のディレクトリは名前に pid を入れる（同時に走る同期と、作業中のコピーを消し合わない。置き換えの瞬間の競合は
+    // 残る）。どの経路で終わっても消す（実行ごとの名前なので、残すと次の同期は消さない）
     let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new-{}", std::process::id()));
     let _ = fs::remove_dir_all(&snapshot_new);
+    let _cleanup = RemoveOnDrop(snapshot_new.clone());
     if let Some(dir) = &site_dir {
         if matches!(site, Site::Recorded) && has_origin(dir)? {
             export_origin_default(dir, source.is_none(), &snapshot_new)?;
@@ -373,11 +375,28 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     Err(stop(&lines))
 }
 
+/// 戻るときにディレクトリを消す（層の作業のコピーを、失敗した経路でも残さない）
+struct RemoveOnDrop(PathBuf);
+
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配布する）。.git があって
-/// git が失敗すれば（safe.directory の拒否、壊れた .git）、origin が無いとみなして書きかけを配布せずに止める
+/// git が失敗すれば（safe.directory の拒否、壊れた .git）、origin が無いとはみなさず止める（作業ツリーの書きかけを
+/// 配布しない）
 fn has_origin(dir: &Path) -> Result<bool, Stop> {
     if !dir.join(".git").exists() {
         return Ok(false);
+    }
+    // activation の PATH に git が無いと、下の git の失敗は何も出さないので、理由を先に出す
+    if let Err(e) = Command::new("git").arg("--version").output() {
+        return Err(stop(&[format!(
+            "❌ git を起動できません（{e}）。環境の層 {} を読めないので、ここで止めます",
+            dir.display()
+        )]));
     }
     let Some(remotes) = git_out(dir, &["remote"]) else {
         return Err(stop(&[format!(

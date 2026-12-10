@@ -104,7 +104,7 @@ fn fail(lines: &[String]) -> ExitCode {
     ExitCode::from(1)
 }
 
-/// sync の引数（ソースは 0 か 1 つ。--site <層> と --no-site はどちらか 1 つ）
+/// sync の引数（ソースは 0 か 1 つ。--site <層>、--try-site <ディレクトリ>、--no-site はどれか 1 つ）
 fn sync_options(args: &[OsString]) -> Option<(Option<&Path>, sync::Site<'_>)> {
     let (mut source, mut site) = (None, sync::Site::Recorded);
     let mut args = args.iter();
