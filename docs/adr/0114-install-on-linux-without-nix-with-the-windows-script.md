@@ -25,6 +25,11 @@ issues: ["#477"]
 すること、動いている exe を退けてから入れること（Windows は動いている exe の上書きを拒む。#414）の 3 つで、ほかの手順は
 OS によらない。Linux では動いているバイナリのファイルを rename で退けても、動いているプロセスはそのまま動く。
 
+hook が呼ぶ ja-terms、commit-refs、gitleaks の見つけ方（`crates/claude-hooks/src/tools.rs` の `find`）も Windows に寄って
+いる。環境変数（Nix のラッパーが store のパスを固定する）が無いと、Windows は名前で起動し（Windows の起動は PATH の前に
+claude-hooks のディレクトリを探す）、Linux は None を返して、git hook はどのコミットも止める（cargo で直接ビルドしたものが
+PATH の別のバージョンで判定しないため。ADR-0085、ADR-0086）。
+
 ## 決定の要因
 
 - NixOS でない Linux でも、Windows と同じ `~/.claude` の内容と hook の登録になること
@@ -45,6 +50,9 @@ OS によらない。Linux では動いているバイナリのファイルを r
 - `scripts/install-windows.sh` を `scripts/install.sh` に改名し、Git Bash（`uname -s` が `MINGW*` か `MSYS*`）では exe の
   名前に `.exe` を付け、hook のパスを `cygpath -w` で渡す。ほかでは付けずに `$HOME` を展開した絶対パスを渡す。退けてから入れる
   手順は OS によらず同じに行う（Linux でも害は無く、分けると片方だけが試される）
+- hook が呼ぶコマンドは、環境変数が無ければ claude-hooks の隣のファイルを使う（OS によらない）。隣にも無ければ、Windows は
+  名前で起動し、Linux は今のとおり None を返す。スクリプトは Linux で、PATH の gitleaks への link を `~/.claude/bin` に置く
+  （git hook を起動する git の PATH に頼らない）
 - home-manager の管理する機械（`/etc/NIXOS` がある、または `~/.claude/bin/claude-hooks` が `/nix/store` の下への link）では、
   何も変えずに止まり、home-manager の module を案内する。スクリプトの入れたバイナリは activation の link と衝突し、
   `claude-setup settings` の登録は次の activation が上書きする
