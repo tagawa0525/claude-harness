@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 環境の層の claude/scripts/slurm-wait.sh（既にある Slurm のジョブの終わりを番号から待つ）の配備の確認
+# 環境の層の claude/scripts/slurm-wait.sh（既にある Slurm のジョブの終わりを番号から待つ）が依存する、共通の lib とサブコマンドとの約束の確認（層のラッパーそのものは層の側にある）
 #
 # 実行: bash claude/tests/scripts/slurm-wait.sh（まとめて実行: bash claude/tests/scripts.sh）
 

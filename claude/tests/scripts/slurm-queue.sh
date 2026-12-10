@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 環境の層の claude/scripts/slurm-queue.sh（Slurm の待ち行列を区分と目的つきで並べる）の配備の確認
+# 環境の層の claude/scripts/slurm-queue.sh（Slurm の待ち行列を区分と目的つきで並べる）が依存する、共通の lib とサブコマンドとの約束の確認（層のラッパーそのものは層の側にある）
 #
 # 実行: bash claude/tests/scripts/slurm-queue.sh（まとめて実行: bash claude/tests/scripts.sh）
 
