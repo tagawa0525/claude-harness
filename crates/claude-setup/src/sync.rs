@@ -242,7 +242,7 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     record_site(&to, &site)?;
     if !matches!(site, Site::Recorded) {
         println!(
-            "NOTE: 層の設定（claude-settings.json の permissions.allow と env）を settings.json に反映するには、claude-setup settings を再実行する（home-manager の rebuild か、Windows では scripts/install-windows.sh）"
+            "NOTE: 層の設定（claude-settings.json の permissions.allow と env）を settings.json に反映するには、claude-setup settings を再実行する（NixOS では今の home-manager の generation の activate を実行し直す。構成が同じ rebuild では走らない。Windows では scripts/install-windows.sh）"
         );
     }
     finish(&from, &to)
