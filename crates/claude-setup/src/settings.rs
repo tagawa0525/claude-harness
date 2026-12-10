@@ -153,6 +153,12 @@ fn layer_site(
             path.display()
         )
     };
+    let wrong_type = |key: &str, kind: &str| {
+        format!(
+            "❌ {} の {key} は{kind}で書きます。書き換えずに止めます",
+            path.display()
+        )
+    };
     // 層の値でなく、共通の静的な設定か settings.json の形の誤り
     let not_object = |key: &str| {
         format!(
@@ -169,8 +175,11 @@ fn layer_site(
         match (key.as_str(), value) {
             ("permissions", Value::Object(permissions)) => {
                 for (name, allow) in permissions {
-                    let (true, Value::Array(allow)) = (name == "allow", allow) else {
+                    if name != "allow" {
                         return Err(refuse(&format!("permissions.{name}")));
+                    }
+                    let Value::Array(allow) = allow else {
+                        return Err(wrong_type("permissions.allow", "配列"));
                     };
                     let list = settings
                         .entry("permissions")
@@ -204,6 +213,8 @@ fn layer_site(
                     target.insert(name.clone(), value.clone());
                 }
             }
+            ("permissions", _) => return Err(wrong_type("permissions", "オブジェクト")),
+            ("env", _) => return Err(wrong_type("env", "オブジェクト")),
             _ => return Err(refuse(key)),
         }
     }
