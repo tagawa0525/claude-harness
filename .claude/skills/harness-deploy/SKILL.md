@@ -23,10 +23,14 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    git -C ~/nix/claude-harness fetch -q && git -C ~/nix/claude-harness status -sb
    git -C ~/nix/nixfiles fetch -q && git -C ~/nix/nixfiles status -sb
    cat ~/.claude/.claude-sync-site   # 環境の層（~/nix/claude-harness-home）を記録していること
+   git -C ~/nix/claude-harness-home fetch -q && git -C ~/nix/claude-harness-home ls-tree --name-only origin/main claude/skills claude/scripts
    ```
 
-   層の記録が無ければ、配備の前に `claude-sync --site ~/nix/claude-harness-home` で記録する（無いまま配備すると、層に移した
-   /slurm-run と slurm-*.sh が ~/.claude から消え、共通の CLAUDE.md の「計算」の項が無い機械として、重い計算を手元で実行する）
+   層の記録が無ければ、配備の前に `claude-sync --site ~/nix/claude-harness-home` で記録する。層の origin/main に
+   `claude/skills/slurm-run` と `claude/scripts/slurm-run.sh` が無ければ、層の PR のマージを待つ（同期は記録した層の origin の
+   既定のブランチを配布する）。どちらかが欠けたまま配備すると、層に移した /slurm-run と slurm-*.sh が ~/.claude から消え、
+   共通の CLAUDE.md の「計算」の項が無い機械として、重い計算を手元で実行する。層の許可（slurm-*.sh、squeue）が settings.json に
+   入るのは、手順 2 の rebuild の activation が `claude-setup settings` を実行した後
 
 2. 配備する。`run_in_background=true` の Bash で 1 本にし、終わりの通知を待つ（数分のビルドがある）
 

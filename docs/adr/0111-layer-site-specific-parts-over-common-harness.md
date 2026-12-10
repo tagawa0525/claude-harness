@@ -141,6 +141,9 @@ CLAUDE.md の重ね方:
   `crates/claude-setup/tests/settings.rs` のテストで確かめる。層を指定しない sync の結果は、前からのテストがそのまま通る
 - 共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること。2026-12-10 の
   個人の層に移した PR の時点で、残るのは `claude/README.md` の nixfiles の 2 か所（Nix で取り込む経路の説明。README は
-  `~/.claude` に配布しない）、`claude/tests/skills.sh` のコメントの nixfiles の 2 か所（ADR の番号の検査の経緯）と、テストの
-  例の文字列。claude-hooks の Slurm の実装と hook（guard-sbatch のテストのパスの例外を含む）は、値の設定ファイル（ADR-0112）
-  で切り替えるときに扱う
+  `~/.claude` に配布しない）、`claude/tests/skills.sh` のコメントの nixfiles の 2 か所（ADR の番号の検査の経緯）、
+  `claude/tests/scripts/check-nixfiles-contract.sh`（nixfiles との約束の検査のテスト）と、テストの例の文字列。claude-hooks の
+  Slurm の実装と hook（guard-sbatch のテストのパスの例外を含む）と、`slurm-run.sh` を名指しする文（guard-sbatch、
+  guard-exclusive-slurm、wait-step の NEXT:）は、値の設定ファイル（ADR-0112）で切り替えるときに扱う。層のラッパーが依存する
+  共通の `lib/claude-hooks-script.sh` とサブコマンドの名前は、共通の `claude/tests/scripts/slurm-*.sh` が、層と同じ形の
+  ラッパーを作って確かめる
