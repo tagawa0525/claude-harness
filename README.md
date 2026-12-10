@@ -52,6 +52,9 @@ home-manager の構成で `claude-harness.homeManagerModules.default` を import
 `CLAUDE.md` は共通の `CLAUDE.md` の後ろにつながり、層の `skills/` と `scripts/` は追加される。共通と同じパスのファイルが
 層にあれば、同期は何も変えずに止まる。層を外すときは `claude-setup sync --no-site`。
 
+層の根に `claude-settings.json` を置くと、`claude-setup settings` が記録した層の `permissions.allow` を共通の許可の
+後ろに加え、`env` を鍵ごとに置く。ほかの鍵は受けずに止まる（層が共通の設定を黙って置き換えないように）。
+
 ## GitHub Enterprise で使う
 
 hook とスクリプトは、github.com と、環境変数 `CLAUDE_HOOKS_GITHUB_HOSTS`（カンマか空白で区切ったホストの一覧）の
