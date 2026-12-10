@@ -1161,3 +1161,66 @@ fn a_link_into_the_nix_store_is_not_recorded_as_a_site() {
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
 }
+
+#[test]
+fn try_site_delivers_a_working_tree_once_without_changing_the_record() {
+    // 書きかけの層の worktree を試しても、記録した clone は変わらない（worktree を消した後も同期が止まらない）
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    let trial = home.0.join("site-trial");
+    write(&trial.join("claude/scripts/run.sh"), "trial");
+    let out = home.sync_args(&["--try-site".as_ref(), trial.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "trial");
+    std::fs::remove_dir_all(&trial).unwrap();
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+    assert!(read(&home.dest(".claude-sync-site")).contains(&site.display().to_string()));
+}
+
+#[test]
+fn a_layer_repository_without_origin_is_delivered_from_its_working_tree() {
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = home.0.join("site");
+    write(&site.join("claude/scripts/run.sh"), "local");
+    home.git(&home.0, &["init", "-q", site.to_str().unwrap()]);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    write(&site.join("claude/scripts/run.sh"), "local v2");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "local v2");
+}
+
+#[test]
+fn a_site_clone_without_origin_head_stops_instead_of_guessing_main() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    home.git(&site, &["remote", "set-head", "origin", "-d"]);
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("set-head"), "{}", stderr(&out));
+}
+
+#[test]
+fn only_claude_and_the_settings_of_a_site_clone_are_copied() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("docs/big.md"), "not delivered");
+    write(&site.join("claude-settings.json"), "{}");
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "docs"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    home.sync_default();
+    let snapshot = home.dest(".claude-sync-site-snapshot");
+    assert!(snapshot.join("claude/scripts/run.sh").is_file());
+    assert!(snapshot.join("claude-settings.json").is_file());
+    assert!(!snapshot.join("docs").exists());
+}
