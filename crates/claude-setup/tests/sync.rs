@@ -1228,3 +1228,54 @@ fn only_claude_and_the_settings_of_a_site_clone_are_copied() {
     assert!(snapshot.join("claude-settings.json").is_file());
     assert!(!snapshot.join("docs").exists());
 }
+
+#[test]
+fn an_index_left_by_an_interrupted_sync_does_not_stop_the_next_one() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let _site = site_clone(&home);
+    // 中断した同期が残した作業用の index（claude の下の項目を持つ）
+    write(&home.dest(".claude-sync-site-snapshot.index"), "stale");
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn try_site_does_not_replace_the_copy_that_settings_reads() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(
+        &site.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(recorded:*)"]}}"#,
+    );
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "settings"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    home.sync_default();
+    let trial = home.0.join("site-trial");
+    write(&trial.join("claude/scripts/run.sh"), "trial");
+    write(
+        &trial.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(trial:*)"]}}"#,
+    );
+    let out = home.sync_args(&["--try-site".as_ref(), trial.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let out = home.settings(r#"{"permissions": {"allow": ["Read"]}}"#);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let settings = read(&home.dest("settings.json"));
+    assert!(settings.contains("Bash(recorded:*)"), "{settings}");
+    assert!(!settings.contains("trial"), "{settings}");
+}
+
+#[test]
+fn a_local_branch_named_like_the_origin_branch_is_not_exported() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    home.git(&site, &["switch", "-q", "-c", "origin/main"]);
+    write(&site.join("claude/scripts/run.sh"), "local branch");
+    home.git(&site, &["commit", "-qam", "local"]);
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
