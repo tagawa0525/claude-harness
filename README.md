@@ -46,10 +46,13 @@ home-manager の構成で `claude-harness.homeManagerModules.default` を import
 
 ## GitHub Enterprise で使う
 
-hook とスクリプトは、github.com と、gh の環境変数 `GH_HOST` のホストを GitHub とみなす（`crates/claude-hooks/src/github.rs`）。
-GitHub Enterprise の機械では、`gh auth login --hostname <ホスト>` でログインし、`GH_HOST` にそのホストを設定する。
-設定しないと、リモートが GitHub を指すかの判定（PR の流れを使うか）と、PR の URL の受け付けが、そのホストを GitHub と
-みなさない。PR の URL で受けるスクリプトと pre-merge-check は、gh を PR のホストに向ける。
+hook とスクリプトは、github.com と、環境変数 `CLAUDE_HOOKS_GITHUB_HOSTS`（カンマか空白で区切ったホストの一覧）の
+ホストを GitHub とみなす（ADR-0113）。GitHub Enterprise の機械では、`gh auth login --hostname <ホスト>` でログインし、
+`CLAUDE_HOOKS_GITHUB_HOSTS` にそのホストを設定する（シェルの環境か、settings.json の `env`）。設定しないと、リモートが
+GitHub を指すかの判定（PR の流れを使うか）と、PR の URL の受け付けが、そのホストを GitHub とみなさない。
+
+gh の `GH_HOST` は機械全体に設定しない。設定すると、gh はそのホストに合わないリモートのリポジトリ（同じ機械の
+github.com のリポジトリ）を解けなくなる。
 
 ## 経緯
 
