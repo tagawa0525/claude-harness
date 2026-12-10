@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude/scripts/slurm-history.sh（jobcomp と sacct の記録から見積もりと実績を比べる）の配備の確認
+# 環境の層の claude/scripts/slurm-history.sh（jobcomp と sacct の記録から見積もりと実績を比べる）が依存する、共通の lib とサブコマンドとの約束の確認（層のラッパーそのものは層の側にある）
 #
 # 実行: bash claude/tests/scripts/slurm-history.sh（まとめて実行: bash claude/tests/scripts.sh）
 
@@ -25,7 +25,8 @@ EOF
 chmod +x "$FAKE_BIN"/*
 export PATH="$FAKE_BIN:$PATH"
 
-HISTORY="$SCRIPTS_DIR/slurm-history.sh"
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+HISTORY=$(layer_wrapper slurm-history)
 LOG="$TEST_ROOT/job_completions"
 
 # job <id> <name> <limit> <start> <end>: jobcomp/filetxt の 1 行（COMPLETED、main）

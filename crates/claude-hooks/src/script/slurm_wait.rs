@@ -3,7 +3,7 @@
 //!
 //! /delegate の担当が待ちの線を超えて終えた後に、担当が投げたジョブを親が番号から引き継いで待つ。番号を複数受け、すべてが
 //! 終わってから 1 度だけ終わる（親の background の終わりの通知を、ジョブごとでなく 1 回にする）。出力の行と終了コードの意味は
-//! `claude/scripts/slurm-wait.sh` の先頭に書く。
+//! claude-harness-home（個人の環境の層）の `claude/scripts/slurm-wait.sh` の先頭に書く。
 //!
 //! 流れ:
 //!

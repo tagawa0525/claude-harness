@@ -4,7 +4,6 @@ description: セッションの引き継ぎ。/clear やセッションの終わ
 allowed-tools:
   - Bash(~/.claude/skills/handoff/scripts/resume-state.sh)
   - Bash(~/.claude/scripts/git-info.sh)
-  - Bash(~/.claude/scripts/slurm-queue.sh)
   - Bash(~/.claude/skills/retro/scripts/memory-index.sh:*)
   - Bash(gh issue *)
   - Bash(gh pr comment *)
@@ -31,7 +30,7 @@ issue や PR と食い違ったまま残り、ほかのセッションからも�
 /clear の前とセッションの終わりに行う（このセッションが続きをしないとき。受ける側は、渡したセッションがもう同じ
 ブランチを触らないものとして続ける）。
 
-1. 上の出力で分かる状態（worktree の一覧、開いている PR の一覧、Slurm のジョブ、docs/issues の issue（印のある issue は 1 行ずつ、印の無い issue は数と一覧のコマンド））は
+1. 上の出力で分かる状態（worktree の一覧、開いている PR の一覧、計算機の待ち行列のジョブ、docs/issues の issue（印のある issue は 1 行ずつ、印の無い issue は数と一覧のコマンド））は
    書き直さない（次のセッションが同じスクリプトで集め直す）。ブランチ、PR の番号、worktree のパスは、下の 4 で作業を指す名前としてだけ書く
 2. トピックに属するものを、先に本来の場所へ書く
    - 未対応のレビューの指摘: PR のコメント（PR が無ければ issue）
@@ -74,7 +73,7 @@ issue や PR と食い違ったまま残り、ほかのセッションからも�
    動き続け、報告はこのセッションに届くので、報告を待つ。動いていなければ（セッションを閉じると止まる）、ブランチの
    コミットと PR を見て続きを決める
 5. `docs/plans/` があれば、「進め方」の次の項目を読む
-6. Slurm のジョブがあれば `~/.claude/scripts/slurm-queue.sh` で待ち行列を見る。AWS の監視などプロジェクト固有の状態は、
+6. 計算機の待ち行列のジョブがあれば、環境の層の CLAUDE.md の「計算」の項の、待ち行列を見るコマンドで見る。AWS の監視などプロジェクト固有の状態は、
    そのリポジトリの README か計画に従って集める
 7. 次にやること、前提、未決の判断が issue にも計画にも書かれていなければ（compact の要約にだけある、渡さずに終わった
    セッションの続きなど）、先にそこへ書く

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude/scripts/slurm-wait.sh（既にある Slurm のジョブの終わりを番号から待つ）の配備の確認
+# 環境の層の claude/scripts/slurm-wait.sh（既にある Slurm のジョブの終わりを番号から待つ）が依存する、共通の lib とサブコマンドとの約束の確認（層のラッパーそのものは層の側にある）
 #
 # 実行: bash claude/tests/scripts/slurm-wait.sh（まとめて実行: bash claude/tests/scripts.sh）
 
@@ -30,7 +30,8 @@ export SLURM_WAIT_INTERVAL=0 SLURM_RUN_SACCT_INTERVAL=0
 unset SLURM_RUN_NFS_ENTRY
 echo "job output" >"$HOME/github/slurm-logs/xlc-2G-42.out"
 
-WAIT="$SCRIPTS_DIR/slurm-wait.sh"
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+WAIT=$(layer_wrapper slurm-wait)
 
 it "slurm-wait: sh から番号のジョブを待ち、JOB:、LOG:、ログの末尾、TIME 行、RESULT:、EXIT: を出して、ジョブの終了コードで終わる"
 out=$("$WAIT" 42)

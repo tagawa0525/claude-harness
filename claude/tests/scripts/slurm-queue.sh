@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude/scripts/slurm-queue.sh（Slurm の待ち行列を区分と目的つきで並べる）の配備の確認
+# 環境の層の claude/scripts/slurm-queue.sh（Slurm の待ち行列を区分と目的つきで並べる）が依存する、共通の lib とサブコマンドとの約束の確認（層のラッパーそのものは層の側にある）
 #
 # 実行: bash claude/tests/scripts/slurm-queue.sh（まとめて実行: bash claude/tests/scripts.sh）
 
@@ -20,7 +20,8 @@ EOF
 chmod +x "$FAKE_BIN"/*
 export PATH="$FAKE_BIN:$PATH"
 
-QUEUE="$SCRIPTS_DIR/slurm-queue.sh"
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+QUEUE=$(layer_wrapper slurm-queue)
 C="feat/x /home/u/github/xlc-feat-x claude=abc"
 # squeue --json=v0.0.45 の形の 1 本のジョブ（main で待つ）。引数は番号、名前、優先度、コメント
 squeue_job() {

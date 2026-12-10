@@ -22,7 +22,15 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    ```bash
    git -C ~/nix/claude-harness fetch -q && git -C ~/nix/claude-harness status -sb
    git -C ~/nix/nixfiles fetch -q && git -C ~/nix/nixfiles status -sb
+   L=$(cat ~/.claude/.claude-sync-site 2>/dev/null) || L=~/nix/claude-harness-home   # 記録した層。無ければ記録する予定の clone
+   git -C $L fetch -q && git -C $L remote set-head origin -a   # 同期は origin/HEAD の指すブランチを配布する
+   for f in claude/skills/slurm-run/SKILL.md claude/scripts/slurm-run.sh claude/scripts/slurm-wait.sh claude/scripts/slurm-queue.sh claude/scripts/slurm-history.sh claude-settings.json; do git -C $L cat-file -e origin/HEAD:$f || echo "missing $f"; done
+   git -C $L show origin/HEAD:claude/CLAUDE.md | grep -q '^### 計算' && echo layer-ok
    ```
+
+   `layer-ok` が出ないか `missing` の行が出れば、層の PR のマージを待つ（同期は記録した層の origin/HEAD の指すブランチを
+   配布する）。欠けたまま配備すると、共通から除いた /slurm-run と slurm-*.sh が ~/.claude から消え、共通の CLAUDE.md の
+   「計算」の項が無い機械として、重い計算を手元で実行する。層の記録が無いときの記録は、手順 2 の後（下の 2 の最後の項）
 
 2. 配備する。`run_in_background=true` の Bash で 1 本にし、終わりの通知を待つ（数分のビルドがある）
 
@@ -38,6 +46,10 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
      claude-sync も実行しない。マージした変更が `claude/` だけでも、そのスキルが lock にまだ入っていない hook の変更と対に
      なっている（hook が照合する文字列を変えた前の PR の続き）ときは、先に入れると新しいスキルを前の hook が拒否するので、
      rebuild が通るまで claude-sync を実行しない
+   - 層の記録が無かったなら、rebuild の後（`--site` を知る claude-setup が入った後）で、層の clone を書きかけの無い main に
+     してから `claude-sync --site ~/nix/claude-harness-home` で記録し、層の許可を settings.json に入れるため rebuild をもう 1 度
+     実行する（`--site` の回は作業ツリーを配布し、記録した後の同期は origin/HEAD の指すブランチを配布する）。共通に同じ名前の
+     スキルが残っている間（層に移す PR を配備する前）に記録すると、同期が重なりで止まる
 3. 確かめる
 
    ```bash
@@ -64,5 +76,8 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
 
 ## ほかの機械
 
-- NixOS の機械は、次の `nix-rebuild update`（毎日の自動更新を含む）で lock が進み、activation が `claude-setup sync` を呼ぶ
+- NixOS の機械は、次の `nix-rebuild update`（毎日の自動更新を含む）で lock が進み、activation が `claude-setup sync` を呼ぶ。
+  層を記録していない機械（共通から Slurm を除いた PR #471 の後に初めて更新する機械。r995 を含む）は、その更新で /slurm-run と
+  slurm-*.sh を失うので、更新の後に、その機械で手順 2 の最後の項（層の記録と、もう 1 度の rebuild）を行う。記録が済むまでの
+  間は、共通の CLAUDE.md のとおり、重い計算はユーザーに確かめてから始める
 - Windows の機械は /harness-install の更新の手順

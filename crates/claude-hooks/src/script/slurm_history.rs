@@ -3,7 +3,7 @@
 //! 走ったバージョンを出す
 //! （ADR-0101。`~/.claude/scripts/slurm-history.sh` が呼ぶ）。
 //!
-//! 引数、出力の行、表の定義、バージョンの決め方は `claude/scripts/slurm-history.sh` の先頭に書く。ここには、
+//! 引数、出力の行、表の定義、バージョンの決め方は claude-harness-home（個人の環境の層）の `claude/scripts/slurm-history.sh` の先頭に書く。ここには、
 //! その形を作る判定を置く。記録は [`slurm`] が読み、判定（[`table`] と [`decide`]）は
 //! Slurm の出力の形を含まない型を受ける。
 //!

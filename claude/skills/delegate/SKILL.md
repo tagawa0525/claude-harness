@@ -11,8 +11,6 @@ allowed-tools:
   - Bash(~/.claude/scripts/review-level.sh*)
   - Bash(~/.claude/scripts/base-moved.sh*)
   - Bash(~/.claude/scripts/kept-sentences.sh*)
-  - Bash(~/.claude/scripts/slurm-run.sh*)
-  - Bash(squeue*)
   - Bash(~/.claude/scripts/wait-step.sh*)
   - Bash(~/.claude/skills/language-checks/scripts/run-checks.sh*)
   - Bash(~/.claude/skills/gh-pr-review/scripts/*)

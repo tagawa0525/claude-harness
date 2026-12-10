@@ -280,3 +280,18 @@ additional_context() {
   [[ -z "$1" ]] && return 0
   jq -r '.hookSpecificOutput.additionalContext // ""' <<<"$1"
 }
+
+# layer_wrapper <名前>: 環境の層（個人の環境では claude-harness-home）の claude/scripts/<名前>.sh と同じ 2 行のラッパーを、
+# 共通の claude/scripts/lib の隣に作り、そのパスを出す。層のラッパーは ~/.claude/scripts に共通の lib と並んで置かれ、
+# lib/claude-hooks-script.sh と claude-hooks のサブコマンド <名前> に依存するので、その約束を共通の側で確かめる
+layer_wrapper() {
+  local dir="$TEST_ROOT/layer-scripts"
+  if [[ ! -d "$dir/lib" ]]; then
+    mkdir -p "$dir"
+    cp -R "$SCRIPTS_DIR/lib" "$dir/lib"
+  fi
+  # 層のラッパーと同じく sh で動かす（shebang が無いと bash が代わりに動かし、sh で動かない形を見逃す）
+  printf '%s\n' '#!/bin/sh' '. "$(dirname "$0")/lib/claude-hooks-script.sh"' "claude_hooks_script $1 \"\$@\"" >"$dir/$1.sh"
+  chmod +x "$dir/$1.sh"
+  echo "$dir/$1.sh"
+}
