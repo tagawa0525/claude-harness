@@ -90,11 +90,14 @@ if [ -n "$windows" ]; then
   hook=$(cygpath -w "$hook")
 else
   # git hook の gitleaks は、claude-hooks の隣で探す（hook を起動する git の PATH に頼らない。Windows は PATH の前に
-  # claude-hooks のディレクトリを探すので、名前で起動して見つかる）
-  if gitleaks=$(command -v gitleaks); then
+  # claude-hooks のディレクトリを探すので、名前で起動して見つかる）。開き直したシェルでは ~/.claude/bin が PATH の先頭に
+  # あり、前の回の link が先に見つかって自分を指す link になるので、~/.claude/bin を除いた PATH で探す
+  path_rest=$(tr ':' '\n' <<<"$PATH" | grep -vxF -e "$HOME/.claude/bin" -e "$HOME/.claude/bin/" | paste -sd: -)
+  if gitleaks=$(PATH=$path_rest command -v gitleaks); then
     ln -sfn "$gitleaks" ~/.claude/bin/gitleaks
   else
     echo "gitleaks が PATH にありません。入れてからもう一度流してください。無いと git hook がすべてのコミットを止めます（docs/install-with-cargo.md）" >&2
+    missing_gitleaks=1
   fi
 fi
 ~/.claude/bin/claude-setup sync "$repo"
@@ -132,7 +135,7 @@ fi
 
 # ユーザーの attributes と core.hooksPath を奪わずに止まりうる 2 つは、止まってもほかの手順が済んでいるよう最後に置き、
 # 片方が止まっても、もう片方は流す
-rc=0
+rc=${missing_gitleaks:-0}
 ~/.claude/bin/claude-setup git-attributes --from config/git/attributes || rc=1
 ~/.claude/bin/claude-setup git-hooks --bin "$hook" || rc=1
 exit "$rc"
