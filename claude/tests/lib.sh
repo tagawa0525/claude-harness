@@ -290,7 +290,8 @@ layer_wrapper() {
     mkdir -p "$dir"
     cp -R "$SCRIPTS_DIR/lib" "$dir/lib"
   fi
-  printf '%s\n' '. "$(dirname "$0")/lib/claude-hooks-script.sh"' "claude_hooks_script $1 \"\$@\"" >"$dir/$1.sh"
+  # 層のラッパーと同じく sh で動かす（shebang が無いと bash が代わりに動かし、sh で動かない形を見逃す）
+  printf '%s\n' '#!/bin/sh' '. "$(dirname "$0")/lib/claude-hooks-script.sh"' "claude_hooks_script $1 \"\$@\"" >"$dir/$1.sh"
   chmod +x "$dir/$1.sh"
   echo "$dir/$1.sh"
 }
