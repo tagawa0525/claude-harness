@@ -31,9 +31,12 @@ const DEFERRED: &str = "除外したもの、後回しにしたもの";
 /// 逆の向き（新しいスキルと前の hook）は覆わないので、スキルだけを先に claude-sync しない
 const DEFERRED_FORMER: &str = "外したもの、後回しにしたもの";
 
-/// 見出しの名前の部分が DEFERRED の節か
-fn is_deferred(title: &str) -> bool {
-    is_named(title, DEFERRED) || is_named(title, DEFERRED_FORMER)
+/// 見出しの名前の部分が DEFERRED の節なら、書かれた名前（DEFERRED か DEFERRED_FORMER）。拒否の文は、担当が書いた名前で
+/// 示す（新しい名前で示すと、見出しの名前を直せばよいと読める）
+fn deferred_name(title: &str) -> Option<&'static str> {
+    [DEFERRED, DEFERRED_FORMER]
+        .into_iter()
+        .find(|name| is_named(title, name))
 }
 
 /// 見出しの名前の部分（`## ` の後）が、name か、name に括弧（`（…）` か `(…)`）の限定を 1 つ続けたものか。限定の中の
@@ -141,25 +144,20 @@ impl Rule for DelegateReportFields {
             return Vec::new();
         };
         let next = titles.get(summary + 1);
-        let problem = match next {
-            Some((at, title)) if is_deferred(title) => {
-                let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
-                if lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
-                    let written = if is_named(title, DEFERRED_FORMER) {
-                        DEFERRED_FORMER
-                    } else {
-                        DEFERRED
-                    };
-                    format!("「{written}」の節の内容が空です")
-                } else {
-                    return Vec::new();
-                }
+        let next_written = next.and_then(|(at, title)| Some((*at, deferred_name(title)?)));
+        let problem = if let Some((at, written)) = next_written {
+            let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
+            if !lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
+                return Vec::new();
             }
-            _ if titles.iter().any(|(_, t)| is_deferred(t)) => format!(
-                "「{DEFERRED}」の節が「{SUMMARY}」の直後にありません（直後は「{}」）",
+            format!("「{written}」の節の内容が空です")
+        } else if let Some(written) = titles.iter().find_map(|(_, t)| deferred_name(t)) {
+            format!(
+                "「{written}」の節が「{SUMMARY}」の直後にありません（直後は「{}」）",
                 next.map_or("なし", |(_, t)| t)
-            ),
-            _ => format!("「{DEFERRED}」の節がありません"),
+            )
+        } else {
+            format!("「{DEFERRED}」の節がありません")
         };
         vec![Finding::Deny(format!(
             "/delegate の担当の報告（`## {SUMMARY}` で始まる節を持つメッセージ）で、{problem}。\n\
