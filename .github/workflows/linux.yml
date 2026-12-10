@@ -85,9 +85,10 @@ jobs:
           rc=0
           "$HOME/.claude/bin/claude-hooks" local-review-covers || rc=$?
           test "$rc" -eq 2
-          # スキルと修正方法の文が名前で呼ぶコマンドは、scripts/install.sh が ~/.bashrc で PATH に追加する ~/.claude/bin のもの
+          # スキルと修正方法の文が名前で呼ぶコマンドは、scripts/install.sh が ~/.bashrc で PATH に追加する ~/.claude/bin のもの。
+          # Ubuntu の ~/.bashrc は対話でないシェルでは冒頭で return するので、末尾に追加した行は対話のシェルで読む
           for name in claude-setup commit-refs ja-terms design-records history-rewrite; do
-            found=$(bash -c 'source ~/.bashrc && command -v "$1"' _ "$name")
+            found=$(bash -ic 'command -v "$1"' _ "$name" 2>/dev/null)
             test "$found" -ef "$HOME/.claude/bin/$name"
           done
       - name: Check the registered hook
