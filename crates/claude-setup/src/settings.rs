@@ -80,7 +80,7 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
     let site = crate::sync::recorded_site(&home.join(".claude"))
         .map_err(|crate::sync::Stop(lines)| lines.join("\n"))?;
     if let Some(site_settings) = site
-        .map(|dir| dir.join(SITE_SETTINGS))
+        .map(|dir| dir.join(crate::sync::SITE_SETTINGS))
         .filter(|p| p.is_file())
     {
         layer_site(&mut settings, &read_json(&site_settings)?, &site_settings)?;
@@ -130,16 +130,20 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
     write_json(&path, &Value::Object(settings))
 }
 
-/// 環境の層の設定のファイル（層の根。共通のハーネスの claude-settings.json と同じ置き場所）
-const SITE_SETTINGS: &str = "claude-settings.json";
-
-/// 層の設定を settings に重ねる。`permissions.allow` は共通の許可の後ろに、無いものだけを加え、`env` は鍵ごとに
-/// 置く。ほかの鍵は、層が共通の設定を黙って置き換えないよう、受けずに止める（重ね方を決めた鍵だけを受ける）
+/// 層の設定を settings に重ねる。`permissions.allow` は共通の許可の後ろに、無いものだけを加え、`env` はキーごとに
+/// 置く。層が共通の設定を黙って置き換えないよう、共通と違う値の `env` と、ほかのキーは受けずに止める（重ね方を
+/// 決めたキーだけを受ける）
 fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> Result<(), String> {
     let refuse = |key: &str| {
         format!(
             "❌ {} の {key} は重ねられません（環境の層の設定で重ねられるのは permissions.allow と env だけ）。書き換えずに止めます",
             path.display()
+        )
+    };
+    // 層の値でなく、共通の静的な設定か settings.json の形の誤り
+    let not_object = |key: &str| {
+        format!(
+            "❌ 静的な設定か ~/.claude/settings.json の {key} がオブジェクトか配列の形ではありません。書き換えずに止めます"
         )
     };
     let Value::Object(site) = site else {
@@ -159,11 +163,11 @@ fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> R
                         .entry("permissions")
                         .or_insert_with(|| Value::Object(Map::new()))
                         .as_object_mut()
-                        .ok_or_else(|| refuse("permissions"))?
+                        .ok_or_else(|| not_object("permissions"))?
                         .entry("allow")
                         .or_insert_with(|| Value::Array(Vec::new()))
                         .as_array_mut()
-                        .ok_or_else(|| refuse("permissions.allow"))?;
+                        .ok_or_else(|| not_object("permissions.allow"))?;
                     for rule in allow {
                         if !list.contains(rule) {
                             list.push(rule.clone());
@@ -176,8 +180,14 @@ fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> R
                     .entry("env")
                     .or_insert_with(|| Value::Object(Map::new()))
                     .as_object_mut()
-                    .ok_or_else(|| refuse("env"))?;
+                    .ok_or_else(|| not_object("env"))?;
                 for (name, value) in env {
+                    if target.get(name).is_some_and(|common| common != value) {
+                        return Err(format!(
+                            "❌ {} の env.{name} が、共通の設定の値を変えます。層は共通の値を置き換えないので、書き換えずに止めます",
+                            path.display()
+                        ));
+                    }
                     target.insert(name.clone(), value.clone());
                 }
             }

@@ -64,6 +64,9 @@ const MANAGED: [&str; 2] = ["skills", "scripts"];
 /// 記録した環境の層のパス（~/.claude の下。1 行）
 const SITE_RECORD: &str = ".claude-sync-site";
 
+/// 層の設定のファイル（層のルート。共通のハーネスの claude-settings.json と同じ置き場所。settings が重ねる）
+pub const SITE_SETTINGS: &str = "claude-settings.json";
+
 /// 層の、共通の分の上に重ねる場所（CLAUDE.md はつなげるので別に扱う）
 const SITE_PLACES: [&str; 2] = ["skills", "scripts"];
 
@@ -91,13 +94,27 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let to = home.join(".claude");
     let site_dir = site_dir(&to, &site)?;
     if source.is_none() && repo.join(".git").exists() {
-        pull(&repo, &format!("claude-sync {}", repo.display()))?;
+        let places: Vec<String> = PLACES
+            .iter()
+            .map(|(n, _)| format!("{SOURCE}/{n}"))
+            .chain(HOME_FILES.iter().map(|(rel, _)| (*rel).to_string()))
+            .collect();
+        pull(&repo, &format!("claude-sync {}", repo.display()), &places)?;
     }
     // 引数なしの同期は、記録した層の clone も最新にする（--site で渡した層は、渡したときの内容のまま）
     if let (None, Site::Recorded, Some(dir)) = (source, &site, &site_dir)
         && dir.join(".git").exists()
     {
-        pull(dir, &format!("claude-sync --site {}", dir.display()))?;
+        // 層が配るもの（CLAUDE.md、skills、scripts）と、settings が作業ツリーから読む claude-settings.json だけを見る
+        let places: Vec<String> = std::iter::once(format!("{SOURCE}/CLAUDE.md"))
+            .chain(SITE_PLACES.iter().map(|n| format!("{SOURCE}/{n}")))
+            .chain(std::iter::once(SITE_SETTINGS.to_string()))
+            .collect();
+        pull(
+            dir,
+            &format!("claude-sync --site {}", dir.display()),
+            &places,
+        )?;
     }
     let from = repo.join(SOURCE);
     if !from.is_dir() {
@@ -116,10 +133,15 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
         }
         check_overlaps(&from, site_from)?;
     }
+    // 層の CLAUDE.md をつなげた内容は、~/.claude に何か書く前に作る（共通の CLAUDE.md を読めなければ、何も変えずに止める）
     let site_claude_md = site_from
         .as_ref()
         .map(|f| f.join("CLAUDE.md"))
         .filter(|p| p.is_file());
+    let layered_claude_md = site_claude_md
+        .as_ref()
+        .map(|site_md| layered_claude_md(&from.join("CLAUDE.md"), site_md))
+        .transpose()?;
     fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
     let old_manifest = fs::read_to_string(to.join(MANIFEST)).ok();
     let mut delivered = Vec::new();
@@ -157,8 +179,8 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
             writable_place(&dest);
             list_files(&src, name, &mut delivered)?;
         }
-        if let Some(site_md) = &site_claude_md {
-            write_layered_claude_md(&from.join("CLAUDE.md"), site_md, &to.join("CLAUDE.md"))?;
+        if let Some(text) = &layered_claude_md {
+            write_text(&to.join("CLAUDE.md"), text)?;
         }
         println!("✅ 環境の層を重ねました: {}", site_from.display());
     }
@@ -247,7 +269,9 @@ fn record_site(to: &Path, site: &Site) -> Result<(), Stop> {
 }
 
 /// 共通のソースと層のソースが、skills と scripts の同じパスにファイルを持てば止める（層のファイルで共通の分を
-/// 黙って上書きしない）。~/.claude には何も書かない前に確かめる
+/// 黙って上書きしない）。~/.claude には何も書かない前に確かめる。片方のファイルの場所に他方のディレクトリがあるもの
+/// （コピーがファイルとディレクトリを入れ替える）と、大文字と小文字だけが違うもの（Windows と macOS のファイル
+/// システムでは同じファイル）も重なりに数える
 fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     let (mut common_files, mut site_files) = (Vec::new(), Vec::new());
     for name in SITE_PLACES {
@@ -258,10 +282,15 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
             list_files(&site.join(name), name, &mut site_files)?;
         }
     }
-    common_files.sort();
+    let common_files: Vec<String> = common_files.iter().map(|f| f.to_lowercase()).collect();
     let overlaps: Vec<&String> = site_files
         .iter()
-        .filter(|f| common_files.binary_search(f).is_ok())
+        .filter(|f| {
+            let f = f.to_lowercase();
+            common_files.iter().any(|c| {
+                *c == f || c.starts_with(&format!("{f}/")) || f.starts_with(&format!("{c}/"))
+            })
+        })
         .collect();
     if overlaps.is_empty() {
         return Ok(());
@@ -275,9 +304,14 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     Err(stop(&lines))
 }
 
-/// 共通の CLAUDE.md の後ろに、空行を挟んで層の CLAUDE.md をつなげて dest に置く（内容が同じなら書かない）
-fn write_layered_claude_md(common: &Path, site: &Path, dest: &Path) -> Result<(), Stop> {
-    let mut text = fs::read_to_string(common).unwrap_or_default();
+/// 共通の CLAUDE.md の後ろに、空行を挟んで層の CLAUDE.md をつなげた内容。共通の CLAUDE.md が無ければ層の分だけ、
+/// 読めなければ（権限、UTF-8 でない）止める（共通の規則を落とした CLAUDE.md を書かない）
+fn layered_claude_md(common: &Path, site: &Path) -> Result<String, Stop> {
+    let mut text = match fs::read_to_string(common) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(read_stop(common, &e)),
+    };
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
@@ -285,12 +319,17 @@ fn write_layered_claude_md(common: &Path, site: &Path, dest: &Path) -> Result<()
         text.push('\n');
     }
     text.push_str(&fs::read_to_string(site).map_err(|e| read_stop(site, &e))?);
+    Ok(text)
+}
+
+/// text を dest に置く（内容が同じで symlink でなければ書かない）
+fn write_text(dest: &Path, text: &str) -> Result<(), Stop> {
     if fs::symlink_metadata(dest).is_ok_and(|m| !m.file_type().is_symlink())
         && fs::read_to_string(dest).is_ok_and(|old| old == text)
     {
         return Ok(());
     }
-    replace_with(dest, |tmp| fs::write(tmp, &text)).map_err(|e| io_stop(dest, &e))
+    replace_with(dest, |tmp| fs::write(tmp, text)).map_err(|e| io_stop(dest, &e))
 }
 
 /// src の下のファイルと symlink（ディレクトリは含めない。symlink は辿らない）の、配布元（claude）からの相対パス（prefix
@@ -437,8 +476,8 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
 }
 
 /// 既定の clone（共通のハーネスか、記録した環境の層）を、既定のブランチの、コミットされた最新にする。as_is は、
-/// 止めたときに示す、今の内容をそのまま同期するコマンド
-fn pull(repo: &Path, as_is_command: &str) -> Result<(), Stop> {
+/// 止めたときに示す、今の内容をそのまま同期するコマンド。places は、未コミットの変更を見る、配る場所（clone の先頭から）
+fn pull(repo: &Path, as_is_command: &str, places: &[String]) -> Result<(), Stop> {
     let shown = repo.display();
     // git を起動できなければ、その理由を出す（下の判定は git の出力を見せて止めるが、起動できないと何も出ない）
     if let Err(e) = Command::new("git").arg("--version").output() {
@@ -481,11 +520,6 @@ fn pull(repo: &Path, as_is_command: &str) -> Result<(), Stop> {
     }
     // 見るのは同期する場所だけ。追跡していない新しいファイルも、同期されるので数える
     let mut status = vec!["status", "--porcelain", "--untracked-files=all", "--"];
-    let places: Vec<String> = PLACES
-        .iter()
-        .map(|(n, _)| format!("{SOURCE}/{n}"))
-        .chain(HOME_FILES.iter().map(|(rel, _)| (*rel).to_string()))
-        .collect();
     status.extend(places.iter().map(String::as_str));
     let Some(dirty) = git_out(repo, &status) else {
         return Err(stop(&[

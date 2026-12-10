@@ -77,10 +77,12 @@ CLAUDE.md の重ね方:
   無くなれば、黙って層を外さずに止める
 - 引数なしの sync は、記録した層の clone も、共通のハーネスと同じ条件（既定のブランチで、未コミットの変更が無い）で
   `git pull --ff-only` してから重ねる
-- `claude-setup settings` は、記録した層の根の `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
+- `claude-setup settings` は、記録した層のルートの `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
   設定の上に重ねる。`permissions.allow` は共通の許可の後ろに無いものだけを加え（例: `slurm-run.sh` の許可は層に移す）、
-  `env` は鍵ごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。ほかの鍵は、層が共通の
-  設定を黙って置き換えないよう、受けずに止める
+  `env` はキーごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。共通と違う値の `env` と
+  ほかのキーは、層が共通の設定を黙って置き換えないよう、受けずに止める
+- 共通と層の重なりは、同じパスのほか、片方のファイルの場所に他方のディレクトリがあるものと、大文字と小文字だけが違う
+  もの（Windows と macOS のファイルシステムでは同じファイル）も数える
 
 案 B を採らないのは、このリポジトリが public で会社の層を置けず、個人の層だけが `sites/` に、会社の層が外にある、
 2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
@@ -102,6 +104,10 @@ CLAUDE.md の重ね方:
   `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを
   移すときに決める
 - nixfiles の home-manager の構成は、個人の層を flake の input にして activation に渡す（nixfiles の変更）
+- 重なりの検査は、Nix の activation が `~/.claude/skills/` に置く外部のスキル（flake の input。`nix/claude-code.nix`）を
+  知らない。外部のスキルと同じ名前のスキルを層に置くと、rebuild と sync が交互に上書きする。外部のスキルの名前は Nix の
+  側にしか無いので、層のスキルの名前を外部のスキルと重ねない（層を作るときに確かめる）
+- `~/.claude` の配布物の書き込みを止める hook（block-claude-generated-write）は、層から配ったファイルを直す先に層を示す
 - スケジューラの hook（`guard_sbatch`、`guard_exclusive_slurm`、`guard_delegate_wait`）は claude-hooks の中に残り、
   値の設定で有効にする（ADR-0112）
 

@@ -27,11 +27,39 @@ impl Rule for BlockClaudeGeneratedWrite {
         let Some(rel) = synced_path(&input.file_path, &input.cwd, &crate::shell::home()) else {
             return Vec::new();
         };
+        let home = crate::shell::home();
+        let site = std::fs::read_to_string(home.join(".claude").join(SITE_RECORD))
+            .ok()
+            .map(|text| PathBuf::from(text.trim_end_matches(['\n', '\r'])))
+            .filter(|dir| !dir.as_os_str().is_empty());
+        let hint = source_hint(&rel, site.as_deref());
         vec![Finding::Deny(format!(
             "~/.claude/{rel} は claude-setup sync がソースのリポジトリの claude から配布するファイルの配置先です。ここを書き換えても\
-             ソースには届きません。ソースのリポジトリ（claude-harness の claude/{rel}）の worktree で直してください。\
+             ソースには届きません。ソースのリポジトリ（{hint}）の worktree で直してください。\
              直すものが自分の作業の範囲外なら、直す内容を報告に書いてください。"
         ))]
+    }
+}
+
+/// claude-setup sync が記録した環境の層のパス（~/.claude の下。1 行）
+const SITE_RECORD: &str = ".claude-sync-site";
+
+/// rel を直すソースの場所。環境の層（site）が配ったファイルは層を示す（共通のハーネスは public で、層の環境に固有の
+/// 文を置かない）。CLAUDE.md は共通の分と層の分をつなげたものなので両方を示す
+fn source_hint(rel: &str, site: Option<&Path>) -> String {
+    let common = format!("claude-harness の claude/{rel}");
+    let Some(site) = site else {
+        return common;
+    };
+    let in_site = site.join("claude").join(rel);
+    if !in_site.exists() {
+        return common;
+    }
+    let layer = format!("環境の層の {}", in_site.display());
+    if rel == "CLAUDE.md" {
+        format!("共通の分は {common}、環境の層の分は {layer}")
+    } else {
+        layer
     }
 }
 
@@ -109,6 +137,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&site);
         std::fs::create_dir_all(site.join("claude/skills/run")).unwrap();
         std::fs::write(site.join("claude/skills/run/SKILL.md"), "x").unwrap();
+        std::fs::write(site.join("claude/CLAUDE.md"), "x").unwrap();
         let from_site = source_hint("skills/run/SKILL.md", Some(&site));
         let common = source_hint("skills/delegate/SKILL.md", Some(&site));
         let claude_md = source_hint("CLAUDE.md", Some(&site));
