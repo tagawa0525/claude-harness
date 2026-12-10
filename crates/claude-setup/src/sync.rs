@@ -216,7 +216,12 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let text: String = delivered.iter().map(|p| format!("{p}\n")).collect();
     replace_with(&to.join(MANIFEST), |tmp| fs::write(tmp, &text))
         .map_err(|e| io_stop(&to.join(MANIFEST), &e))?;
-    // コピーを置き換える（settings が読む。層が無ければ消す）
+    // コピーを置き換える（settings と hook が読む。層が無ければ消す）。--try-site の回は、記録した層のコピーを残し、
+    // 試したコピーを消す（試した層の設定を、記録した層のものとして settings に入れない）
+    if matches!(site, Site::Try(_)) {
+        let _ = fs::remove_dir_all(&snapshot_new);
+        return finish(&from, &to);
+    }
     // 古いコピーを脇に退けてから新しいコピーを置き、その後で古いコピーを消す（置けなかったとき、コピーが無い状態を残さない）
     let snapshot = to.join(SITE_SNAPSHOT);
     let snapshot_old = to.join(format!("{SITE_SNAPSHOT}.old"));
@@ -237,6 +242,11 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
             "NOTE: 層の設定（claude-settings.json の permissions.allow と env）を settings.json に反映するには、claude-setup settings を再実行する（home-manager の rebuild か、Windows では scripts/install-windows.sh）"
         );
     }
+    finish(&from, &to)
+}
+
+/// 同期の終わりの報告
+fn finish(from: &Path, to: &Path) -> Result<(), Stop> {
     println!(
         "🎉 Claude Code 設定を同期しました: {} → {}",
         from.display(),
@@ -379,11 +389,10 @@ fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), St
             "❌ 環境の層 {shown} を git fetch できません（上の git の出力を参照）。古い層を配らないよう、ここで止めます"
         )]));
     }
-    let Some(rev) = git_quiet(
-        repo,
-        &["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"],
-    )
-    .filter(|r| !r.is_empty()) else {
+    // 完全な名前で使う（短い名前は、同じ名前のローカルのブランチかタグと取り違えうる）
+    let Some(rev) = git_quiet(repo, &["symbolic-ref", "-q", "refs/remotes/origin/HEAD"])
+        .filter(|r| !r.is_empty())
+    else {
         return Err(stop(&[
             format!(
                 "❌ 環境の層 {shown} の origin の既定のブランチ（refs/remotes/origin/HEAD）が分かりません。別のブランチを配らないよう、推さずに止めます"
@@ -394,7 +403,9 @@ fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), St
     fs::create_dir_all(dest).map_err(|e| io_stop(dest, &e))?;
     // claude だけを別の index に読み、dest/claude の下に書き出す。index は dest の外に置く（層の追跡したファイルと
     // 名前がぶつからない）
-    let index = dest.with_extension("index");
+    // 名前に pid を入れ、前に残っていれば消してから使う（中断した同期の index と、同時に走る同期の index に当たらない）
+    let index = dest.with_extension(format!("index-{}", std::process::id()));
+    let _ = fs::remove_file(&index);
     let prefix = format!("{}/", dest.display().to_string().replace('\\', "/"));
     let exported = git(repo)
         .env("GIT_INDEX_FILE", &index)
