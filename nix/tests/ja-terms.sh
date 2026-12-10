@@ -549,6 +549,14 @@ else
   ng "行を折り返した包み込むで止めた"
 fi
 
+REPO="$WORK/wrapped-agreement"
+new_repo "$REPO"
+if commits "$REPO" doc.md "$(printf '# t\n\nlc-re の利用者\n同意書を読む。\n')"; then
+  ok "行を折り返した利用者同意書は止めない"
+else
+  ng "行を折り返した利用者同意書で止めた"
+fi
+
 # --- 3c. グロブの文字を含む名前、大文字の拡張子、シンボリックリンク -------------------------------------
 REPO="$WORK/names"
 new_repo "$REPO"
