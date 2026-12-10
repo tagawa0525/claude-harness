@@ -113,7 +113,7 @@ assert_contains "$(fake_log gh)" "api repos/{owner}/{repo}/pulls/1/comments/111/
 assert_eq github.com/octo/repo "$(fake_gh_repos)"
 
 # 実装を claude-hooks script に移したスクリプト（ADR-0087）は、claude-hooks が無ければ（claude-sync だけでバイナリを
-# 入れていない、Windows で cargo install の前）入れ方を示して止める。sh の `exec: not found` だけでは、何を入れるかが分からない
+# 入れていない、Nix を使わない機械で scripts/install.sh の前）入れ方を示して止める。sh の `exec: not found` だけでは、何を入れるかが分からない
 for script in get-latest-review.sh get-pr-info.sh get-review-comments.sh record-local-review.sh reply-to-comment.sh request-rereview.sh reset-rounds.sh resolve-thread.sh; do
   it "$script: claude-hooks が無ければ、入れ方を示して 127 で止まる"
   make_fake_gh '*) echo "{}" ;;'
@@ -122,7 +122,7 @@ for script in get-latest-review.sh get-pr-info.sh get-review-comments.sh record-
   assert_eq 127 $?
   assert_contains "$out" "$TEST_ROOT/missing/claude-hooks がありません"
   assert_contains "$out" "rebuild"
-  assert_contains "$out" "cargo install"
+  assert_contains "$out" "scripts/install.sh"
   assert_not_contains "$(fake_log gh)" "api"
 done
 
