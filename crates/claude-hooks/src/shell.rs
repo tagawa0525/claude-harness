@@ -1267,7 +1267,7 @@ fn home_from(
 }
 
 /// Git Bash（MSYS）のドライブのパス `/c/x` を `C:/x` にする。ドライブの 1 文字の後が `/` か終わりのものだけを
-/// 変える。`/tmp` などの mount の下は Git for Windows の配置先で決まるので扱わない
+/// 変える。`/tmp` などの mount の下は Git for Windows のインストール先で決まるので扱わない
 fn msys_drive(p: &str) -> Option<String> {
     let rest = p.strip_prefix('/')?;
     let mut chars = rest.chars();

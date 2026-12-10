@@ -595,7 +595,7 @@ out=$(GH_WAIT_INTERVALS=0 GH_WAIT_REQUEST_INTERVALS="0 0 0" "$SCRIPTS_DIR/gh-wai
 assert_eq 6 $?
 assert_contains "$out" "レビュー要求"
 assert_not_contains "$out" "TIMEOUT"
-# 案内はこのスクリプトと同じツリーの request-rereview.sh を指す（デプロイ先の旧版を案内しない）
+# 案内はこのスクリプトと同じツリーの request-rereview.sh を指す（デプロイ先の古いバージョンを案内しない）
 assert_contains "$out" "$CLAUDE_DIR/skills/gh-pr-review/scripts/request-rereview.sh $PR_URL"
 assert_contains "$out" "$CLAUDE_DIR/skills/gh-pr-review/scripts/record-local-review.sh"
 

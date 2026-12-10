@@ -157,7 +157,7 @@ pub(crate) fn print(out: &str) -> Result<(), Failure> {
 fn check(dictionary: &Dictionary, args: &[OsString]) -> Result<u8, Failure> {
     // textlint と同じく、引数をパスの字面でファイルの集まりにし（同じファイルは最初の引数の名前で 1 度だけ）、
     // どのファイルも読めることを確かめてから検査する
-    // ファイルは、textlint と同じく字面で解決したパス（`..` は直前の要素と打ち消す）で読む（OS に .. を任せると
+    // ファイルは、textlint と同じく字面で解決したパス（`..` は直前の要素を打ち消す）で読む（OS に .. を任せると
     // symlink を辿った先の親になる）
     let mut seen = std::collections::HashSet::new();
     let mut args_and_files = Vec::new();
@@ -242,7 +242,7 @@ fn commit_msg(dictionary: &Dictionary, path: &Path) -> Result<u8, Failure> {
     Ok(code)
 }
 
-/// Node.js の path.resolve と同じく、絶対パスにして . と .. を字面で解決する（`..` は直前の要素と打ち消し、symlink は辿らない）
+/// Node.js の path.resolve と同じく、絶対パスにして . と .. を字面で解決する（`..` は直前の要素を打ち消し、symlink は辿らない）
 fn resolve(path: &Path) -> Result<std::path::PathBuf, Failure> {
     use std::path::Component;
     let absolute = std::path::absolute(path)
