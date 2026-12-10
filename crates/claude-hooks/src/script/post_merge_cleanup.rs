@@ -290,7 +290,7 @@ fn main_worktree_can_switch(
         };
         stop = true;
         eprintln!(
-            "ERROR: {branch} はメインの worktree（{main_root}）でチェックアウトされ、{default} は別の worktree（{other}）にあるので、メインの worktree を {branch} から切り替えられません。何も変えていません"
+            "ERROR: {branch} はメインの worktree（{main_root}）でチェックアウトされ、{default} は別の worktree（{other}）にあるので、メインの worktree を {default} に切り替えられません。何も変えていません"
         );
         eprintln!(
             "  修正方法: {first}メインの worktree で別のブランチに切り替える（git -C {} switch --detach など）か、{other} を片付けてから、もう一度実行する",

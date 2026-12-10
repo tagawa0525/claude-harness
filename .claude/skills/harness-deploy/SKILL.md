@@ -35,7 +35,9 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
      共通の辞書 `crates/ja-terms/prh.yml`）だけなら、`claude-sync ~/nix/claude-harness` だけを実行して先に効かせ、rebuild は
      原因を直してからやり直す。lock が古い間に rebuild すると、activation が lock のバージョンに戻すので、やり直すまでほかの
      rebuild を挟まない。ほかの `crates/` か `nix/` の変更を含むときは、スキルと hook のバージョンがずれるので、rebuild が通るまで
-     claude-sync も実行しない
+     claude-sync も実行しない。マージした変更が `claude/` だけでも、そのスキルが lock にまだ入っていない hook の変更と対に
+     なっている（hook が照合する文字列を変えた前の PR の続き）ときは、先に入れると新しいスキルを前の hook が拒否するので、
+     rebuild が通るまで claude-sync を実行しない
 3. 確かめる
 
    ```bash
