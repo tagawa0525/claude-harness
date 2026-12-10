@@ -610,3 +610,15 @@ fn a_site_value_of_the_wrong_type_says_what_type_to_write() {
     assert!(err.contains("配列"), "{err}");
     assert!(!err.contains("重ねられません"), "{err}");
 }
+
+#[test]
+fn a_site_env_value_that_is_not_a_string_stops() {
+    // Claude Code の env の値は文字列
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"MAX_JOBS": 4}}));
+    let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("env.MAX_JOBS"), "{err}");
+    assert!(err.contains("文字列"), "{err}");
+}
