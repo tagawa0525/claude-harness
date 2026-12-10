@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/slurm-wait.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script slurm-wait。待ち方、終了コード、TIME: の行を重ねないことは
+# 実装は claude-hooks script slurm-wait。待ち方、終了コード、TIME: の行を重ねないことは
 # crates/claude-hooks/tests/script_slurm_wait.rs が確かめ、ここでは sh からブランチでビルドしたバイナリを呼べることと、
 # 終わりの行の形を確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"

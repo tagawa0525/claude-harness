@@ -83,7 +83,7 @@ pub fn main(args: &[String]) -> i32 {
     code
 }
 
-/// 番号（重ねたものは 1 つに。先頭の 0 は外す）を数の順に。番号でないものがあれば使い方
+/// 番号（重ねたものは 1 つに。先頭の 0 は取り除く）を数の順に。番号でないものがあれば使い方
 fn parse_args(args: &[String]) -> Result<Vec<String>, String> {
     if args.is_empty() {
         return Err(USAGE.to_string());

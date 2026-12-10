@@ -31,7 +31,7 @@ fn state_dir() -> Option<PathBuf> {
 }
 
 /// UNIX 秒を `YYYY-MM-DDTHH:MM:SSZ` にする。日付は Howard Hinnant の civil_from_days
-/// （https://howardhinnant.github.io/date_algorithms.html）。時刻のためだけに chrono を足さない
+/// （https://howardhinnant.github.io/date_algorithms.html）。時刻のためだけに chrono を追加しない
 fn iso8601_utc(secs: u64) -> String {
     let (days, rem) = ((secs / 86400) as i64, secs % 86400);
     let z = days + 719_468;

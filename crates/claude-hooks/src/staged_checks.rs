@@ -1,11 +1,12 @@
-//! `claude-hooks git-hook staged-checks [nix|python|markdown|rust]...`: ステージした版（コミットに入る中身）の Nix、
-//! Python、Markdown、Rust の書式と lint を検査する（ADR-0028、ADR-0086）。グローバルの pre-commit がリポジトリの直下で
-//! 呼び、run-checks の Markdown のチェックが `staged_checks::run` を直に呼ぶ。ツール（nixfmt、ruff、markdownlint、
-//! rustfmt と cargo）は利用者の PATH のものを使い、無ければその言語を飛ばす。言語を渡せばその言語だけを検査する。
+//! `claude-hooks git-hook staged-checks [nix|python|markdown|rust]...`: ステージしたバージョン（コミットに入る内容）の
+//! Nix、Python、Markdown、Rust の書式と lint を検査する（ADR-0028、ADR-0086）。グローバルの pre-commit がリポジトリの
+//! 直下で呼び、run-checks の Markdown のチェックが `staged_checks::run` を直に呼ぶ。ツール（nixfmt、ruff、
+//! markdownlint、rustfmt と cargo）はユーザーの PATH のものを使い、無ければその言語を飛ばす。言語を渡せばその言語だけを
+//! 検査する。
 //!
 //! 作業ツリーは書き換えない。一部だけステージしたファイルで、ステージしていない編集を検査せず、コミットに入れない
-//! ため。Markdown の自動修正はステージした版に当ててステージし直し、作業ツリーのファイルがステージした版と同じ
-//! ときだけ、作業ツリーにも書く。
+//! ため。Markdown の自動修正はステージしたバージョンに当ててステージし直し、作業ツリーのファイルがステージした
+//! バージョンと同じときだけ、作業ツリーにも書く。
 //!
 //! 終了コード: 0 = 違反が無い、1 = 違反がある、2 = 使い方の誤り
 
@@ -123,7 +124,7 @@ fn git(args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
     }
 }
 
-/// [`git`] の引数を `OsStr` で受ける版（UTF-8 でないパスを欠かさず渡す）
+/// [`git`] の引数を `OsStr` で受けるバージョン（UTF-8 でないパスを欠かさず渡す）
 fn git_os(args: &[&OsStr], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let shown = || {
         args.iter()
@@ -146,7 +147,7 @@ fn blob(staged: &Staged) -> Result<Vec<u8>, String> {
     git(&["cat-file", "blob", &staged.blob], None)
 }
 
-/// ステージした版の中身。読めなければ理由を出して None（書式の違反とは分ける）
+/// ステージしたバージョンの内容。読めなければ理由を出して None（書式の違反とは分ける）
 fn staged_text(staged: &Staged) -> Option<Vec<u8>> {
     blob(staged)
         .map_err(|why| {
@@ -159,7 +160,7 @@ fn staged_text(staged: &Staged) -> Option<Vec<u8>> {
 }
 
 /// PATH で name を探す。Windows は PATHEXT の拡張子（npm の markdownlint.cmd など）も探し、見つけたパスで起動する
-/// （Command は拡張子の無い名前に .exe しか足さない）
+/// （Command は拡張子の無い名前に .exe しか追加しない）
 pub(crate) fn find_on_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     let exts: Vec<String> = if cfg!(windows) {
@@ -325,9 +326,9 @@ fn python(files: &[Staged], _work: &Path) -> bool {
     passed
 }
 
-/// ステージした版を元のパスのまま一時の場所に書き出し、そこで markdownlint を実行する（直下の設定と
-/// .markdownlintignore も、ステージした版をコピーし、相対のパスの書き方をそのまま効かせる。設定の extends が指す
-/// 別のファイルはコピーしない）
+/// ステージしたバージョンを元のパスのまま一時の場所に書き出し、そこで markdownlint を実行する（直下の設定と
+/// .markdownlintignore も、ステージしたバージョンをコピーし、相対のパスの書き方をそのまま効かせる。設定の
+/// extends が指す別のファイルはコピーしない）
 fn markdown(files: &[Staged], work: &Path) -> bool {
     let Some(markdownlint) = find_on_path("markdownlint") else {
         println!("SKIP: Markdown の検査（markdownlint が PATH に無い）");
@@ -366,11 +367,12 @@ fn markdown(files: &[Staged], work: &Path) -> bool {
         }
     }
     let paths: Vec<&std::ffi::OsStr> = files.iter().map(|f| f.path.as_os_str()).collect();
-    // MD038（code span の内側の空白）だけは自動修正から外し、続く検査で違反として出す。markdownlint 0.50.0 の
+    // MD038（code span の内側の空白）だけは自動修正から除外し、続く検査で違反として出す。markdownlint 0.50.0 の
     // --fix は code span の先頭の空白を落とし（` X` が `X` になる）、空白に意味のある書き方（シェルの <<' X' など）を
     // 書き手が気づかないまま変えるため。設定で MD038 を無効にしないのは、検査まで止めて違反に気づけなくなるため
-    // ファイルの中の `<!-- markdownlint-enable MD038 -->` は --disable を上書きし、--fix は空白を落とす（書き手が有効にした場合なので外さない）。
-    // 直せない違反での失敗は、続く検査で出すので見ない（起動できないことは、続く検査で出る）
+    // ファイルの中の `<!-- markdownlint-enable MD038 -->` は --disable を上書きし、--fix は空白を落とす（書き手が
+    // 有効にした場合なので除外しない）。直せない違反での失敗は、続く検査で出すので見ない（起動できないことは、続く
+    // 検査で出る）
     let _ = Command::new(&markdownlint)
         .args(["--fix", "--disable", "MD038", "--"])
         .args(&paths)
@@ -379,7 +381,7 @@ fn markdown(files: &[Staged], work: &Path) -> bool {
         .stderr(Stdio::null())
         .status();
     // markdownlint --fix が直せない MD040（言語指定なし）/ MD060（CJK テーブル整列）を補完する
-    // （fix-markdown-lint.sh と同じ中身を、子のプロセスにせず呼ぶ）
+    // （fix-markdown-lint.sh と同じ内容を、子のプロセスにせず呼ぶ）
     for f in files {
         match fix_markdown_lint::fix_file(&md.join(&f.path)) {
             Ok(Some(true)) => println!("Fixed: {}", f.path.display()),
@@ -431,9 +433,9 @@ fn markdown(files: &[Staged], work: &Path) -> bool {
     passed
 }
 
-/// 自動修正した版をステージし直し、ステージしていない編集の無い普通のファイルだけ、作業ツリーにも書く（あれば、
+/// 自動修正したバージョンをステージし直し、ステージしていない編集の無い普通のファイルだけ、作業ツリーにも書く（あれば、
 /// 作業ツリーは触らない）。作業ツリーのファイルは改行などの変換を経た形なので、元のブロブを同じ変換で作業ツリーの
-/// 形にして、バイト列で比べる（作業ツリーをブロブにして比べると、clean のフィルタが落とす作業ツリーだけの中身を
+/// 形にして、バイト列で比べる（作業ツリーをブロブにして比べると、clean のフィルタが落とす作業ツリーだけの内容を
 /// 見逃す）。symlink に置き換わっていれば、その先（リポジトリの外かもしれない）を書き換えない。変換が済んでから書き、
 /// 途中で空にしない
 fn restage(f: &Staged, md: &Path) -> Result<(), String> {
@@ -632,7 +634,7 @@ fn package_edition(cargo: &Path, manifest: &Path) -> Result<Option<String>, Stri
         .map(str::to_string))
 }
 
-/// 比べるためのパス（Windows の canonicalize が付ける `\\?\` を外す。cargo metadata は付けない）
+/// 比べるためのパス（Windows の canonicalize が付ける `\\?\` を取り除く。cargo metadata は付けない）
 fn comparable(path: &Path) -> String {
     let text = path.display().to_string();
     text.strip_prefix(r"\\?\")

@@ -1,4 +1,4 @@
-//! `claude-hooks script wait-step` が、/delegate の担当の待ちの 1 ステップを刻み、終わり、1 ステップ、待ちの線を見分けて、
+//! `claude-hooks script wait-step` が、/delegate の担当の待ちの 1 ステップを進め、終わり、1 ステップ、待ちの線を見分けて、
 //! 次の行動を示すことを確かめる（`~/.claude/scripts/wait-step.sh` が呼ぶ）。sh から呼ぶ配備の確認は
 //! `claude/tests/scripts/wait-step.sh`
 
@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-/// テストごとの一時のディレクトリ（状態の置き場と、background の出力のファイル）
+/// テストごとの一時のディレクトリ（状態の保存先と、background の出力のファイル）
 struct Dir {
     root: PathBuf,
 }
@@ -150,7 +150,7 @@ fn done_shows_the_command_with_the_remaining_files_and_the_end_command() {
     let fin = d.file("fin.out", "[exited with code 0]\n");
     let (code, out) = d.wait(1, 60, &["/wt/next done", &log, &fin]);
     assert_eq!(code, 0, "{out}");
-    // 呼び直すコマンドは、終わったファイルを外し、残りのファイルを並べる（Windows のパスは引用符で囲まれる）
+    // 呼び直すコマンドは、終わったファイルを除外し、残りのファイルを並べる（Windows のパスは引用符で囲まれる）
     let again = out
         .split("ターンを終えずに ")
         .nth(1)
@@ -297,7 +297,7 @@ fn a_new_output_file_restarts_the_clock_and_the_remaining_files_do_not() {
     d.wait_at(100, 2, 10, &["/wt/new", &a]);
     d.wait_at(102, 2, 10, &["/wt/new", &a]);
     assert_eq!(started(&d), 100);
-    // 新しく投げたジョブの出力を足した（待ちのほかのこと）ので、104 秒から数え直す
+    // 新しく投げたジョブの出力を追加した（待ちのほかのこと）ので、104 秒から数え直す
     d.wait_at(104, 2, 10, &["/wt/new", &a, &b]);
     assert_eq!(started(&d), 104);
     // 残りのファイルだけで呼び直しても、数え直さない

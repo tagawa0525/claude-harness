@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/resume-state.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script resume-state。節ごとの場合分けは crates/claude-hooks/tests/script_resume_state.rs が確かめ、
+# 実装は claude-hooks script resume-state。節ごとの場合分けは crates/claude-hooks/tests/script_resume_state.rs が確かめ、
 # ここではスキルの下の sh からブランチでビルドしたバイナリを呼べることと、節の見出しと、unmarked= の行の一覧のコマンドを
 # 確かめる
 #

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// `gh <args>` を dir で実行し、成功なら標準出力を返す。失敗は Err。
-/// 起動できない（PATH に gh が無い、dir に入れない）のは環境の問題なので、理由を利用者に見せる
+/// 起動できない（PATH に gh が無い、dir に入れない）のは環境の問題なので、理由をユーザーに見せる
 /// （[`crate::output::notice`]）。dir が無いかディレクトリでなければ、git と同じく黙って Err
 /// （[`crate::git::not_a_directory`]）
 pub fn gh(dir: &Path, args: &[&str]) -> Result<String, ()> {
@@ -31,7 +31,7 @@ pub fn gh(dir: &Path, args: &[&str]) -> Result<String, ()> {
 }
 
 /// `gh <args>` を、対象を repo（`<owner>/<repo>`）にして起動し、標準入出力を引き継いで終了コードを返す（スクリプトの
-/// 中身。[`crate::script`]）。cwd のリポジトリに依らないよう GH_REPO を渡し、GH_HOST も固定する（gh api は GH_REPO の
+/// 内容。[`crate::script`]）。cwd のリポジトリに依存しないよう GH_REPO を渡し、GH_HOST も固定する（gh api は GH_REPO の
 /// ホストより環境の GH_HOST を使う。GH_REPO=github.com/<owner>/<repo> でも GH_HOST のホストへつなぐことを 2026-10-12 に
 /// 確かめた）。起動できなければ理由を標準エラーに出して 1
 pub fn run_for_repo(repo: &str, args: &[&str]) -> i32 {

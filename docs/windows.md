@@ -48,7 +48,7 @@ bash ~/nix/claude-harness/scripts/install-windows.sh
 
 以下は、スクリプトが何をなぜするか。Linux と同じ
 `~/.claude/bin/claude-hooks` に置くのは、スキルの sh のスクリプトがこのパスで呼ぶため（ADR-0087）。`ja-terms` と
-`commit-refs` は、`claude-hooks` が隣のものを起動する（Windows の起動は、PATH の前に起動した側の配置先を探す）。
+`commit-refs` は、`claude-hooks` が隣のものを起動する（Windows の起動は、PATH の前に起動した側の exe のディレクトリを探す）。
 `history-rewrite`（スキル history-rewrite が名前で呼ぶ）は、PATH の `commit-refs` を呼ぶ。`design-records` は、スキル adr と git-merge、
 `run-checks.sh` の ADR の検査、`post-merge-cleanup.sh` の番号の予約の解放が名前で呼ぶ（無いと、2 つのスクリプトは検査と解放を
 飛ばし、スキルの手順のコマンドは見つからずに止まる）。

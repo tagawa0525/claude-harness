@@ -3,7 +3,7 @@
 # git の pre-commit と commit-msg hook が、崩れた日本語の語を辞書（../../crates/ja-terms/prh.yml）で止めることを
 # 検証する（ADR-0014）
 # =============================================================================
-# pre-commit はステージした中身（作業ツリーではなく）の Markdown、テキスト、コードを、commit-msg は
+# pre-commit はステージした内容（作業ツリーではなく）の Markdown、テキスト、コードを、commit-msg は
 # Claude Code のセッションのコミットの本文を ja-terms（prh の辞書を Rust で当てる。ADR-0085）で検査する。辞書の項目は、名詞の用法を
 # 止め、動詞や別の語を通すことも確かめる。リポジトリの辞書（.ja-terms/prh.yml）を重ねること（ADR-0096）と、ファイルの全体の検査（ja-terms check）と、それを使う /retro の
 # memory-index.sh（claude-hooks script memory-index）の TERMS: の行も、同じ辞書で確かめる（ADR-0074）。発言とメモリに辞書を
@@ -11,7 +11,7 @@
 #
 # hook のファイルを nix build で作る（hook が呼ぶ claude-hooks と、それが包む ja-terms も一緒にビルドされる）。
 # ja-terms は、claude-code.nix が置く ~/.claude/bin の形のまま、home-manager の home-files から取る。共通の辞書は、
-# 差し替えた HOME に home-files の claude-sync で配り、規則を足して配り直すと効くことと、無ければ止まることも確かめる（ADR-0097）。
+# 差し替えた HOME に home-files の claude-sync で配布し、規則を追加して再配布すると効くことと、無ければ止まることも確かめる（ADR-0097）。
 #
 # 使い方（リポジトリルートで実行）:
 #   ./nix/tests/ja-terms.sh
@@ -44,8 +44,8 @@ export CLAUDE_HOOKS_BIN="$home_files/.claude/bin/claude-hooks"
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 swap_home "$WORK/home"
-# ja-terms は共通の辞書を、claude-setup sync が配ったホームの下（~/.config/ja-terms/prh.yml）から読む（ADR-0097）。
-# 利用者の機械と同じく、home-files の claude-sync でこのリポジトリから配る（環境変数の差し替えは使わない）
+# ja-terms は共通の辞書を、claude-setup sync が配布したホームの下（~/.config/ja-terms/prh.yml）から読む（ADR-0097）。
+# ユーザーの機械と同じく、home-files の claude-sync でこのリポジトリから配布する（環境変数の差し替えは使わない）
 unset JA_TERMS_COMMON_DICTIONARY
 CLAUDE_SYNC="$home_files/.local/bin/claude-sync"
 "$CLAUDE_SYNC" "$ROOT" >/dev/null
@@ -497,7 +497,7 @@ else
   fi
 fi
 
-# --- 3. ステージした中身を見る（作業ツリーの、ステージしていない編集は見ない）--------------------------
+# --- 3. ステージした内容を見る（作業ツリーの、ステージしていない編集は見ない）--------------------------
 # Markdown の自動修正（pre-commit-partial-stage.sh が確かめる）と切り分けるため、テキストのファイルで確かめる
 REPO="$WORK/staged"
 new_repo "$REPO"
@@ -554,7 +554,7 @@ else
     ng "グロブの文字を含む名前で止めたが、元のパスを示さない"
   fi
 fi
-# 止めた [draft2].md はステージに残るので、外してから確かめる
+# 止めた [draft2].md はステージに残るので、ステージから取り除いてから確かめる
 git -C "$REPO" reset -q
 rm -f "$REPO/[draft2].md"
 if commits "$REPO" "UPPER.MD" "$(printf '# t\n\n確かめの結果。\n')"; then
@@ -690,7 +690,7 @@ if commits "$REPO" doc.md "$(printf '# t\n\n確かめの結果。\n')"; then
 else
   ok "pre-commit: リポジトリの辞書のあるリポジトリでも、共通の辞書の語で止める"
 fi
-# 止まったコミットのステージを外す（commit-msg の前に pre-commit が止めないように）
+# 止まったコミットのステージを解除する（commit-msg の前に pre-commit が止めないように）
 git -C "$REPO" reset -q
 echo y > "$REPO/y.txt"
 git -C "$REPO" add y.txt
@@ -721,7 +721,7 @@ else
   ng "pre-commit: 読めないリポジトリの辞書で止めたが、辞書の名前を示さない"
 fi
 git -C "$REPO" reset -q
-# 共通の規則を、同じ expected で pattern の違う規則で外す辞書のコミットは、止めずに知らせる（ja-terms overrides と同じ行）
+# 共通の規則を、同じ expected で pattern の違う規則で除外する辞書のコミットは、止めずに通知する（ja-terms overrides と同じ行）
 if ! commits "$REPO" .ja-terms/prh.yml "$(printf 'version: 1\nrules:\n  - expected: 確認\n    pattern: ぴよぴよ\n')"; then
   ng "pre-commit: 共通の規則を除外するリポジトリの辞書のコミットを止めた"
 elif grep -q "^REPLACED: 確認 .*ぴよぴよ" "$WORK/out"; then
@@ -985,7 +985,7 @@ else
   ng "dictionary-preview: GONE: の行が無い（終了コード $rc）"
 fi
 
-# --- 共通の辞書を配り直す: 規則を足して claude-setup sync だけを流すと、ビルドし直さずに効く（ADR-0097） -----------
+# --- 共通の辞書を再配布する: 規則を追加して claude-setup sync だけを流すと、ビルドし直さずに効く（ADR-0097） -------
 ADDED="$WORK/added"
 mkdir -p "$ADDED/claude" "$ADDED/crates/ja-terms"
 cp "$ROOT/claude/CLAUDE.md" "$ADDED/claude/CLAUDE.md"
@@ -997,9 +997,9 @@ printf '# 題\n\nふがふがの値\n' >"$WORK/added.md"
 rc=0
 "$JA_TERMS" check "$WORK/added.md" >"$WORK/out" 2>&1 || rc=$?
 if [ "$rc" = 0 ]; then
-  ok "共通の辞書を配布し直す前は、追加する規則の語を止めない"
+  ok "共通の辞書を再配布する前は、追加する規則の語を止めない"
 else
-  ng "共通の辞書を配布し直す前に、追加する規則の語で止めた（終了コード $rc）"
+  ng "共通の辞書を再配布する前に、追加する規則の語で止めた（終了コード $rc）"
 fi
 "$CLAUDE_SYNC" "$ADDED" >/dev/null
 rc=0
@@ -1009,7 +1009,7 @@ if [ "$rc" = 1 ] && grep -qF 'ふがふが => ほげ' "$WORK/out"; then
 else
   ng "共通の辞書に追加した規則が、claude-setup sync の後に効かない（終了コード $rc）"
 fi
-# 配った辞書が無ければ、黙って通さず、配り方を示して止める
+# 配布した辞書が無ければ、黙って通さず、配布の方法を示して止める
 rm "$HOME/.config/ja-terms/prh.yml"
 rc=0
 "$JA_TERMS" check "$WORK/added.md" >"$WORK/out" 2>&1 || rc=$?

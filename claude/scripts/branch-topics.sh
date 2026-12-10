@@ -1,5 +1,5 @@
 #!/bin/sh
-# branch-topics.sh — ブランチが含むトピックを要約する（1 ブランチ 1 トピックの確認用）。中身は claude-hooks script
+# branch-topics.sh — ブランチが含むトピックを要約する（1 ブランチ 1 トピックの確認用）。実装は claude-hooks script
 # branch-topics（Rust にして Windows でも動かす。ADR と issue の数え方もそこに書く）。スキルの文はこのスクリプトの名前と
 # パスで呼ぶので、ファイルは残して呼ぶ
 #

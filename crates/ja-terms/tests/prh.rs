@@ -1,6 +1,6 @@
 //! 辞書を prh 5.4.4 と同じ意味で読み、文に当てること（ADR-0085）。
 //!
-//! 辞書の語（崩れた語）をわざと含むので、.textlintignore で ja-terms の検査から外す。
+//! 辞書の語（崩れた語）をわざと含むので、.textlintignore で ja-terms の検査から除外する。
 
 use ja_terms::{Dictionary, Diff};
 
@@ -273,7 +273,7 @@ fn unknown_keys_and_rules_without_pattern_are_refused() {
 
 #[test]
 fn a_dictionary_with_a_byte_order_mark_reads_as_without_it() {
-    // js-yaml は先頭の BOM を外す。Windows のメモ帳などは UTF-8 に BOM を付けて保存する
+    // js-yaml は先頭の BOM を取り除く。Windows のメモ帳などは UTF-8 に BOM を付けて保存する
     let d = load("\u{feff}version: 1\nrules:\n  - expected: X\n    pattern: a\n");
     assert_eq!(apply(&d, "a"), "X");
 }
@@ -289,8 +289,8 @@ fn a_dictionary_with_several_yaml_documents_is_refused() {
 
 #[test]
 fn diffs_drop_overlaps_once_as_textlint_reports_them_and_apply_drops_them_twice() {
-    // prh の ChangeSet は作るときに重なりを外し、textlint-rule-prh はその diffs を報告する。applyChangeSets はもう 1 度
-    // 外す。外し方は前の要素を外す前の並びで比べるので、2 度目に外れるものがある
+    // prh の ChangeSet は作るときに重なりを取り除き、textlint-rule-prh はその diffs を報告する。applyChangeSets はもう 1 度
+    // 取り除く。取り除き方は前の要素を取り除く前の並びで比べるので、2 度目に取り除かれるものがある
     let d = load(
         "version: 1\nrules:\n  - expected: X\n    pattern: \"0123456789\"\n  - expected: Y\n    pattern: \"56\"\n  - expected: Z\n    pattern: \"89AB\"\n",
     );
@@ -332,7 +332,7 @@ fn a_repeated_flag_is_refused() {
 
 #[test]
 fn appended_dictionaries_keep_rules_with_the_same_expected_in_order() {
-    // prh の Engine.merge と違い、前の辞書の同じ expected の規則を外さない（ADR-0045）
+    // prh の Engine.merge と違い、前の辞書の同じ expected の規則を除外しない（ADR-0045）
     let mut dictionary = rule("新", "旧");
     dictionary.append(rule("新", "古"));
     assert_eq!(dictionary.len(), 2);

@@ -16,19 +16,19 @@
 //!    それも無ければ既定ブランチ。head は --head（`origin/<head>`）、
 //!    無ければ HEAD。`owner:branch` の head と、-R / --repo / GH_REPO で origin と別のリポジトリに出す
 //!    PR は、手元の origin のブランチと比べても数が合わないので数えない。
-//!    base が手元に無いなど数えられなければ通す（ここは早めの知らせで、ゲートはマージの時点の
+//!    base が手元に無いなど数えられなければ通す（ここは早めの通知で、ゲートはマージの時点の
 //!    pre-merge-check が GitHub の変更ファイルから数える。止めると docs/adr の無いリポジトリでも
 //!    既定ブランチが見つからないだけで PR を作れなくなる。ADR-0056）
 //!
 //! 検査に通った gh pr create には、PR を作った後の次のステップ（レビューの待ち方、診断、対応、マージ）を
-//! additionalContext で添える（呼び出しの結果と同じ時に届く。PR の URL は gh の出力にしかないので、置き場の印で示す）。
+//! additionalContext で添える（呼び出しの結果と同じ時に届く。PR の URL は gh の出力にしかないので、プレースホルダー（`<PR の URL>`）で示す）。
 //! fork の PR には添えない。
 //!
 //! 本文の見出しは `--body` 引数ノードの原文（ヒアドキュメント本文を含む）だけを見る。
 //! 別のヒアドキュメントに書かれた見出しの例でゲートを通すことはできない。
 //! 1〜4 のエスケープは設けない（いずれも満たしてから実行し直せばよい）。5 は、1 つの決定を複数の
 //! ADR に分けたときと、決定前の案（status: proposed）の ADR をまとめて加えるときだけ
-//! ALLOW_MULTI_TOPIC=<理由> で外す
+//! ALLOW_MULTI_TOPIC=<理由> で解除する
 //!
 //! `upstream` リモートのある clone（他人のプロジェクトの fork。上流に PR を出す worktree）では、
 //! 件名の長さ、本文の見出し、新しい ADR の数はこちらの規約なので検査しない。上流の PR template と
@@ -176,7 +176,7 @@ impl Rule for PrePrCreateCheck {
             let mut dir = shell.target_dir(cmd, &input.cwd);
             let in_target = dir.is_dir();
             if !in_target {
-                // 手元の cwd に戻して続ける検査は、接続先や対象の利用者の PR に当たらないので混ぜない
+                // 手元の cwd に戻して続ける検査は、接続先や対象のユーザーの PR に当たらないので混ぜない
                 if shell.runs_under_ssh_or_login(cmd) {
                     return vec![Finding::Deny(
                         "ssh や sudo -i の中で走る gh は、手元の場所で検査できないため止めます"

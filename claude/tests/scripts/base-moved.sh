@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/base-moved.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script base-moved（ADR-0087）。ブランチでビルドしたバイナリで確かめる
+# 実装は claude-hooks script base-moved（ADR-0087）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
@@ -12,7 +12,7 @@ make_repo "$REPO"
 make_remote "$REPO" github
 cd "$REPO" || exit 1
 
-# 別のクローンから origin/main にコミットを足す。手元の origin/main は古いまま
+# 別のクローンから origin/main にコミットを追加する。手元の origin/main は古いまま
 push_from_other() {
   local other="$REPO.other"
   [[ -d "$other" ]] || git clone -q "$REPO.git" "$other"
@@ -76,7 +76,7 @@ assert_contains "$out" "COMMON: a.txt"
 assert_not_contains "$out" "other.txt"
 assert_not_contains "$out" "WARN"
 
-it "base-moved: GitHub でない origin の追跡ブランチを --base に渡すと、fetch せずに比べて WARN で未確認と知らせる"
+it "base-moved: GitHub でない origin の追跡ブランチを --base に渡すと、fetch せずに比べて WARN で未確認と伝える"
 LOC="$TEST_ROOT/bm/local_origin"
 make_repo "$LOC"
 make_remote "$LOC"

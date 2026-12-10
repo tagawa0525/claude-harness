@@ -47,7 +47,7 @@ fn display_in_format(source: &str) -> Vec<usize> {
     lines
 }
 
-/// 文字列と文字のリテラルの中身と、コメントを空白にする（改行は残し、行の数を変えない）。テンプレートの文字列に
+/// 文字列と文字のリテラルの内容と、コメントを空白にする（改行は残し、行の数を変えない）。テンプレートの文字列に
 /// 書いた `.display()` や `(` を、呼び出しの式と取り違えないため
 fn mask_literals_and_comments(source: &str) -> String {
     let chars: Vec<char> = source.chars().collect();

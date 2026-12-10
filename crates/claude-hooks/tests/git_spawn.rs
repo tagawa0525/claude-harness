@@ -1,4 +1,4 @@
-//! git や gh を起動できないときに、claude-hooks が理由を systemMessage で利用者に見せること（ADR-0033）
+//! git や gh を起動できないときに、claude-hooks が理由を systemMessage でユーザーに見せること（ADR-0033）
 
 mod common;
 

@@ -1,8 +1,8 @@
 //! `claude-hooks script slurm-history` が、終わったジョブの記録のファイルと偽の sacct を読んで表を出し、`--job` で
-//! 偽の sacct と一時のリポジトリの reflog から走った版を出し、読めないときに 1 で終わることを確かめる（ADR-0101。
-//! `~/.claude/scripts/slurm-history.sh` が呼ぶ）。表の場合分けと版の決め方は src/script/slurm_history.rs、記録の
-//! 読み方は src/script/slurm.rs の単体のテストが確かめる。ここでは、引数、sacct を呼ぶ形、git の reflog と本体の
-//! リポジトリの探し方を、プロセスを起動して確かめる。
+//! 偽の sacct と一時のリポジトリの reflog から走ったバージョンを出し、読めないときに 1 で終わることを確かめる
+//! （ADR-0101。`~/.claude/scripts/slurm-history.sh` が呼ぶ）。表の場合分けとバージョンの決め方は
+//! src/script/slurm_history.rs、記録の読み方は src/script/slurm.rs の単体のテストが確かめる。ここでは、引数、
+//! sacct を呼ぶ形、git の reflog と本体のリポジトリの探し方を、プロセスを起動して確かめる。
 //!
 //! 偽の sacct は sh のスクリプトで、Slurm のサブコマンドは r995（Linux）でだけ動けばよい（ADR-0101 の決定の要因）ので、
 //! Unix でだけ確かめる
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// sacct の偽物。呼ばれた引数を sacct.log に足す。FAKE_SACCT_FAIL なら失敗する。-j の無い呼び出しには all.json を、
+/// sacct の偽物。呼ばれた引数を sacct.log に追記する。FAKE_SACCT_FAIL なら失敗する。-j の無い呼び出しには all.json を、
 /// -j <番号> の --json の呼び出しには jobs/<番号>.json（無ければ空の jobs）を、--json の無い呼び出しには
 /// jobs/<番号>.state（State の文字の出力）を出す
 const SACCT: &str = r#"#!/bin/sh
@@ -690,7 +690,7 @@ fn job_without_a_commit_takes_the_branch_entry_before_the_start() {
     );
     assert!(out.contains("NOTE: コミットしていない変更の有無は確かめていない（nix を通らないジョブには dirty の印が出ない）\n"), "{out}");
 
-    // 11:00 から 12:00 に走ったジョブは、11:30 のコミットで版を決められない
+    // 11:00 から 12:00 に走ったジョブは、11:30 のコミットでバージョンを決められない
     branch_job(&h, 111, [at(11, 0), at(11, 0), at(12, 0)]);
     let out = stdout(&h.run(&["--job", "111"]));
     assert!(

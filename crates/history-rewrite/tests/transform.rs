@@ -1,7 +1,7 @@
 //! `history-rewrite transform [語の指定] FILE...` が、作業ツリーのファイルの語を、run のステージ 1 と同じ変換で直すこと
 //! （ADR-0045、ADR-0088）。既定の辞書は ja-terms の共通の辞書（テストは ja-terms の crate の辞書を渡す。ADR-0097）。
 //!
-//! 辞書の語（崩れた語）をわざと含むので、.textlintignore で ja-terms の検査から外す。
+//! 辞書の語（崩れた語）をわざと含むので、.textlintignore で ja-terms の検査から除外する。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -200,7 +200,7 @@ fn a_table_shaped_row_in_an_indented_code_block_is_left_alone() {
 
 #[test]
 fn a_table_shaped_code_block_in_a_list_item_is_left_alone() {
-    // 項の中身の桁（3）から 4 桁以上の字下げはコードブロック（#347）
+    // 項の内容の桁（3）から 4 桁以上の字下げはコードブロック（#347）
     let work = Work::new();
     let src = "1. item\n\n        | a | b |\n        | - | - |\n        | 掃引 | x |\n";
     work.write("code.md", src.as_bytes());
@@ -210,7 +210,7 @@ fn a_table_shaped_code_block_in_a_list_item_is_left_alone() {
 
 #[test]
 fn a_table_in_a_list_item_opened_by_a_marker_only_line_is_realigned_keeping_crlf() {
-    // 印だけの行（`-\r\n`）の次の行が中身なら項の中で、中身の桁（2）から 2 桁の字下げの表
+    // 印だけの行（`-\r\n`）の次の行が内容なら項の中で、内容の桁（2）から 2 桁の字下げの表
     let work = Work::new();
     work.write(
         "crlf.md",
@@ -375,7 +375,7 @@ fn the_repository_dictionary_is_layered_over_the_common_one() {
 
 #[test]
 fn a_repository_rule_with_the_same_expected_replaces_the_common_rule() {
-    // prh の Engine.merge（imports）と同じく、共通の辞書の同じ expected の規則を外す
+    // prh の Engine.merge（imports）と同じく、共通の辞書の同じ expected の規則を除外する
     let work = Work::new();
     work.write(
         ".ja-terms/prh.yml",

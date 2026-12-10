@@ -47,7 +47,7 @@ impl Repo {
         self.git_env(args, &[])
     }
 
-    /// docs/issues の今の中身をコミットする。date があれば、作者と記録の日時をその値にする（14 日前の数を作る）
+    /// docs/issues の今の内容をコミットする。date があれば、作者と記録の日時をその値にする（14 日前の数を作る）
     fn commit_issues(&self, message: &str, date: Option<&str>) {
         let env: Vec<(&str, &str)> = date
             .map(|d| vec![("GIT_AUTHOR_DATE", d), ("GIT_COMMITTER_DATE", d)])
@@ -693,7 +693,7 @@ fn open_count_is_compared_with_the_commit_from_14_days_before() {
     repo.issue("0002-b.md", OPEN);
     repo.issue("0003-c.md", OPEN);
     repo.commit_issues("new", None);
-    // 作業ツリーの中身を今の数にする
+    // 作業ツリーの内容を今の数にする
     repo.issue("0004-d.md", OPEN);
     let issues = section(&stdout(&repo.run(&[])), "issues");
     assert!(

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# git pre-commit hook が、Claude Code のセッションのコミットで、ステージした中身の機密情報を gitleaks で
+# git pre-commit hook が、Claude Code のセッションのコミットで、ステージした内容の機密情報を gitleaks で
 # 止めることを検証する（ADR-0015）
 # =============================================================================
-# コミットの時点の index を見るので、同じコマンドの git add と commit -a で足した変更も検査する。漏えいは場所と
+# コミットの時点の index を見るので、同じコマンドの git add と commit -a で追加した変更も検査する。漏えいは場所と
 # ルール ID だけを出し、値は出さない。ALLOW_SECRET_COMMIT=<理由> で迂回でき、Claude Code のセッションでなければ
 # 検査しない。プロジェクトのローカルの pre-commit があっても、fork でも検査する。
 #
@@ -90,7 +90,7 @@ else
   ng "鍵の無いコミットで止めた"
 fi
 
-# --- 3. commit -a で足した変更も見る ------------------------------------------------------------------
+# --- 3. commit -a で追加した変更も見る ------------------------------------------------------------------
 printf 'key = %s\n' "$KEY" > "$REPO/a.txt"
 if CLAUDECODE=1 git -C "$REPO" commit -q -am "chore: a2" >"$WORK/out" 2>&1; then
   ng "commit -a で追加した鍵で止まらない"
@@ -174,7 +174,7 @@ else
 fi
 
 # --- 6. ステージしていない部分の鍵は、Markdown の自動修正でもコミットに入らない ----------------------------
-# 既定の検査はステージした版にだけ自動修正を当てる（ADR-0028）ので、ステージしていない部分の鍵は
+# 既定の検査はステージした内容にだけ自動修正を当てる（ADR-0028）ので、ステージしていない部分の鍵は
 # コミットに入らず、作業ツリーに残る
 REPO="$WORK/restage"
 new_repo "$REPO"
@@ -208,7 +208,7 @@ else
   ng "種類の変更だけのコミットで止めたが、鍵の場所を出さない"
 fi
 
-# --- 6c. ローカルの pre-commit がステージし直した中身も見る ---------------------------------------------
+# --- 6c. ローカルの pre-commit がステージし直した内容も見る ---------------------------------------------
 REPO="$WORK/localrestage"
 new_repo "$REPO"
 printf '#!/bin/sh\ngit add f.txt\n' > "$REPO/.git/hooks/pre-commit"
@@ -238,7 +238,7 @@ else
   ng "fork で止めたが、鍵の場所を出さない"
 fi
 
-# --- 6e. 競合の無いマージ（pre-merge-commit だけが走る）でも、相手のブランチから入る中身を見る -------------
+# --- 6e. 競合の無いマージ（pre-merge-commit だけが走る）でも、相手のブランチから入る内容を見る -------------
 REPO="$WORK/merge"
 new_repo "$REPO"
 git -C "$REPO" switch -q -c feat/k
@@ -254,7 +254,7 @@ else
   ng "競合の無いマージで止めたが、鍵の場所を出さない"
 fi
 
-# --- 6b. 短い値のエスケープは、gitleaks が失敗したときも理由を求める行を足す（claude-hooks と同じ）---------
+# --- 6b. 短い値のエスケープは、gitleaks が失敗したときも理由を求める行を追加する（claude-hooks と同じ）---------
 REPO="$WORK/broken-short"
 new_repo "$REPO"
 printf 'this is not toml [\n' > "$REPO/.gitleaks.toml"

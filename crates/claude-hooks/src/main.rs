@@ -3,15 +3,15 @@
 //! 標準入力の hook JSON（tool_name / tool_input.command / tool_input.run_in_background / tool_input.prompt / cwd / session_id）を
 //! 読み、tool_name のツールを検査するルールを評価して、deny / additionalContext を JSON で返す。Bash のルールは
 //! コマンドを構文解析して判定し、Agent のルールは prompt を判定する。
-//! 判定できなかった理由（git を起動できない、ルールの panic）は systemMessage で利用者に見せる（ADR-0033）。
+//! 判定できなかった理由（git を起動できない、ルールの panic）は systemMessage でユーザーに見せる（ADR-0033）。
 //! 出力なし = 許可。終了コードは常に 0（hook の不具合でツール呼び出しを壊さない）。
 //!
 //! Usage: claude-hooks pre-tool-use [--rule <name>]...
 //!   --rule を指定するとそのルールだけを評価する（テストが 1 ルールずつ検証するため）
 //!        claude-hooks git-hook <hook の名前> [引数]...
-//!   グローバルの git hook の中身（src/git_hook.rs。ADR-0086）
+//!   グローバルの git hook の内容（src/git_hook.rs。ADR-0086）
 //!        claude-hooks script <名前> [引数]...
-//!   スキルが呼ぶ作業手順のスクリプトの中身（src/script/。ADR-0087）
+//!   スキルが呼ぶ作業手順のスクリプトの内容（src/script/。ADR-0087）
 //!        claude-hooks stop [claude-dir]
 //!   Stop の hook。自動メモリを claude-dir（省くと ~/.claude）の git の ref refs/memory-backup にコミットする（src/stop.rs。
 //!   ADR-0089）。最後の応答を英語と見たら、書き直させるため 2 で終える（退避の失敗が重なっても。ADR-0108）。英語と
@@ -50,7 +50,7 @@ use std::io::Read;
 // claude/tests/hooks.sh と nix/tests/main-commit-gates.sh は、引数なしで呼んで `rules: `
 // で始まる行が出ることで、渡されたバイナリが起動できるかを確かめる
 /// スクリプトの sh や git hook が、知らないサブコマンドや名前で呼んだときの案内。claude-sync は sh だけを入れ替え、
-/// ~/.claude/bin のバイナリは入れ直すまで前の版のまま
+/// ~/.claude/bin のバイナリは入れ直すまで前のバージョンのまま
 pub const OLDER_THAN_CALLER: &str = "呼んだ側が正しい名前で呼んでも無いなら、claude-hooks が呼んだ側より古い。Linux は \
      home-manager の rebuild、Windows は claude-harness の README の「Windows で使う」の cargo install で入れ直す";
 
@@ -90,9 +90,9 @@ fn local_review_covers(args: &[String]) -> ! {
 }
 
 /// SIGPIPE を既定の動作（黙って終わる）に戻す。読む側が先に閉じたパイプ（`git-info.sh | head -2`、標準エラーを
-/// 引き継ぐ `decide-next.sh <url> 2>&1 | head -1` の local-review-covers）に書いても、sh の版と同じく SIGPIPE で
+/// 引き継ぐ `decide-next.sh <url> 2>&1 | head -1` の local-review-covers）に書いても、sh の実装と同じく SIGPIPE で
 /// 終わる。Rust は起動の時に SIGPIPE を無視にし、そのままだと閉じたパイプへの `println!` と `eprintln!` は panic して
-/// 101 で終わる。`libc` の crate を足さず、std が既にリンクする C の `signal` を直に呼ぶ（#170）。
+/// 101 で終わる。`libc` の crate を追加せず、std が既にリンクする C の `signal` を直に呼ぶ（#170）。
 /// Windows には SIGPIPE が無く、閉じたパイプへの書き込みは今も panic する。git hook と PreToolUse の hook では戻さない
 /// （ローカルの hook や git に標準入力を渡し、相手が読まずに終わったときの EPIPE をエラーとして受けて先へ進む。読まずに
 /// 終わる hook はふつうにある）。script と local-review-covers が標準入力を渡すのは `git patch-id` だけで、入力を
@@ -186,7 +186,7 @@ fn main() {
             for rule in &rules {
                 if selected.is_empty() || selected.contains(&rule.name()) {
                     // input と shell はルールが書き換えないので、panic の後もほかのルールに渡してよい。panic したルールが
-                    // それまでに足した理由（output::notice）は残る
+                    // それまでに追加した理由（output::notice）は残る
                     let run = std::panic::AssertUnwindSafe(|| rules::run(*rule, &input, &shell));
                     match std::panic::catch_unwind(run) {
                         Ok(f) => {

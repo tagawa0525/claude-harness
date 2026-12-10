@@ -20,7 +20,7 @@ let
 in
 {
   programs.git.enable = true;
-  # 先に置く: git は同じパスに当たる行のうち後の行を採るので、利用者が programs.git.attributes に足した行が勝つ
+  # 先に置く: git は同じパスに当たる行のうち後の行を採るので、ユーザーが programs.git.attributes に追加した行が勝つ
   programs.git.attributes = lib.mkBefore (
     lib.splitString "\n" (lib.removeSuffix "\n" (builtins.readFile ../config/git/attributes))
   );

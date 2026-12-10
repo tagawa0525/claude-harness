@@ -298,7 +298,7 @@ fn a_symbolic_link_and_its_target_are_checked_as_two_files() {
 
 #[test]
 fn a_file_given_through_a_parent_directory_is_checked_once() {
-    // textlint はパスの .. を字面で外してからファイルの集まりにする
+    // textlint はパスの .. を字面で取り除いてからファイルの集まりにする
     let path = scratch("parent.txt", "確忍\n");
     let dir = path.parent().unwrap();
     std::fs::create_dir_all(dir.join("sub")).unwrap();
@@ -316,7 +316,7 @@ fn a_file_given_through_a_parent_directory_is_checked_once() {
 #[cfg(unix)]
 #[test]
 fn a_path_through_a_symlink_and_dot_dot_reads_the_lexical_file() {
-    // textlint は path.resolve で .. を字面で外したパスを読むので、sub/../a.txt は sub の行き先の親でなく、
+    // textlint は path.resolve で .. を字面で取り除いたパスを読むので、sub/../a.txt は sub の行き先の親でなく、
     // 今のディレクトリの a.txt
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("dotdot-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

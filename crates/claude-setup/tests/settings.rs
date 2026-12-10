@@ -321,7 +321,7 @@ fn a_settings_file_with_a_utf8_bom_is_read() {
     assert_eq!(got["language"], json!("Japanese"));
 }
 
-/// UserPromptSubmit の登録（現在時刻の `date` と、`--user-prompt-submit` のバイナリの既定ブランチの進みの知らせ。#363）
+/// UserPromptSubmit の登録（現在時刻の `date` と、`--user-prompt-submit` のバイナリの既定ブランチの進みの通知。#363）
 fn prompt(command: &str) -> Value {
     json!({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
 }
@@ -454,7 +454,7 @@ fn the_registered_prompt_hook_prints_the_date_line_then_the_binary_output() {
 #[test]
 fn a_failing_binary_keeps_the_date_line_and_says_it_failed() {
     // UserPromptSubmit の終了コード 2 はプロンプトを止めて消し、0 のほかでは標準出力（date の行）を文脈に入れない。
-    // 前の版のバイナリは知らないサブコマンドに 2 で終わる
+    // 前のバージョンのバイナリは知らないサブコマンドに 2 で終わる
     let home = Home::new();
     let bin = fake_binary(&home, "echo usage >&2; exit 2");
     let out = run_prompt_hook(&home, &bin);

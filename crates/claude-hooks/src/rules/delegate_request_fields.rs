@@ -4,13 +4,13 @@
 //! 1 行ずつ分けて書かせる。欄が欠けると、書く側は出典を開いたかを見返せず、受ける側は本文から事実を拾い出す。
 //! 欄の有無は依頼の文字列だけで決まるので、送る前にここで判定する。
 //!
-//! - 依頼の置き場: prompt の空でない最初の行に「依頼文は <絶対パス> にある」（パスは `` ` `` か「」で囲んでもよい。空白を含むパスは囲む）が
+//! - 依頼の保存先: prompt の空でない最初の行に「依頼文は <絶対パス> にある」（パスは `` ` `` か「」で囲んでもよい。空白を含むパスは囲む）が
 //!   あれば、そのファイル。無ければ prompt。2 行目以降の同じ句は、ほかの依頼文への言及として扱う
 //! - 対象: prompt か依頼のファイルの、空でない最初の行に「/delegate を呼び、」（呼ぶ。、呼んで、）がある呼び出し。定型の
 //!   1 行目がこの句なので、/delegate に触れるだけの prompt（/delegate を調べる依頼、差分の引用）は見ない
 //! - 見出し: 行頭が欄の名前で始まり、直後に `:` か `（…）:` が続く行（`前提:`、`前提（確かめていない）:`）。`（…）` の
 //!   中には 1 段の入れ子の括弧を入れてよい（出典を括弧で添える）
-//! - 「変える範囲」の欄の中身: 見出し（`（…）` の限定を含む）から次の欄の見出し（無ければ依頼の終わり）までに
+//! - 「変える範囲」の欄の内容: 見出し（`（…）` の限定を含む）から次の欄の見出し（無ければ依頼の終わり）までに
 //!   `issue` の語（大文字と小文字を区別しない。`docs/issues` も当たる）があること。担当が作業中に見つけた別の
 //!   トピックを、範囲の外だとして報告にだけ残さないため。語があるかだけを見て、否定の文（「issue は作らない」）は
 //!   見分けない
@@ -19,7 +19,7 @@
 //!   呼び出しは、その名前で始まること（大文字と小文字を区別しない）。subagent_type が fork なら model は無視されて親の
 //!   モデルで走るので、model とは照らさない。親のモデル名は hook から分からないので、model の無い呼び出しは形だけを見る
 //!
-//! ほかの欄の中身（本文の事実）は判定しない。エスケープはない（欄を直す以外に直す方法が無いため）。
+//! ほかの欄の内容（本文の事実）は判定しない。エスケープはない（欄を直す以外に直す方法が無いため）。
 
 use super::Rule;
 use crate::input::Input;
@@ -48,7 +48,7 @@ static CALL: LazyLock<Regex> =
 /// 依頼のファイルを指す句。パスは `/`、`~`、`.` か、Windows のドライブ（`C:\`、`C:/`）で始まるものだけを見る
 /// （「依頼文は下にある」は指していない）。絶対パスかは句を見つけた後に確かめ、拒否の文言で修正方法を示す。
 /// 囲んだパス（`` ` `` と「」）は閉じる記号までを取り、空白を含んでよい（Windows のユーザー名には空白が入りうる）。
-/// 内側の前後の空白は外す。囲まないパスは空白で切る（空白を許すと、パスの後の本文の「にある」まで取り込む）
+/// 内側の前後の空白は取り除く。囲まないパスは空白で切る（空白を許すと、パスの後の本文の「にある」まで取り込む）
 static POINTER: LazyLock<Regex> = LazyLock::new(|| {
     const START: &str = r"(?:[/~.]|[A-Za-z]:[\\/])";
     Regex::new(&format!(
@@ -66,7 +66,7 @@ fn pointed_path<'a>(c: &regex::Captures<'a>) -> &'a str {
 }
 
 /// 依頼のファイルを指そうとしたが、POINTER として読めない句（空白を含む囲まないパス、閉じ忘れた囲み）。prompt の
-/// 側の欄が欠けたとき、欄を prompt に足すよう示す代わりに、句の修正方法を示すために見る
+/// 側の欄が欠けたとき、欄を prompt に追加するよう示す代わりに、句の修正方法を示すために見る
 static UNREADABLE_POINTER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"依頼文は\s*[`「]?\s*(?:[/~.]|[A-Za-z]:[\\/])[^\n]*?にある").unwrap()
 });
@@ -74,11 +74,11 @@ static UNREADABLE_POINTER: LazyLock<Regex> = LazyLock::new(|| {
 /// 句の囲み方の案内（拒否の文に添える）
 const QUOTE_HINT: &str = "空白を含むパスは `` ` `` か「」で囲み、囲むなら閉じる記号まで書きます（囲まないパスは空白で切ります）";
 
-/// 中身を判定する欄（`FIELDS` の添字）と、その欄に要る語
+/// 内容を判定する欄（`FIELDS` の添字）と、その欄に要る語
 const SCOPE: usize = 5;
 const SCOPE_WORD: &str = "issue";
 
-/// description の先頭のモデル名（1 語の英字の名前と、数字で始まる版の 1 語まで）と区切りのコロン
+/// description の先頭のモデル名（1 語の英字の名前と、数字で始まるバージョンの 1 語まで）と区切りのコロン
 static MODEL_HEAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^([A-Za-z][A-Za-z0-9.\-]*(?: [0-9][A-Za-z0-9.\-]*)?)\s*[:：]").unwrap()
 });
@@ -187,7 +187,7 @@ impl Rule for DelegateRequestFields {
 
     fn check(&self, input: &Input, _shell: &Shell) -> Vec<Finding> {
         let prompt_calls = calls_delegate(&input.prompt);
-        // place は欠けた欄を書いた場所、target は欄を足す先（拒否の文言に使う）
+        // place は欠けた欄を書いた場所、target は欄を追加する先（拒否の文言に使う）
         let (request, place, target) = match POINTER.captures(first_line(&input.prompt)) {
             Some(c) => {
                 let path = pointed_path(&c);
@@ -506,7 +506,7 @@ mod tests {
     #[test]
     fn quoted_request_file_under_a_directory_with_spaces_is_read() {
         // Windows のユーザー名には空白が入りうる（C:\Users\Taro Yamada\...）。囲んだパスは閉じる記号までを取り、
-        // 内側の前後の空白は外す
+        // 内側の前後の空白は取り除く
         let tmp = TempDir::new("spaces");
         let dir = tmp.0.join("Taro Yamada");
         std::fs::create_dir_all(&dir).unwrap();
@@ -552,7 +552,7 @@ mod tests {
     #[test]
     fn unreadable_pointer_on_the_first_line_is_denied_with_how_to_quote_it() {
         // 句として読めない 1 行目（空白を含む囲まないパス、閉じ忘れた囲み）で、prompt の側の欄が欠けていれば、
-        // 欄を prompt に足すよう示さず、句の修正方法を示して止める
+        // 欄を prompt に追加するよう示さず、句の修正方法を示して止める
         for first in [
             "依頼文は /nonexistent/Taro Yamada/brief.md にある。",
             "依頼文は `/nonexistent/brief.md にある。",

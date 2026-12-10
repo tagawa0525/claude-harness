@@ -24,7 +24,7 @@ const LOG: &str = "log.md";
 /// 検査の規則を知っている `okf_version` の値。
 const KNOWN_VERSIONS: [&str; 2] = ["0.2", "0.3"];
 
-/// フロントマターの字下げのない `key: value`（引用符は外す）。フロントマターが無いか閉じていなければ `None`。
+/// フロントマターの字下げのない `key: value`（引用符は取り除く）。フロントマターが無いか閉じていなければ `None`。
 fn top_level(text: &str) -> Option<BTreeMap<String, String>> {
     let mut lines = text.lines();
     if lines.next()?.trim_end() != "---" {
@@ -50,7 +50,7 @@ fn top_level(text: &str) -> Option<BTreeMap<String, String>> {
     None
 }
 
-/// `docs/index.md` の中身が `okf_version` を持つか（バンドルのルートか）。
+/// `docs/index.md` の内容が `okf_version` を持つか（バンドルのルートか）。
 pub fn is_bundle_index(text: &str) -> bool {
     top_level(text).is_some_and(|front| front.contains_key("okf_version"))
 }
@@ -69,7 +69,8 @@ pub fn is_bundle_at(root: &std::path::Path) -> Result<bool, String> {
 /// バンドルの `okf_version` の値（後ろの YAML のコメントと引用符を除く）。バンドルでなければ `None`。
 fn version(files: &BTreeMap<String, String>) -> Option<String> {
     let raw = top_level(files.get(&format!("{BUNDLE_ROOT}/{INDEX}"))?)?.remove("okf_version")?;
-    // コメントを除くのは版の値だけ。top_level は title などの引用符の無い `#12` を消さないよう、# を値の一部として読む
+    // コメントを除くのはバージョンの値だけ。top_level は title などの引用符の無い `#12` を消さないよう、
+    // # を値の一部として読む
     let value = raw.split('#').next().unwrap_or("").trim();
     Some(
         ['"', '\'']
@@ -158,7 +159,7 @@ fn entries(text: &str) -> Vec<Entry<'_>> {
         let (title, url, after, markdown) = match leading_link(item) {
             Some((title, url, end)) => (title, url, &item[end..], true),
             // Markdown のリンクとして読めない手書きの行（対にならない `[`、説明まで続くバッククォート）も、題の中の
-            // 最初の `](` で切って載っているとし、注意を出す。載っていないとすると、index が同じ文書の行を足し直す
+            // 最初の `](` で切って載っているとし、注意を出す。載っていないとすると、index が同じ文書の行を追加し直す
             None => {
                 let Some((title, rest)) = item[1..].split_once("](") else {
                     continue;
@@ -205,7 +206,7 @@ fn leading_link(md: &str) -> Option<(String, String, usize)> {
 }
 
 /// 題（見出しの文字列か、フロントマターの `title`）を見出しのインラインとして読んだ事象。見出しとして読むのは、題だけを
-/// 読むと `1. 手順` のような題を一覧の行と読むため。末尾の ` #` は閉じの列として外す（題の末尾の ` #` を残す）。
+/// 読むと `1. 手順` のような題を一覧の行と読むため。末尾の ` #` は閉じの列として取り除く（題の末尾の ` #` を残す）。
 fn title_events(md: &str) -> Vec<Event<'static>> {
     Parser::new(&format!("# {md} #"))
         .filter(|e| {
@@ -226,7 +227,7 @@ fn push_plain(out: &mut String, event: &Event<'_>) {
     }
 }
 
-/// 題の表示の文字列。リンク、強調、コードスパン、画像の印を外し、文字（画像は代わりの文字列）だけを残す。
+/// 題の表示の文字列。リンク、強調、コードスパン、画像の印を取り除き、文字（画像は代わりの文字列）だけを残す。
 fn plain_text(md: &str) -> String {
     let mut out = String::new();
     for event in title_events(md) {
@@ -300,8 +301,8 @@ fn escape_text(out: &mut String, text: &str) {
     }
 }
 
-/// コードスパンを書く。中身のバッククォートの並びより長い並びで囲み、中身の端がバッククォートか、両端が空白なら、
-/// CommonMark が読むときに 1 つずつ外す空白を足す。
+/// コードスパンを書く。内容のバッククォートの並びより長い並びで囲み、内容の端がバッククォートか、両端が空白なら、
+/// CommonMark が読むときに 1 つずつ取り除く空白を追加する。
 fn code_span(out: &mut String, code: &str) {
     let mut longest = 0;
     let mut run = 0;
@@ -430,15 +431,15 @@ fn finding(severity: Severity, path: &str, line: Option<usize>, message: impl To
     }
 }
 
-/// `files`（リポジトリの直下からのパスと、`docs/` 以下の追跡している .md の中身）の OKF の形の違反と注意。
+/// `files`（リポジトリの直下からのパスと、`docs/` 以下の追跡している .md の内容）の OKF の形の違反と注意。
 /// バンドルでなければ（`docs/index.md` が `okf_version` を持たなければ）空。
 pub fn check_bundle(files: &BTreeMap<String, String>) -> Vec<Finding> {
     let Some(version) = version(files) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    // OKF §12 は consumer に知らない版のバンドルを拒まないよう求めるが、これは書く側のコミットの検査で、知らない版に
-    // 今の規則を黙って当てると合否を誤る。違反にして、ほかの検査は v0.3 の規則で続ける
+    // OKF §12 は consumer に知らないバージョンのバンドルを拒まないよう求めるが、これは書く側のコミットの検査で、
+    // 知らないバージョンに今の規則を黙って当てると合否を誤る。違反にして、ほかの検査は v0.3 の規則で続ける
     if !KNOWN_VERSIONS.contains(&version.as_str()) {
         out.push(finding(
             Severity::Error,
@@ -637,11 +638,11 @@ fn check_concept(path: &str, text: &str, out: &mut Vec<Finding>) {
 pub enum Existing {
     /// 直さない
     Keep,
-    /// 文書を指す行の説明を、文書の `description` に合わせる（足す、替える、消す）
+    /// 文書を指す行の説明を、文書の `description` に合わせる（追加する、替える、消す）
     SyncDescriptions,
 }
 
-/// `files` の索引（`index.md`）に載っていない文書と下位のディレクトリの行を足した、索引のパスと新しい中身。
+/// `files` の索引（`index.md`）に載っていない文書と下位のディレクトリの行を追加した、索引のパスと新しい内容。
 /// バンドルでなければ空。`index.md` が無いディレクトリは新しく作る。既にある行は `existing` のとおりに扱う。変わらない
 /// 索引は含めない。
 pub fn complete_indexes(
@@ -687,7 +688,7 @@ pub fn complete_indexes(
     out
 }
 
-/// `dir` の索引 `index` の、文書を指す行の説明を文書の `description` に合わせた中身。Markdown がリンクと読まない行と、
+/// `dir` の索引 `index` の、文書を指す行の説明を文書の `description` に合わせた内容。Markdown がリンクと読まない行と、
 /// リンクの後ろが説明の形（` - 説明`）でない行は直さない（手で書いた続きを消さない。check の注意は残る）。行の終わりの
 /// 改行（CRLF を含む）は保つ。
 fn sync_descriptions(files: &BTreeMap<String, String>, dir: &str, index: &str) -> String {
@@ -718,7 +719,7 @@ fn sync_descriptions(files: &BTreeMap<String, String>, dir: &str, index: &str) -
     out
 }
 
-/// `dir` の索引に足す、`name`（`sub/` か `file.md`）の行。
+/// `dir` の索引に追加する、`name`（`sub/` か `file.md`）の行。
 fn entry_line(files: &BTreeMap<String, String>, dir: &str, name: &str) -> String {
     let url = percent_encode(name);
     if let Some(sub) = name.strip_suffix('/') {

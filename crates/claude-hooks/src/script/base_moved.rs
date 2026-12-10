@@ -1,4 +1,4 @@
-//! `base-moved.sh [branch] [--base BASE]`: 比較元が分岐点から進み、ブランチと同じパスを触っていないかを知らせる
+//! `base-moved.sh [branch] [--base BASE]`: 比較元が分岐点から進み、ブランチと同じパスを触っていないかを通知する
 //! （/gh-pr-create の「比較元の進みの確認」）。branch を省けば今のブランチ、BASE を省けば origin の既定のブランチ
 //! （origin/HEAD → origin/main → origin/master）。積み重なったブランチは土台を origin/<土台のブランチ> で渡す（fetch が
 //! 更新するのは origin/* だけで、ローカルのブランチは古いまま比べることになる。GitHub の無い clone では origin/<土台> は
@@ -8,7 +8,7 @@
 //! ブランチで比べる。--base が origin 以外のリモートの追跡ブランチなら fetch せず WARN を出す）。揃わない clone では、--base を渡されたときだけ fetch せずに比べ
 //! （リモートの無いリポジトリでは --base main を渡す）、--base がローカルのブランチでなければ WARN を出す。渡されなければ比べずに
 //! UNVERIFIED を出す。ほかのセッションが同じファイルを main に入れていると、マージの
-//! 直前の rebase まで気付けない。知らせるだけで失敗にはしない（同じパスを触っても、衝突するとは限らない）。
+//! 直前の rebase まで気付けない。通知するだけで失敗にはしない（同じパスを触っても、衝突するとは限らない）。
 //!
 //! 出力:
 //! - BASE が分岐点から進み、進んだ変更とブランチの変更が同じパスを触るときだけ:
@@ -75,7 +75,8 @@ pub fn main(args: &[String]) -> i32 {
             );
         }
         // origin 以外のリモートは fetch しない（ADR-0038: 比べる先は origin の既定のブランチに限る）。その追跡
-        // ブランチが指すと分かるときは、古いまま比べるので未確認と知らせる（origin/main~1 のような書き方は決められない）
+        // ブランチが指すと分かるときは、古いまま比べるので未確認と通知する
+        // （origin/main~1 のような書き方は決められない）
         if let Some(base) = &base
             && base_ref.starts_with("refs/remotes/")
             && !base_ref.starts_with("refs/remotes/origin/")
@@ -87,8 +88,8 @@ pub fn main(args: &[String]) -> i32 {
         }
     } else if let Some(base) = &base {
         // GitHub でないリモートは fetch しない。ローカルのブランチでないもの（追跡ブランチ、@{u} や origin/main~1 の
-        // ような書き方）は、fetch していない追跡ブランチを指しうるので未確認と知らせる（書き方から追跡ブランチかを確実には
-        // 決められない）
+        // ような書き方）は、fetch していない追跡ブランチを指しうるので未確認と通知する
+        // （書き方から追跡ブランチかを確実には決められない）
         if !base_ref.starts_with("refs/heads/") {
             warned = true;
             eprintln!(

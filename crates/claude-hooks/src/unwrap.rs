@@ -395,12 +395,12 @@ const WRAPPERS: &[Wrapper] = &[
     },
 ];
 
-/// 環境変数の変更 1 つ。順に効く（`env -i CLAUDECODE=1` は外した後で戻す）
+/// 環境変数の変更 1 つ。順に効く（`env -i CLAUDECODE=1` は取り除いた後で戻す）
 #[derive(Debug, Clone, PartialEq)]
 pub enum EnvChange {
     Set(String, String),
     Unset(String),
-    /// 受け継ぐ環境変数をすべて外す（`env -i`、`exec -c`、`-E` の無い `sudo`、`ssh` の接続先）
+    /// 受け継ぐ環境変数をすべて取り除く（`env -i`、`exec -c`、`-E` の無い `sudo`、`ssh` の接続先）
     Clear,
 }
 
@@ -431,7 +431,7 @@ pub struct Unwrapped {
     pub wrappers: Vec<String>,
     /// 中のコマンドを実行するディレクトリ（`env -C`、`sudo -D`。前のものからの相対）
     pub dirs: Vec<String>,
-    /// `sudo -i` の対象の利用者のホームの書き方（`~root`）。中のコマンドはそこから始まり、`dirs` はそこから
+    /// `sudo -i` の対象のユーザーのホームの書き方（`~root`）。中のコマンドはそこから始まり、`dirs` はそこから
     /// 当てる。sudo -i が実行する文字列の中の `~` もそこを指す。手元のパスには解決しない
     pub login_home: Option<String>,
     /// `ssh` の接続先のホームの書き方（`host:`）。中のコマンドは手元のどのパスでもない場所で走る
@@ -456,7 +456,7 @@ fn taskset_selects_one_cpu(cpu_list: bool, spec: &str) -> bool {
     }
     let mut cpus = std::collections::BTreeSet::new();
     for item in spec.split(',') {
-        // 範囲 `a-b` の刻み `:s` は、1 つの CPU に限るかの判定には効かない（a-a は刻みによらず a だけ）
+        // 範囲 `a-b` のステップ `:s` は、1 つの CPU に限るかの判定には効かない（a-a はステップによらず a だけ）
         let (range, stride) = item.split_once(':').unwrap_or((item, "1"));
         let (lo, hi) = range.split_once('-').unwrap_or((range, range));
         let (Ok(lo), Ok(hi), Ok(stride)) = (
@@ -769,7 +769,7 @@ pub fn unwrap(name: &str, args: &[Arg]) -> Unwrapped {
         let mut source: Option<String> = None;
         // コマンドの前の位置引数のうち、まだ読んでいない数
         let mut positionals = wrapper.positionals;
-        // sudo -i / --login: 対象の利用者（-u。無ければ root）のホームで login shell を始める
+        // sudo -i / --login: 対象のユーザー（-u。無ければ root）のホームで login shell を始める
         let mut login = false;
         let mut user: Option<String> = None;
         // ssh の接続先
@@ -946,7 +946,7 @@ pub fn unwrap(name: &str, args: &[Arg]) -> Unwrapped {
         }
         out.env.extend(env);
         if login {
-            // 対象の利用者のホームへ移るので、外側のラッパーの -C はその前に効き、後に残らない
+            // 対象のユーザーのホームへ移るので、外側のラッパーの -C はその前に効き、後に残らない
             out.dirs.clear();
             out.login_home = Some(format!("~{}", user.as_deref().unwrap_or("root")));
         }

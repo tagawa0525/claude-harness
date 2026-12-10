@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: レビュースレッドを resolve するスクリプト。中身は claude-hooks script resolve-thread（Rust にして
+# gh-pr-review: レビュースレッドを resolve するスクリプト。実装は claude-hooks script resolve-thread（Rust にして
 # Windows でも jq なしで動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して exec する
 #
 # Usage: resolve-thread.sh <PR の URL> <comment_id | thread_id> [--allow-human]

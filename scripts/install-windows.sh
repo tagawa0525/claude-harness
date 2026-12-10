@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ネイティブの Windows の Git Bash で、このスクリプトのある clone から ~/.claude にハーネスを入れる（docs/windows.md）。
 # 前もって入れるもの（winget）と開発者モードは docs/windows.md の手順で済ませておく。何度流してもよく、更新は clone を
-# pull してからもう一度流す（crate の版は変えないので --force で入れ直す）。
+# pull してからもう一度流す（crate のバージョンは変えないので --force で入れ直す）。
 set -euo pipefail
 
 # clone の場所はスクリプトの位置から決める（機械によって ~/nix/claude-harness でも ~/github/claude-harness でもよい）
@@ -27,14 +27,14 @@ restore() {
     put_back "$pending" || true
   fi
 }
-# 一時の置き場を消せなくても入れ直しは済んでいるので、終了コードを変えずに知らせる
-trap 'restore; [ -z "$build" ] || rm -rf "$build" || echo "一時の保存先を消せませんでした: $build" >&2' EXIT
-# 消せなくても入れ直しは済んでいるので、止めずに知らせる（次の回にまた消す）
+# 一時のディレクトリを消せなくても入れ直しは済んでいるので、終了コードを変えずに通知する
+trap 'restore; [ -z "$build" ] || rm -rf "$build" || echo "一時のディレクトリを消せませんでした: $build" >&2' EXIT
+# 消せなくても入れ直しは済んでいるので、止めずに通知する（次の回にまた消す）
 remove_old() {
   rm -f "$1" || echo "退けた exe を消せませんでした（次の回にまた消します）: $1" >&2
 }
 
-# 前の回が戻す前に止まって残した退けた exe は、対の exe が無ければそれが唯一の版なので戻し、あれば消す。
+# 前の回が戻す前に止まって残した退けた exe は、対の exe が無ければそれが唯一の exe なので戻し、あれば消す。
 # 同じ exe の残りが複数あれば、新しいもの（名前の時刻が大きく、glob の順で後のもの）を戻す
 olds=(~/.claude/bin/*.exe.old-*)
 for ((i = ${#olds[@]} - 1; i >= 0; i--)); do
@@ -48,9 +48,10 @@ for ((i = ${#olds[@]} - 1; i >= 0; i--)); do
   fi
 done
 
-# 入っている exe に触れる前に、一時の置き場へ入れてビルドを済ませる（失敗しても、入っている版はそのまま動く）。
-# --path の install は crate の target（crates/<crate>/target）でビルドするので、下の ~/.claude への install は
-# ビルド済みのものを置くだけで終わり（手元の測定で 0.07 秒）、exe の無い間は短い。target は回をまたいで残る
+# 入っている exe に触れる前に、一時のディレクトリへ入れてビルドを済ませる（失敗しても、入っている
+# バージョンはそのまま動く）。--path の install は crate の target（crates/<crate>/target）でビルドするので、
+# 下の ~/.claude への install はビルド済みのものを置くだけで終わり（手元の測定で 0.07 秒）、exe の無い間は短い。
+# target は回をまたいで残る
 build=$(mktemp -d)
 for crate in "${crates[@]}"; do
   cargo install --locked --force --root "$build" --path "crates/$crate"
@@ -79,19 +80,19 @@ hook=$(cygpath -w ~/.claude/bin/claude-hooks.exe)
 path_line='export PATH="$HOME/.claude/bin:$PATH"'
 if ! grep -qsxF "$path_line" ~/.bashrc; then
   echo "$path_line" >>~/.bashrc
-  # 知らせの文の ~ は、利用者に見せるパスの表記で、展開しない
+  # 通知の文の ~ は、ユーザーに見せるパスの表記で、展開しない
   # shellcheck disable=SC2088
   echo "~/.bashrc で ~/.claude/bin を PATH の先頭に追加しました。Git Bash を開き直してください"
 fi
 
-# Stop の hook が自動メモリを refs/memory-backup に退避する先。.gitignore は同期したものと自動メモリだけを除外から外す
-# （すべてを除外すると、Claude Code の Grep が ~/.claude の中のスキルも自動メモリも見つけなくなる）。上の階層の
-# リポジトリの下にあるときは、そのリポジトリとの兼ね合いで決めることなので、作らずに知らせる
+# Stop の hook が自動メモリを refs/memory-backup に退避する先。.gitignore は同期したものと自動メモリだけを除外の対象から
+# 取り除く（すべてを除外すると、Claude Code の Grep が ~/.claude の中のスキルも自動メモリも見つけなくなる）。
+# 上の階層のリポジトリの下にあるときは、そのリポジトリとの兼ね合いで決めることなので、作らずに通知する
 top=$(git -C ~/.claude rev-parse --show-toplevel 2>/dev/null) || top=""
 if [ -z "$top" ]; then
   git init -q -b main ~/.claude
 elif ! [ "$top" -ef ~/.claude ]; then
-  # shellcheck disable=SC2088 # 知らせの文の ~ は、利用者に見せるパスの表記で、展開しない
+  # shellcheck disable=SC2088 # 通知の文の ~ は、ユーザーに見せるパスの表記で、展開しない
   echo "~/.claude は $top のリポジトリの下にあるので、自動メモリの退避のリポジトリを作りません（docs/windows.md）" >&2
 fi
 if [ -z "$top" ] || [ "$top" -ef ~/.claude ]; then
@@ -99,7 +100,7 @@ if [ -z "$top" ] || [ "$top" -ef ~/.claude ]; then
     '!/projects/' '/projects/*/*' '!/projects/*/memory/' >~/.claude/.gitignore
 fi
 
-# 利用者の attributes と core.hooksPath を奪わずに止まりうる 2 つは、止まってもほかの手順が済んでいるよう最後に置き、
+# ユーザーの attributes と core.hooksPath を奪わずに止まりうる 2 つは、止まってもほかの手順が済んでいるよう最後に置き、
 # 片方が止まっても、もう片方は流す
 rc=0
 ~/.claude/bin/claude-setup git-attributes --from config/git/attributes || rc=1

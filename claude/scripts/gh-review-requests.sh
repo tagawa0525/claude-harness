@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-review-requests.sh — PR の Copilot 宛てレビュー要求の時刻を発生順に出す。中身は claude-hooks script
+# gh-review-requests.sh — PR の Copilot 宛てレビュー要求の時刻を発生順に出す。実装は claude-hooks script
 # gh-review-requests（Rust にして Windows でも動かす）。スキルの文とほかのスクリプトはこのスクリプトの名前とパスで
 # 呼ぶので、ファイルは残して呼ぶ
 #

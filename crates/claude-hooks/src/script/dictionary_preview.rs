@@ -1,13 +1,14 @@
 //! `claude-hooks script dictionary-preview --dictionary <辞書> [--base <辞書>] [--examples <N>] [--projects <DIR>]`:
 //! セッションの記録のアシスタントの発言とメモリに辞書の検査（`ja-terms check`）をかけ、辞書がどの語をどう置き換えるかを
-//! 種類ごとに件数と例つきで出す（`~/.claude/scripts/dictionary-preview.sh` が呼ぶ）。辞書の規則を足す・変える PR で、
-//! 置き換えた後の文を読んで、活用の崩れや別の語の一部への一致を見つけるため（specs は書いた人が思いついた例しか見ない）。
+//! 種類ごとに件数と例つきで出す（`~/.claude/scripts/dictionary-preview.sh` が呼ぶ）。辞書の規則を追加する・変える
+//! PR で、置き換えた後の文を読んで、活用の崩れや別の語の一部への一致を見つけるため
+//! （specs は書いた人が思いついた例しか見ない）。
 //!
 //! 読むもの（`--projects` の既定は `~/.claude/projects`）:
 //!
 //! - `<DIR>` の下のすべての `*.jsonl`（サブエージェントの記録を含む）の、`type` が `assistant` の行の `text` の要素。
-//!   行に分け、前後の空白を外し、空の行とコードのフェンス（``` か ~~~）の中、後の行を隠す行（`prose_lines`）を除き、
-//!   同じ行は 1 回だけ数える
+//!   行に分け、前後の空白を取り除き、空の行とコードのフェンス（``` か ~~~）の中、後の行を隠す行（`prose_lines`）
+//!   を除き、同じ行は 1 回だけ数える
 //! - `<DIR>/*/memory/*.md`
 //!
 //! 出力:
@@ -26,7 +27,7 @@
 //! 発言は、作業用のディレクトリの `utterances.md` に、見出しの後に 1 行おきに書いて検査に渡す（Markdown として読ませ、
 //! コードスパンの中を pre-commit と同じく数えない。空行で区切り、行どうしを 1 つの段落にしない）。辞書の検査は hook と
 //! 同じく claude-hooks の隣の ja-terms（[`crate::rules::ja_terms`]）。`--dictionary` を渡すので、ja-terms は渡した辞書
-//! だけをかけ、リポジトリの辞書（`.ja-terms/prh.yml`）を重ねない（ADR-0096。辞書の版どうしの差を見る）
+//! だけをかけ、リポジトリの辞書（`.ja-terms/prh.yml`）を重ねない（ADR-0096。辞書のバージョンどうしの差を見る）
 
 use super::usage_report::glob_dir;
 use regex::Regex;
@@ -128,7 +129,7 @@ fn run(options: &Options) -> Result<String, String> {
     let utterances = utterances(&transcripts);
     let memory = memory_files(projects)?;
 
-    // 発言をすべて書き出すので、持ち主だけが読める場所にする
+    // 発言をすべて書き出すので、所有者だけが読める場所にする
     let work = crate::process::private_temp_dir("claude-hooks-dictionary-preview")?;
     std::fs::write(work.0.join(UTTERANCES), document(&utterances)).map_err(|e| {
         format!(
@@ -283,7 +284,7 @@ fn utterances(transcripts: &[PathBuf]) -> Vec<String> {
     lines
 }
 
-/// 発言の、コードのフェンスの外の空でない行（前後の空白を外す）。行は、辞書の検査が行の終わりに数える文字
+/// 発言の、コードのフェンスの外の空でない行（前後の空白を取り除く）。行は、辞書の検査が行の終わりに数える文字
 /// （LF、CR、U+2028、U+2029）で分ける（発言の中に残すと、[`document`] の行と発言の対応がずれる）。次の行は除く:
 ///
 /// - `<` で始まる行。HTML のブロック（`<!--`、`<pre` など）は空行で終わらず、後の発言を検査から隠す。山括弧のリンク
@@ -296,7 +297,7 @@ fn prose_lines(text: &str) -> Vec<&str> {
     for line in text.split(['\n', '\r', '\u{2028}', '\u{2029}']) {
         let line = line.trim();
         match (open, fence(line)) {
-            // 閉じるのは、同じ文字で、開いたもの以上の長さの、後ろに何も無い行だけ（入れ子の短いフェンスは中身）
+            // 閉じるのは、同じ文字で、開いたもの以上の長さの、後ろに何も無い行だけ（入れ子の短いフェンスは内容）
             (Some((c, n)), Some((d, m, rest))) if c == d && m >= n && rest.is_empty() => {
                 open = None
             }
@@ -314,7 +315,7 @@ fn prose_lines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// 行の頭の、3 つ以上続く ` か ~（フェンスの印）の文字と長さと、その後ろ（前後の空白を外す）
+/// 行の頭の、3 つ以上続く ` か ~（フェンスの印）の文字と長さと、その後ろ（前後の空白を取り除く）
 pub(crate) fn fence(line: &str) -> Option<(char, usize, &str)> {
     let c = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
     let n = line.chars().take_while(|&d| d == c).count();

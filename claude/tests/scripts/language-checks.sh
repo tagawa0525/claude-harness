@@ -6,7 +6,7 @@
 # 実物の gh・ruff 等は使わず、make_fake_tool で PATH 先頭に置いた偽コマンドで
 # 「スクリプトが何を呼び、出力をどう判定するか」を検証する。
 
-# run-checks.sh と fix-markdown-lint.sh の中身は claude-hooks script（ADR-0087）。ブランチでビルドしたバイナリで確かめる
+# run-checks.sh と fix-markdown-lint.sh の実装は claude-hooks script（ADR-0087）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
@@ -54,8 +54,8 @@ assert_eq "" "$(fake_log pytest)"
 it "run-checks: サブディレクトリのテストが落ちれば失敗する（unittest）"
 make_fake_tool ruff '*) exit 0 ;;'
 # host に pytest があっても unittest の経路を通すため、python3 から pytest が使えない状態にする
-# 本物は、PATH の先頭の名前でなくインタープリタの実体で呼ぶ。PATH の python3 が mise の shim だと、shim は版の指定が
-# 無いとき PATH から python3 を探し直し、偽の python3 に戻って再帰になる
+# 本物は、PATH の先頭の名前でなくインタープリタの実体で呼ぶ。PATH の python3 が mise の shim だと、shim は
+# バージョンの指定が無いとき PATH から python3 を探し直し、偽の python3 に戻って再帰になる
 REAL_PY=$(python3 -c 'import sys; print(sys.executable)')
 # 空のまま進むと、偽の python3 が `exec -m unittest …` になって必ず落ち、「落ちれば失敗する」のテストだけが通る
 [[ -x "$REAL_PY" ]] || { echo "ERROR: 本物の python3 の実体が分からない: '$REAL_PY'" >&2; exit 1; }
@@ -126,7 +126,7 @@ assert_contains "$(fake_log nixfmt)" "--check"
 assert_eq "check" "$(fake_log statix)"
 assert_eq "" "$(fake_log nix)"
 
-it "run-checks: ステージした .md は staged_checks で直して検査する（作業ツリーの版を見ない）"
+it "run-checks: ステージした .md は staged_checks で直して検査する（作業ツリーの内容を見ない）"
 REPO="$TEST_ROOT/checks/md"
 make_repo "$REPO"
 cd "$REPO" || exit 1
@@ -728,13 +728,13 @@ printf '| a | b |\n| --- | --- |\n| ccc | d |\n\n```text\n| a | b |\n| --- | ---
 assert_eq $'| a   | b |\n| --- | - |\n| ccc | d |\n\n```text\n| a | b |\n| --- | --- |\n| ccc | d |\n```' "$(cat "$MD_DIR/table.md")"
 
 it "fix-markdown-lint: 番号つきの項の中に字下げして置いた表は、字下げを保ったまま整形する"
-# 字下げを外すと表が項の外に出て、その後の項が別のリストになる
+# 字下げを取り除くと表が項の外に出て、その後の項が別のリストになる
 printf '1. step\n\n   | a | b |\n   | --- | --- |\n   | ccc | d |\n\n2. next\n' > "$MD_DIR/indented.md"
 "$MD_FIXER" "$MD_DIR/indented.md" >/dev/null
 assert_eq $'1. step\n\n   | a   | b |\n   | --- | - |\n   | ccc | d |\n\n2. next' "$(cat "$MD_DIR/indented.md")"
 
 it "fix-markdown-lint: 行頭に全角の空白のある表の形の行は、GFM の表でないので書き換えない"
-# Markdown の字下げは空白とタブだけで、全角の空白はセルの中身。見出しの行のセル（3 つ）が区切りの行（2 つ）と
+# Markdown の字下げは空白とタブだけで、全角の空白はセルの内容。見出しの行のセル（3 つ）が区切りの行（2 つ）と
 # 合わないので、GFM は表に読まない。表の範囲は pulldown-cmark で読む（ADR-0104）
 printf '\xe3\x80\x80| a | b |\n| --- | --- |\n| ccc | d |\n' > "$MD_DIR/zenkaku.md"
 "$MD_FIXER" "$MD_DIR/zenkaku.md" >/dev/null
@@ -766,7 +766,7 @@ make_fake_tool nix '*) exit 0 ;;'
 make_fake_tool statix '*) exit 0 ;;'
 make_fake_tool nixfmt '*) exit 0 ;;'
 
-it "run-checks: r995 の上で排他のジョブが実行中なら、cargo を taskset と -j 1 で、nix flake check を --cores 1 -j 1 で実行し、冒頭に知らせる"
+it "run-checks: r995 の上で排他のジョブが実行中なら、cargo を taskset と -j 1 で、nix flake check を --cores 1 -j 1 で実行し、冒頭で通知する"
 make_fake_tool squeue '*) printf "NO|timed|openmc-2K|1234|r995\\nOK|main|x-shared|1235|r995\\n" ;;'
 make_fake_tool hostname '*) echo r995 ;;'
 out=$("$LANG_SCRIPTS/run-checks.sh")

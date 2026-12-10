@@ -81,7 +81,7 @@ fn gh_available() -> bool {
     tool("gh").is_some()
 }
 
-/// 見つけたパスの gh（Command は拡張子の無い名前に .exe しか足さない）
+/// 見つけたパスの gh（Command は拡張子の無い名前に .exe しか追加しない）
 fn gh() -> Command {
     Command::new(tool("gh").unwrap_or_else(|| PathBuf::from("gh")))
 }
@@ -195,8 +195,8 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
     }
 
     // 既定のブランチがどの worktree にも無いとき、メインの worktree が branch でないブランチ（ほかのセッションの作業中の
-    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を外してしまう。そのときは
-    // worktree を切り替えず、ref だけを進める（一時の worktree に取り出す案を捨てた理由は #453 のコメント）
+    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を切り離してしまう。
+    // そのときは worktree を切り替えず、ref だけを進める（一時の worktree に取り出す案を捨てた理由は #453 のコメント）
     let checkout = default_root.is_some() || in_main;
     let sync_root = if checkout {
         Ok(base.to_string_lossy().into_owned())
@@ -238,9 +238,10 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
     remote_branch(branch, &remote, default)
 }
 
-/// メインの worktree でチェックアウトしているブランチは、段階 2 でメインの worktree を既定のブランチへ切り替えて外す。
+/// メインの worktree でチェックアウトしているブランチは、段階 2 で
+/// メインの worktree を既定のブランチへ切り替えて切り離す。
 /// 未コミットの変更があると既定のブランチへ持ち込むので、linked worktree の remove と同じく止める。既定のブランチが別の
-/// worktree にあると切り替えられず、後の branch -d で止まるので、先に止めて外し方を示す（どちらも何も変えない）。
+/// worktree にあると切り替えられず、後の branch -d で止まるので、先に止めて切り離し方を示す（どちらも何も変えない）。
 /// 1 つ目で返すと、それを直して再実行した後に 2 つ目を知るので、両方を見てから止める
 fn main_worktree_can_switch(
     branch: &str,
@@ -282,7 +283,7 @@ fn main_worktree_can_switch(
         }
     }
     if let Some(other) = default_root {
-        // 変更を残したまま外すと、次の実行は in_main でなくなってこの検査を通らず、変更を確かめずにブランチを消す
+        // 変更を残したまま切り替えると、次の実行は in_main でなくなってこの検査を通らず、変更を確かめずにブランチを消す
         let first = if stop {
             "上の ERROR を先に直してから（変更を残したまま切り替えると、次の実行はメインの worktree を確かめずにブランチを消す）、"
         } else {
@@ -561,22 +562,23 @@ fn merge_commit_of(branch: &str, default: &str, before: &str) -> Result<(), i32>
 }
 
 /// 段階 2: 既定のブランチを最新にする。hook のバイナリと ~/.claude は rebuild か claude-sync で配置される。pull しただけでは
-/// 古いまま動くので知らせる（自動では実行しない。rebuild は sudo が要り、走っている別のセッションの hook も入れ替わる）。
-/// 判定は広く取る（配置するものを 1 つずつ挙げると漏れ、多めに知らせても害は無い）
+/// 古いまま動くので通知する（自動では実行しない。rebuild は sudo が要り、
+/// 走っている別のセッションの hook も入れ替わる）。
+/// 判定は広く取る（配置するものを 1 つずつ挙げると漏れ、多めに通知しても害は無い）
 ///
 /// 差の起点は、呼ぶ側が渡したマージの前の既定のブランチ（/git-merge は pull より前に手元で main を進めるので、pull の前後だけを
 /// 見ると差が空になる）。渡されなければ pull の前の HEAD（reflog から取らないのは、reflog はマージのほかの更新も含み、
 /// 期限で消え、どのエントリが今回のマージの前かを決められないため。#4）
 ///
 /// `sync_root` は、`Ok` なら既定のブランチへ切り替える worktree（今いる worktree。claude-sync の NOTE に示す）。`Err` なら
-/// 既定のブランチはどの worktree にも無く、メインの worktree（中身）は別のブランチなので、切り替えずに ref を進める
+/// 既定のブランチはどの worktree にも無く、メインの worktree（内容）は別のブランチなので、切り替えずに ref を進める
 fn update_default(
     default: &str,
     base: Option<&str>,
     sync_root: Result<String, &str>,
 ) -> Result<(), i32> {
     // 既定のブランチがリモートの追跡ブランチを上流にしていないリポジトリ（リモートが無いか、送るためだけのリモートを
-    // 足した。/git-merge でローカルにマージした後）では最新にする先が無い。リモートの有無で決めると、上流の無い
+    // 追加した。/git-merge でローカルにマージした後）では最新にする先が無い。リモートの有無で決めると、上流の無い
     // merge --ff-only @{upstream} で止まる。手元のブランチの上流は、段階 0 と同じく追わない
     // for-each-ref の失敗は上流が無いことにせず止める（更新を黙って省き、NOTE も出さずに続けてしまう）。既定のブランチへ
     // 切り替える前に読み、止めるときに出力に無い切り替えを残さない
@@ -616,14 +618,15 @@ fn update_default(
     } else if upstream.is_empty() && ok(&["remote", "get-url", "origin"]) {
         // -u を付けずに push した clone では、GitHub でマージした既定のブランチが手元に来ないまま古く残る。origin に
         // 絞るのは、ほかの名前の送るためだけのリモート（バックアップや別のホスト）は上流にしない構成で、マージの
-        // たびに知らせると要らない NOTE になるため（予約のタグも origin を取ってくる先にしている）
+        // たびに通知すると要らない NOTE になるため（予約のタグも origin を取ってくる先にしている）
         println!(
             "NOTE: {default} にリモートの上流が無いので、{default} の更新を省いた（origin で {default} を進めたなら、git fetch origin && git branch -u origin/{default} {default} で上流を設定して pull する。NOTE の配備の判定は手元の {default} の差だけを見た）"
         );
     }
-    // ~/.claude の配置の元（ハーネス）は同期のコマンド（claude-setup の crate。古い版の clone と、ハーネスを分ける前の
-    // nixfiles は claude-sync.sh）を持ち、rebuild する構成のリポジトリ（nixfiles）は nix-rebuild.sh を持つ
-    // 目印は差の起点と HEAD のどちらかにあればよい（目印を消すコミットを取り込んでも、その変更に知らせが要る）。
+    // ~/.claude の配置の元（ハーネス）は同期のコマンド（claude-setup の crate。古いバージョンの clone と、
+    // ハーネスを分ける前の nixfiles は claude-sync.sh）を持ち、rebuild する構成のリポジトリ（nixfiles）は
+    // nix-rebuild.sh を持つ
+    // 目印は差の起点と HEAD のどちらかにあればよい（目印を消すコミットを取り込んでも、その変更に通知が要る）。
     // ls-tree は、無いときは空の出力で成功し、オブジェクトの破損などでは失敗する。後者は無いことにせず止める
     let has = |path: &str| -> Result<bool, i32> {
         for rev in [before.as_str(), local.as_str()] {
@@ -663,15 +666,17 @@ fn update_default(
             "flake.lock",
         ])
     {
-        // ハーネスの hook とモジュールは、取り込む側（nixfiles）の lock が固定した版で配置されるので、lock を進めてから rebuild する
+        // ハーネスの hook とモジュールは、取り込む側（nixfiles）の lock が固定したバージョンで配置されるので、
+        // lock を進めてから rebuild する
         println!(
             "NOTE: lock の更新と rebuild が要る（crates、nix、claude-settings.json か flake が変わった）。取り込む側（nixfiles）で nix-rebuild update を実行するまで hook や設定は古いバージョンのまま動く"
         );
     }
-    // 配る元（同期のコマンドが置くもの）。claude-setup の crate を crates/ に持つ版のハーネスは claude、config、共通の
-    // 辞書で、.claude はこのリポジトリだけの指示とスキル（その場で読まれ、配らない。この版はどれも claude/ を持つ）。
-    // claude-sync.sh を持つ版（古い版のハーネスと、ハーネスを分ける前の nixfiles）は .claude が配る元。同期のコマンドを
-    // 持たないリポジトリの .claude はプロジェクトの指示で、何も知らせない
+    // 配布元（同期のコマンドが置くもの）。claude-setup の crate を crates/ に持つバージョンのハーネスは claude、
+    // config、共通の辞書で、.claude はこのリポジトリだけの指示とスキル（その場で読まれ、配布しない。
+    // このバージョンはどれも claude/ を持つ）。
+    // claude-sync.sh を持つバージョン（古いバージョンのハーネスと、ハーネスを分ける前の nixfiles）は .claude が配布元。
+    // 同期のコマンドを持たないリポジトリの .claude はプロジェクトの指示で、何も通知しない
     let sources: &[&str] = if harness {
         &["claude", "config", "crates/ja-terms/prh.yml"]
     } else {
@@ -681,7 +686,7 @@ fn update_default(
         // 引数なしの claude-sync は既定の clone を読む。pull したのがそこと限らないので、このリポジトリを元に渡す形で示す
         let sync_cmd = match &sync_root {
             Ok(root) => format!("claude-sync {}", sh_word(root)),
-            // メインの worktree を渡すと、そこに取り出した別のブランチの版を配る
+            // メインの worktree を渡すと、そこに取り出した別のブランチのバージョンを配布する
             Err(main_root) => format!(
                 "{default} を取り出した worktree での claude-sync（git worktree add <パス> {default} && claude-sync <パス>。{default} はどの worktree にも無く、メインの worktree {} は {default} でない HEAD（別のブランチか detached HEAD）なので、渡すとそのバージョンを配布する）",
                 sh_word(main_root)
@@ -912,7 +917,7 @@ fn remote_branch(branch: &str, remote: &str, default: &str) -> Result<(), i32> {
         return Ok(());
     }
     // リモートの既定のブランチがブランチの先端を含まなければ、消すとマージした内容がリモートのどの ref にも残らない
-    // （ローカルでマージしただけで push していない）。push するかはユーザーが決めるので、残して知らせる。上の PR が
+    // （ローカルでマージしただけで push していない）。push するかはユーザーが決めるので、残して通知する。上の PR が
     // あれば、push の後に消すだけでも閉じるので、ここでも示す
     if !default_tip.is_some_and(|d| ok(&["merge-base", "--is-ancestor", &branch_tip, &d])) {
         let unpushed = format!("{remote}/{default} がブランチの先端をまだ含まない");
@@ -961,7 +966,7 @@ fn remote_branch(branch: &str, remote: &str, default: &str) -> Result<(), i32> {
 /// 先端は url から読むので、url と食い違う pushurl は push の前に push 先ごとの先端で見つけ、どこへも送らずに残す。
 /// git push は push 先ごとに送り、拒まれた先や届かない先があっても残りへ送るので、tip と違う先端か読めない push 先が
 /// あれば送らない。前の確認と push の間の push は lease で拒まれるが、ほかの push 先からは消える（そのときは消えた
-/// push 先を知らせる）。
+/// push 先を通知する）。
 /// ブランチの無い push 先があると、ほかの push 先から消した後で git push は失敗する。失敗の文言（ロケールで変わる）
 /// では見分けず、push 先ごとの今の先端で決める。どこにも無ければ消せたとし、確かめられなければ、push の標準エラーを
 /// 出してその終了コードで終える
@@ -1029,7 +1034,7 @@ type PushTips = Vec<(String, Option<String>)>;
 
 /// push 先（git remote get-url --push --all）ごとの refname の先端。push 先の一覧を読めないか空なら None。
 /// 書き換えた先の URL を渡すと、ls-remote は insteadOf をもう一度かけうる（書き換えた先が別の insteadOf の接頭辞に
-/// 当たる設定だけ）。そのときは別の場所を見て消せたと知らせうるが、消しすぎる側には倒れない
+/// 当たる設定だけ）。そのときは別の場所を見て消せたと通知しうるが、消しすぎる側には倒れない
 fn push_tips(remote: &str, refname: &str) -> Option<PushTips> {
     let urls = git(&["remote", "get-url", "--push", "--all", remote])?;
     let tips: PushTips = urls
@@ -1304,8 +1309,8 @@ fn github_repo(url: &str) -> Option<String> {
 }
 
 /// 出力に書く URL。scheme のある URL の userinfo（https://user:token@host の user:token）は、セッションの記録に
-/// 残さないよう、どの scheme でも外す（トークンを user だけに置く書き方もあり、ssh:// の user と見分けない。git push も、
-/// エラーに書く URL から外す）。scp 形式（git@host:path）は userinfo を持たないので変えない
+/// 残さないよう、どの scheme でも取り除く（トークンを user だけに置く書き方もあり、ssh:// の user と見分けない。
+/// git push も、エラーに書く URL から取り除く）。scp 形式（git@host:path）は userinfo を持たないので変えない
 fn shown_url(url: &str) -> String {
     if let Some(i) = url.find("://") {
         let rest = &url[i + 3..];

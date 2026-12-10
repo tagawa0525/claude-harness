@@ -108,7 +108,7 @@ impl Map {
         Ok(map)
     }
 
-    /// 対応表に無いコミットを、変わらなかったものとして照合に足す（すでにあるものはそのまま）。
+    /// 対応表に無いコミットを、変わらなかったものとして照合に追加する（すでにあるものはそのまま）。
     pub fn add_unchanged<'a>(&mut self, commits: impl IntoIterator<Item = &'a str>) {
         for commit in commits {
             if !self.targets.contains_key(commit) {

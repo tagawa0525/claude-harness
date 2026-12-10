@@ -32,7 +32,8 @@ impl Words {
     }
 
     /// 辞書を渡されていなければ（`--dictionary` も `--repo-dictionary` も無い）、dir を含む作業ツリーの直下の
-    /// リポジトリの辞書（ja-terms の検査と同じ `.ja-terms/prh.yml`）を足す。作業ツリーの外か、辞書が無ければそのまま
+    /// リポジトリの辞書（ja-terms の検査と同じ `.ja-terms/prh.yml`）を追加する。作業ツリーの外か、
+    /// 辞書が無ければそのまま
     pub fn with_repo_dictionary(mut self, dir: &Path) -> Result<Words, Stop> {
         if !self.dictionaries.is_empty() || !self.repo_dictionaries.is_empty() {
             return Ok(self);
@@ -100,7 +101,7 @@ impl Words {
         }
     }
 
-    /// 記録の中身（1 行に「種類 TAB 値」）。値に改行かタブがあれば、行に収まらないので止める
+    /// 記録の内容（1 行に「種類 TAB 値」）。値に改行かタブがあれば、行に収まらないので止める
     pub fn record(&self) -> Result<String, Stop> {
         let mut out = String::new();
         for (key, values) in RECORD_KEYS.iter().zip(self.columns()) {
@@ -116,7 +117,7 @@ impl Words {
         Ok(out)
     }
 
-    /// record の中身を読む
+    /// record の内容を読む
     pub fn parse_record(text: &str, name: &str) -> Result<Words, Stop> {
         let mut words = Words::default();
         for (k, line) in text.lines().enumerate() {
@@ -145,16 +146,16 @@ pub struct Transformer {
 }
 
 impl Transformer {
-    /// 辞書を渡した順に読む。`--dictionary` が無ければ ja-terms の共通の辞書（`claude-setup sync` が配ったもの。ADR-0097）。リポジトリの辞書が
-    /// あれば、その後ろに共通の辞書を prh の Engine.merge でつなぎ（ja-terms の検査と同じ。ADR-0096）、追加の規則は
-    /// 最後に並べる
+    /// 辞書を渡した順に読む。`--dictionary` が無ければ ja-terms の共通の辞書（`claude-setup sync` が配布したもの。
+    /// ADR-0097）。リポジトリの辞書があれば、その後ろに共通の辞書を prh の Engine.merge でつなぎ（ja-terms の
+    /// 検査と同じ。ADR-0096）、追加の規則は最後に並べる
     pub fn new(words: &Words) -> Result<Transformer, Stop> {
         Self::with_common(words, None)
     }
 
-    /// [`Transformer::new`] の、`--dictionary` が無いときの共通の辞書を渡せる形（None なら配った場所から読む）。run は
-    /// 読んだ共通の辞書の中身を作業ディレクトリにコピーするので、同じ中身から変換を作る（読み直すと、間に配り直された
-    /// 辞書になりうる。ADR-0097）
+    /// [`Transformer::new`] の、`--dictionary` が無いときの共通の辞書を渡せる形（None なら配布した場所から読む）。
+    /// run は読んだ共通の辞書の内容を作業ディレクトリにコピーするので、同じ内容から変換を作る（読み直すと、
+    /// 間に再配布された辞書になりうる。ADR-0097）
     pub fn with_common(words: &Words, common: Option<Dictionary>) -> Result<Transformer, Stop> {
         let load = |path: &PathBuf| Dictionary::load(path).map_err(|e| Stop(e.to_string()));
         let mut given = words.dictionaries.iter();
@@ -205,7 +206,7 @@ impl Transformer {
         None
     }
 
-    /// パス path のブロブの新しい中身。変えないなら None
+    /// パス path のブロブの新しい内容。変えないなら None
     pub fn blob(&mut self, path: &[u8], data: &[u8]) -> Result<Option<Vec<u8>>, Stop> {
         match self.skipped(path, data) {
             Some("not UTF-8") => {
@@ -228,7 +229,7 @@ impl Transformer {
         Ok(self.text(name, text, true)?.into_bytes())
     }
 
-    /// 本文 text の新しい中身（Markdown なら直した行を含む表を揃え直す）
+    /// 本文 text の新しい内容（Markdown なら直した行を含む表を揃え直す）
     pub fn text(&self, name: &str, text: &str, markdown: bool) -> Result<String, Stop> {
         let new = self
             .dictionary
@@ -257,7 +258,7 @@ fn realign_tables(name: &str, old: &str, new: &str) -> Result<String, Stop> {
         if !range.clone().any(|k| old_lines[k] != lines[k]) {
             continue;
         }
-        // 表の揃え方は行の両端の空白とともに CRLF の CR も外すので、元の行の CR を戻す
+        // 表の揃え方は行の両端の空白とともに CRLF の CR も取り除くので、元の行の CR を戻す
         let rows = &lines[range.clone()];
         for (k, row) in range.zip(fix_markdown_lint::format_table(rows)) {
             let cr = if lines[k].ends_with('\r') { "\r" } else { "" };

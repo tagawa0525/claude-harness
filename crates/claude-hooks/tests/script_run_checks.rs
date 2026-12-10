@@ -21,8 +21,8 @@ impl Drop for Repo {
     }
 }
 
-/// 呼ぶ git（PATH に本物のツールを混ぜないよう、git だけを偽のツールの置き場から見せる）。which は Nix の sandbox に
-/// 無いので、PATH を自分で探す
+/// 呼ぶ git（PATH に本物のツールを混ぜないよう、git だけを偽のツールのディレクトリから見せる）。which は Nix の
+/// sandbox に無いので、PATH を自分で探す
 fn git_path() -> PathBuf {
     let name = format!("git{}", std::env::consts::EXE_SUFFIX);
     let path = std::env::var_os("PATH").expect("PATH がある");
@@ -52,7 +52,8 @@ impl Repo {
         std::fs::create_dir_all(root.join("bin")).unwrap();
         std::fs::create_dir_all(root.join("home")).unwrap();
         let repo = Repo { root };
-        // Unix は git だけを置き場に symlink で置く。Windows の git の置き場（Git\cmd）には git しか無いので、そのまま足す
+        // Unix は git だけをディレクトリに symlink で置く。Windows の git の
+        // ディレクトリ（Git\cmd）には git しか無いので、そのまま追加する
         #[cfg(unix)]
         std::os::unix::fs::symlink(git_path(), repo.root.join("bin/git")).unwrap();
         repo.git(&["init", "-q", "-b", "main"]);
@@ -434,7 +435,7 @@ fn check_commands_in_the_project_claude_md_are_noted_with_their_lines() {
         notes[1]
     );
     assert!(notes[0].contains("優先"), "{}", notes[0]);
-    // 知らせは検査の前に出す（失敗で止まっても読める）
+    // 通知は検査の前に出す（失敗で止まっても読める）
     assert!(text.starts_with("NOTE: "), "{text}");
 }
 

@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook <名前> [引数]...`: グローバルの git hook の中身（ADR-0086）。hook のファイルは、これを呼ぶだけの
+//! `claude-hooks git-hook <名前> [引数]...`: グローバルの git hook の内容（ADR-0086）。hook のファイルは、これを呼ぶだけの
 //! sh で、nix/git-hooks.nix が置く（Windows の設置は、4 つの hook を移した後。ADR-0086）。終了コードは git に返す
 //! （0 以外は git がコミットを止める）。
 //!
@@ -20,10 +20,10 @@
 //!   マージは途中経過なので品質チェックをしない。fork でも飛ばす。作業ツリーにマージ結果以外の変更があると、別の内容を
 //!   検査してしまうので止める
 //! - scan-secrets: 機密情報の検査（ADR-0015）。Claude Code のセッション（`CLAUDECODE=1`）のコミットで、コミットに
-//!   入る中身（index と HEAD の差）を gitleaks で見る（crate::gitleaks）。グローバルの pre-commit と pre-merge-commit
+//!   入る内容（index と HEAD の差）を gitleaks で見る（crate::gitleaks）。グローバルの pre-commit と pre-merge-commit
 //!   が、index を変える検査の後に呼ぶ。漏えいと、検査できないこと（gitleaks の失敗）を分けて出し、どちらも 1 で
 //!   止める。迂回は ALLOW_SECRET_COMMIT=<理由>（PreToolUse hook と同じ規則。ADR-0023）
-//! - staged-checks [言語]...: 既定の検査（ステージした版の書式と lint。crate::staged_checks）
+//! - staged-checks [言語]...: 既定の検査（ステージしたバージョンの書式と lint。crate::staged_checks）
 //! - post-rewrite <amend|rebase>: rebase と amend で変わったコミットの番号を、作業ツリーの追跡している文書の中で
 //!   付け直す（commit-refs remap。ADR-0012）。測ったコミットの番号を文書に書くリポジトリだけが要るので、
 //!   `git config remap.commitRefs true` でオプトインする。標準入力の旧と新の対応は一度しか渡されないので、取っておいて
@@ -371,7 +371,7 @@ fn scan_secrets() -> i32 {
     if allow == Allow::Reason {
         return 0;
     }
-    // 短い値は、止めるときに本来の文言に理由を求める行を足す（しきい値は文言に出さない。長さに合わせた無意味な値を
+    // 短い値は、止めるときに本来の文言に理由を求める行を追加する（しきい値は文言に出さない。長さに合わせた無意味な値を
     // 誘うため）
     let reason_required = || {
         if allow == Allow::Short {
@@ -444,7 +444,7 @@ fn pre_commit(args: &[String]) -> i32 {
     }
     // マージを締めるコミット（競合を解決した後の git commit / git merge --continue、git merge --no-commit の後の
     // git commit）では git が pre-merge-commit を呼ばないので、同じ検査をここで呼ぶ。隣の hook は core.hooksPath の
-    // 置き場にあり、--git-path hooks/… がそこを指す
+    // ディレクトリにあり、--git-path hooks/… がそこを指す
     if git::git(dir, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_some() {
         let Some(sibling) = git::git(dir, &["rev-parse", "--git-path", "hooks/pre-merge-commit"])
         else {
@@ -501,15 +501,15 @@ fn pre_commit(args: &[String]) -> i32 {
     };
     // ステージしたファイルが無くても（種類の変更だけのコミット）、機密情報は検査する
     if !staged.is_empty() {
-        // 他人のプロジェクトの fork では、こちらのツールの版と規約（ruff の新しいルール、markdownlint の設定、
-        // rustfmt の edition）が上流の固定版と CI と食い違い、上流向けのコミットに無関係な差分を混ぜる
+        // 他人のプロジェクトの fork では、こちらのツールのバージョンと規約（ruff の新しいルール、markdownlint の設定、
+        // rustfmt の edition）が上流が固定したバージョンと CI と食い違い、上流向けのコミットに無関係な差分を混ぜる
         if git::is_fork(dir) {
             println!(
                 "⏭️  upstream リモートのある fork なので、こちらの規約の検査（Nix / Python / Markdown / Rust / 日本語の語）を飛ばします"
             );
         } else {
             failed |= crate::staged_checks::run(&[]) != 0;
-            // 日本語の崩れた語（ADR-0014）。Markdown の自動修正がステージし直した後の、コミットに入る中身を見る
+            // 日本語の崩れた語（ADR-0014）。Markdown の自動修正がステージし直した後の、コミットに入る内容を見る
             failed |= ja_terms_staged() != 0;
         }
     }
@@ -528,7 +528,7 @@ fn ja_terms_staged() -> i32 {
 }
 
 /// プロジェクトのローカルの hook（git::local_hook）。git の共通のディレクトリを求められなければ、理由を出して Err。
-/// ローカルの hook を探せないまま通すと、プロジェクトの hook（Change-Id を足す commit-msg など）を飛ばすので止める
+/// ローカルの hook を探せないまま通すと、プロジェクトの hook（Change-Id を追加する commit-msg など）を飛ばすので止める
 fn find_local_hook(dir: &Path, name: &str) -> Result<Option<std::path::PathBuf>, ()> {
     let Some(common) = git::git(
         dir,
@@ -603,11 +603,11 @@ fn pre_merge_commit(args: &[String]) -> i32 {
     }
     println!("🔍 マージ結果の品質チェック（run-checks.sh --merge）...");
     // git が hook に渡す GIT_INDEX_FILE（.git/index や index.lock）は、検査が起動するテストの中の git にも引き継がれ、
-    // 別のリポジトリでこの index を読み書きさせてしまうので外す（--merge は HEAD と作業ツリーの差分で判定し、index
+    // 別のリポジトリでこの index を読み書きさせてしまうので取り除く（--merge は HEAD と作業ツリーの差分で判定し、index
     // に頼らない）
     // Windows の起動は、PATH の前に System32 を探し、WSL の bash.exe（Linux のディストリビューションを起動するもの）を
     // 見つける。Git for Windows の bash を使うよう、PATH を順に探して見つけたパスで起動する（Git for Windows は hook を
-    // 起動するとき、自分の bin を PATH の先頭に足すので、System32 より先に見つかる）
+    // 起動するとき、自分の bin を PATH の先頭に追加するので、System32 より先に見つかる）
     let bash = crate::staged_checks::find_on_path("bash").unwrap_or_else(|| "bash".into());
     let checked = Command::new(&bash)
         .arg(&run_checks)
@@ -632,7 +632,7 @@ fn pre_merge_commit(args: &[String]) -> i32 {
 }
 
 /// 作業ツリーにマージ結果以外の変更があることを、ファイルの一覧と修正方法で示す。マージするブランチが .gitignore から
-/// 行を外すと、HEAD の作業ツリーに残っていた生成物が未追跡として現れる。コミットするものではないので、HEAD の
+/// 行を削除すると、HEAD の作業ツリーに残っていた生成物が未追跡として現れる。コミットするものではないので、HEAD の
 /// .gitignore で無視されていたファイルを見分け、別の一覧で示す
 fn report_unclean(dir: &Path, modified: &[String], untracked: &[String]) {
     // --no-renames: ディレクトリを移したブランチで、改名として新しい .gitignore だけを出すと、無視の行を持っていた
@@ -740,7 +740,7 @@ fn head_ignored(dir: &Path, untracked: &[String]) -> Result<Vec<String>, String>
             .map_err(|e| format!("{} を書けません（{e}）", dest.display()))?;
     }
     std::fs::create_dir_all(&repo).map_err(|e| e.to_string())?;
-    // hook に渡る GIT_INDEX_FILE などが、一時のリポジトリの git にも効かないように外す
+    // hook に渡る GIT_INDEX_FILE などが、一時のリポジトリの git にも効かないように取り除く
     let tmp_git = |args: &[&str], input: Option<&[u8]>| {
         let mut cmd = Command::new("git");
         cmd.arg("-C")

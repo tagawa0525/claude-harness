@@ -47,9 +47,9 @@ impl std::error::Error for Error {}
 pub enum Value {
     /// `key:` のあとが空。
     Empty,
-    /// 裸の文字列か、引用符で囲んだ文字列（引用符は外す）。
+    /// 裸の文字列か、引用符で囲んだ文字列（引用符は取り除く）。
     Scalar(String),
-    /// `[a, "b"]` の形の一覧（各要素の引用符は外す）。
+    /// `[a, "b"]` の形の一覧（各要素の引用符は取り除く）。
     List(Vec<String>),
 }
 
@@ -85,7 +85,7 @@ impl FrontMatter {
 /// Markdown の先頭の `---` で囲んだフロントマターを読む。
 ///
 /// 各行は `key: value` で、値は空、裸の文字列、引用符で囲んだ文字列、`[a, "b"]` の一覧のどれか。`#` は値の
-/// 一部として読む（YAML のコメントとして外すと、`"#12"` を引用符なしで書いたときに値が消える）。空行、重複した
+/// 一部として読む（YAML のコメントとして取り除くと、`"#12"` を引用符なしで書いたときに値が消える）。空行、重複した
 /// キー、閉じていない引用符や角括弧はエラーにする。
 pub fn parse_front_matter(text: &str) -> Result<FrontMatter, Error> {
     let mut lines = text.lines();
@@ -142,7 +142,7 @@ fn parse_value(key: &str, value: &str) -> Result<Value, Error> {
         .ok_or_else(malformed)
 }
 
-/// `"text"` なら中身を、引用符を含まない裸の文字列ならそのままを返す。引用符が対にならなければ `None`。
+/// `"text"` なら内容を、引用符を含まない裸の文字列ならそのままを返す。引用符が対にならなければ `None`。
 fn unquote(s: &str) -> Option<&str> {
     let inner = match s.strip_prefix('"') {
         Some(rest) => rest.strip_suffix('"')?,

@@ -1,12 +1,12 @@
 //! `claude-setup sync` が、ハーネスの claude（CLAUDE.md、commands、skills、scripts）を ~/.claude に同期すること
 //! （ADR-0084）。
 //!
-//! - CLAUDE.md、skills、scripts はソースが正として、中身の違うファイルを上書きする（サイズと mtime が同じでも）
+//! - CLAUDE.md、skills、scripts はソースが正として、内容の違うファイルを上書きする（サイズと mtime が同じでも）
 //! - commands は既にあるファイルを残す。ソースに無いファイルは、前の同期の一覧（~/.claude/.claude-sync-manifest）に
-//!   あるもの（skills、scripts の配った物）だけを消し、手で足したものは残す
+//!   あるもの（skills、scripts の配布した物）だけを消し、手で追加したものは残す
 //! - 引数なしは既定の clone（ホームの下の nix/claude-harness）を、既定のブランチで、同期する場所に未コミットの変更が
 //!   無ければ `git pull --ff-only` してから同期する。どれかに当たれば、~/.claude を変えずに 1 で止まる
-//! - 引数を渡せば pull せず、その場所の今の中身を同期する
+//! - 引数を渡せば pull せず、その場所の今の内容を同期する
 //! - ソースの config/markdownlint/config は、ソースが正として ~/.config/markdownlint/config に置く（ADR-0093）。
 //!   crates/ja-terms/prh.yml（ja-terms の共通の辞書）も同じく ~/.config/ja-terms/prh.yml に置く（ADR-0097）
 
@@ -55,7 +55,7 @@ impl Home {
     }
 
     fn env(&self, command: &mut Command) {
-        // 外の git（hook の中で走るテストや git -c）が渡す GIT_* を外す（ほかの crate のテストと同じ）
+        // 外の git（hook の中で走るテストや git -c）が渡す GIT_* を取り除く（ほかの crate のテストと同じ）
         for (name, _) in std::env::vars_os() {
             if name.to_string_lossy().starts_with("GIT_") {
                 command.env_remove(name);
@@ -168,9 +168,9 @@ fn overwrites_changed_files_and_keeps_existing_commands() {
         write(&src.join("claude").join(rel), text);
     }
     assert!(home.sync(Some(&src)).status.success());
-    // 利用者が手で直した commands は残す
+    // ユーザーが手で直した commands は残す
     write(&home.dest("commands/c.md"), "user");
-    // 同じサイズで中身だけ変える
+    // 同じサイズで内容だけ変える
     for (rel, text) in [
         ("CLAUDE.md", "ADR-NNNN"),
         ("skills/s/SKILL.md", "ADR-NNNN"),
@@ -294,7 +294,7 @@ fn keeps_the_executable_bit_and_makes_read_only_copies_writable() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o700, 0o700, "{mode:o}");
-    // 読むだけのコピーの上にも、次の版を書ける
+    // 読むだけのコピーの上にも、次のバージョンを書ける
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     write(&script, "#!/bin/sh\necho v2\n");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o555)).unwrap();
@@ -457,7 +457,7 @@ fn a_missing_source_is_an_error() {
 
 #[test]
 fn a_source_with_only_the_dotted_directory_is_an_error() {
-    // 配る元は claude/。.claude はそのリポジトリのプロジェクトの設定で、配らない
+    // 配布元は claude/。.claude はそのリポジトリのプロジェクトの設定で、配布しない
     let home = Home::new();
     let src = home.0.join("project");
     write(&src.join(".claude/CLAUDE.md"), "project");
@@ -524,7 +524,7 @@ fn a_mode_change_alone_reaches_the_destination() {
     write(&script, "#!/bin/sh\n");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o644)).unwrap();
     assert!(home.sync(Some(&src)).status.success());
-    // 中身を変えずに実行の bit だけを足す（rsync -a は mode も合わせる）
+    // 内容を変えずに実行の bit だけを追加する（rsync -a は mode も合わせる）
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(home.sync(Some(&src)).status.success());
     let mode = std::fs::metadata(home.dest("scripts/run.sh"))
@@ -541,7 +541,7 @@ fn a_symlink_in_the_destination_is_replaced_not_written_through() {
     let src = home.0.join("src");
     write(&src.join("claude/skills/foo/SKILL.md"), "harness");
     write(&src.join("claude/skills/ref.md"), "file");
-    // 利用者の作業の場所を指すリンクと、ファイルと同じ中身のファイルを指すリンク
+    // ユーザーの作業の場所を指すリンクと、ファイルと同じ内容のファイルを指すリンク
     let work = home.0.join("work");
     write(&work.join("SKILL.md"), "mine");
     write(&home.0.join("same.md"), "file");
@@ -580,7 +580,7 @@ fn a_file_and_a_directory_can_swap_places() {
 #[cfg(unix)]
 #[test]
 fn top_level_places_are_followed_as_rsync_with_a_trailing_slash() {
-    // ソースの skills が別の場所を指すリンクなら中身を、~/.claude の skills が利用者の場所を指すリンクなら
+    // ソースの skills が別の場所を指すリンクなら内容を、~/.claude の skills がユーザーの場所を指すリンクなら
     // その中に同期する（rsync -a "$SRC/skills/" "$DEST/skills/"）
     let home = Home::new();
     let src = home.0.join("src");
@@ -664,7 +664,7 @@ fn a_git_that_cannot_start_is_shown() {
 }
 
 impl Home {
-    /// ホームの下の、markdownlint が読む設定の置き場所（ADR-0093）
+    /// ホームの下の、markdownlint が読む設定の配置先（ADR-0093）
     fn markdownlint_config(&self) -> PathBuf {
         self.home().join(".config/markdownlint/config")
     }
@@ -679,7 +679,7 @@ fn delivers_the_markdownlint_config_outside_claude() {
     let out = home.sync(Some(&src));
     assert!(out.status.success(), "{}", stderr(&out));
     assert_eq!(read(&home.markdownlint_config()), "{\"v\": 1}");
-    // 利用者が手で直した設定も、同じサイズの変更も、ソースが正として上書きする
+    // ユーザーが手で直した設定も、同じサイズの変更も、ソースが正として上書きする
     write(&home.markdownlint_config(), "{\"v\": 9}");
     write(&src.join("config/markdownlint/config"), "{\"v\": 2}");
     let out = home.sync(Some(&src));
@@ -695,7 +695,7 @@ fn does_not_create_the_markdownlint_config_without_a_source() {
     let out = home.sync(Some(&src));
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(!home.markdownlint_config().exists());
-    // 利用者の既存の設定は、ソースが無ければ触らない
+    // ユーザーの既存の設定は、ソースが無ければ触らない
     write(&home.markdownlint_config(), "mine");
     assert!(home.sync(Some(&src)).status.success());
     assert_eq!(read(&home.markdownlint_config()), "mine");
@@ -736,7 +736,7 @@ fn without_arguments_stops_on_a_draft_of_the_markdownlint_source() {
 }
 
 impl Home {
-    /// ホームの下の、ja-terms が読む共通の辞書の置き場所（ADR-0097）
+    /// ホームの下の、ja-terms が読む共通の辞書の配置先（ADR-0097）
     fn ja_terms_dictionary(&self) -> PathBuf {
         self.home().join(".config/ja-terms/prh.yml")
     }
@@ -744,7 +744,7 @@ impl Home {
 
 #[test]
 fn delivers_the_ja_terms_dictionary_outside_claude() {
-    // 規則を足した辞書を sync だけで配り直せば、ビルドし直さない ja-terms がそれを読む
+    // 規則を追加した辞書を sync だけで再配布すれば、ビルドし直さない ja-terms がそれを読む
     let home = Home::new();
     let src = home.0.join("src");
     write(&src.join("claude/CLAUDE.md"), "x");

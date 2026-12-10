@@ -2,7 +2,7 @@
 //!
 //! ステージ 2 の `commit-refs` は PATH のものを使う（Windows の CI は cargo install で入れ、Nix のビルドは
 //! nativeCheckInputs で渡す）。git の全体設定は、テストの HOME の .gitconfig で与える。辞書の語（崩れた語）を
-//! わざと含むので、.textlintignore で ja-terms の検査から外す。
+//! わざと含むので、.textlintignore で ja-terms の検査から除外する。
 
 use history_rewrite::run::{Verifier, read_map};
 use history_rewrite::{Stop, Transformer, Words};
@@ -186,7 +186,7 @@ fn fixture() -> &'static Fixture {
         );
         let second = repo.commit(&format!("docs: 記録を足す\n\n{} の確かめの結果。\n", &first[..7]));
 
-        // 語を手で直しただけのコミット（変換の後は、親と同じ中身の空のコミットになる）
+        // 語を手で直しただけのコミット（変換の後は、親と同じ内容の空のコミットになる）
         repo.write("tool.py", "# 確認の順に掃引する\nprint('ok')\n".as_bytes());
         let manual = repo.commit("docs: 語を直す\n");
 
@@ -195,7 +195,7 @@ fn fixture() -> &'static Fixture {
         let side = repo.commit("docs: 別のブランチ\n");
         repo.git(&["tag", "-a", "v1", "-m", &format!("確かめの版 {}", &side[..7]), &side]);
         repo.git(&["tag", "light", &first]);
-        // 署名つきのタグ（fast-export は署名を外す）と、tagger の無いタグ（fast-export は仮の tagger を付ける）
+        // 署名つきのタグ（fast-export は署名を取り除く）と、tagger の無いタグ（fast-export は仮の tagger を付ける）
         repo.git(&[
             "tag",
             "-a",
@@ -440,8 +440,8 @@ fn binary_symlink_and_excluded_files_are_kept() {
 #[test]
 fn the_counts_name_the_fixed_blobs_and_messages() {
     let f = rewritten();
-    // README.md、tool.py の 2 つの版（手で直した版にも「掃引」が残る）、notes.md、side.md、fence.md、crlf.md の 7 つの
-    // ブロブ。本文は 2 つのコミットと 3 つのタグ（Python の版の出力と同じ数）
+    // README.md、tool.py の 2 つのバージョン（手で直したバージョンにも「掃引」が残る）、notes.md、side.md、fence.md、
+    // crlf.md の 7 つのブロブ。本文は 2 つのコミットと 3 つのタグ（Python 版の出力と同じ数）
     assert_eq!(f.out["BLOBS"], "7");
     assert_eq!(f.out["MESSAGES"], "5");
     assert_eq!(
@@ -482,7 +482,7 @@ fn run_writes_the_body_of_the_cleanup_issue() {
         // 作業ディレクトリと控え
         workdir.display().to_string(),
         f.out["ORIGINAL"].clone(),
-        // 直した語（辞書、追加の規則の中身、除くパス）。辞書は、run がコピーした ja-terms の共通の辞書（ADR-0097）
+        // 直した語（辞書、追加の規則の内容、除くパス）。辞書は、run がコピーした ja-terms の共通の辞書（ADR-0097）
         format!(
             "ja-terms の共通の辞書（run が読んだ内容を {} にコピーしたもの）",
             workdir.join("common-prh.yml").display()
@@ -821,7 +821,7 @@ fn replace_refs_of_the_source_do_not_change_the_original_commits() {
     let first = repo.commit("docs: a\n");
     repo.write("a.md", b"b\n");
     repo.commit("docs: b\n");
-    // 置き換えで足した親は、ブランチからもタグからも届かない
+    // 置き換えで追加した親は、ブランチからもタグからも届かない
     let tree = repo.git(&["rev-parse", "HEAD^{tree}"]);
     let orphan = repo.git(&["commit-tree", "-m", "docs: x", tree.trim()]);
     repo.git(&["replace", "--graft", &first, orphan.trim()]);
@@ -831,8 +831,9 @@ fn replace_refs_of_the_source_do_not_change_the_original_commits() {
 
 #[test]
 fn a_quoted_path_is_fixed_by_its_real_name() {
-    // fast-export は特別な字（ASCII でない字を含む）を含むパスを引用する。.md の判定と --exclude は引用を外したパスで
-    // 行う（`"` などのエスケープは unquote の単体テスト。Windows では `"` を含む名前のファイルを作れない）
+    // fast-export は特別な字（ASCII でない字を含む）を含むパスを引用する。.md の判定と
+    // --exclude は引用を取り除いたパスで行う（`"` などのエスケープは unquote の単体テスト。Windows では
+    // `"` を含む名前のファイルを作れない）
     let root = scratch("quoted");
     let repo = Repo::new(&root, "repo");
     repo.write(

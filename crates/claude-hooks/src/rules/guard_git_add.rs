@@ -33,7 +33,7 @@ fn check_add(args: &[Arg]) -> Option<String> {
         .into_iter()
         .map(|a| a.text.as_str())
         .collect();
-    // --pathspec-from-file のファイルの中身（`.` や `:/` も書ける）は見ないので、パスを指定したことにしない
+    // --pathspec-from-file のファイルの内容（`.` や `:/` も書ける）は見ないので、パスを指定したことにしない
     if all && pathspecs.is_empty() {
         return Some("git add -A / --all はパスを指定しない限り禁止です".to_string());
     }

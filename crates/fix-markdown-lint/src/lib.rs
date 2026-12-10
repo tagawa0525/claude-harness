@@ -2,13 +2,13 @@
 //! staged-checks が呼ぶ）。
 //!
 //! - MD060: 表の桁を揃える。全角の文字を 2 桁に、結合文字を 0 桁に数える（[`display_width`]）。最初の行の字下げ（空白とタブ）は、
-//!   揃えた行に付け直す（リストの項の中の表の字下げを外すと、表が項の外に出て、その後の項が別のリストになる）。
-//!   行頭の全角の空白などは Markdown の字下げでなくセルの中身なので、それで始まる行は表の範囲に入れない
-//! - MD040: 言語の無いコードの塊の開きのフェンスに、中身から推定した言語を付ける（`guess_language`）
+//!   揃えた行に付け直す（リストの項の中の表の字下げを取り除くと、表が項の外に出て、その後の項が別のリストになる）。
+//!   行頭の全角の空白などは Markdown の字下げでなくセルの内容なので、それで始まる行は表の範囲に入れない
+//! - MD040: 言語の無いコードの塊の開きのフェンスに、内容から推定した言語を付ける（`guess_language`）
 //!
 //! どこが表とフェンスかは、Markdown のブロックの構造（リストの項、引用、字下げしたコードブロック、フェンス、HTML の
 //! ブロック、GFM の表）を pulldown-cmark で読んで決める（[`tables`]。ADR-0104）。表の揃え直しは表の範囲の行だけに、
-//! 言語の付け足しは言語の無いフェンスの開きの行だけに当て、コードブロックの中身は書き換えない。
+//! 言語の追加は言語の無いフェンスの開きの行だけに当て、コードブロックの内容は書き換えない。
 //!
 //! ファイルは改行を `\n` に揃えて読み（`\r\n` と `\r` も `\n` にする）、直したものだけを `\n` で書く（[`fix_file`]）。
 //!
@@ -39,7 +39,7 @@ pub fn fix_file(path: &Path) -> Result<Option<bool>, String> {
     Ok(Some(true))
 }
 
-/// content の表とフェンスを直す。行は `\n` で区切る（揃えた表の行は `\r` を外すので、[`fix_file`] は改行を `\n` に
+/// content の表とフェンスを直す。行は `\n` で区切る（揃えた表の行は `\r` を取り除くので、[`fix_file`] は改行を `\n` に
 /// 揃えてから呼ぶ）
 pub fn fix_markdown(content: &str) -> String {
     let src: Vec<&str> = content.split('\n').collect();
@@ -65,7 +65,7 @@ pub fn tables(content: &str) -> Vec<Range<usize>> {
     Targets::parse(content).tables
 }
 
-/// 言語の無いフェンスの開きの行と、その中身（コンテナの字下げを外した、pulldown-cmark の読んだ中身）
+/// 言語の無いフェンスの開きの行と、その内容（コンテナの字下げを取り除いた、pulldown-cmark の読んだ内容）
 struct BareFence {
     line: usize,
     body: String,
@@ -100,13 +100,14 @@ impl Targets {
                 Event::Start(Tag::Table(_)) => {
                     let first = line_of(range.start);
                     let last = line_of(range.end.saturating_sub(1).max(range.start));
-                    // 引用やリストの印の行の表は、行の頭が表の行でないので is_table_row が外す
+                    // 引用やリストの印の行の表は、行の頭が表の行でないので is_table_row が除外する
                     if first < last
                         && is_table_row(lines[first])
                         && is_separator_row(lines[first + 1])
                     {
                         let indent = leading_blanks(lines[first]);
-                        // 字下げの後ろが `|` の行だけ。is_table_row は行頭の全角の空白なども外すが、それはセルの中身
+                        // 字下げの後ろが `|` の行だけ。is_table_row は行頭の全角の空白なども取り除くが、
+                        // それはセルの内容
                         let row = |l: &&&str| {
                             is_table_row(l)
                                 && leading_blanks(l) == indent
@@ -142,7 +143,7 @@ impl Targets {
 }
 
 /// Python の str.isspace と同じ空白。Rust の char::is_whitespace（Unicode の White_Space）に、Python が空白に数える
-/// \x1c〜\x1f（区切りの制御文字）を足す。str.strip と同じ文字をセルから外し、.py と同じ桁にするため
+/// \x1c〜\x1f（区切りの制御文字）を追加する。str.strip と同じ文字をセルから取り除き、.py と同じ桁にするため
 fn is_py_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
@@ -170,7 +171,7 @@ fn leading_blanks(line: &str) -> &str {
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
-/// 表の行（両端の空白を外すと | で始まって | で終わり、間にも | がある）
+/// 表の行（両端の空白を取り除くと | で始まって | で終わり、間にも | がある）
 fn is_table_row(line: &str) -> bool {
     let s = strip(line);
     s.len() >= 2 && s.starts_with('|') && s.ends_with('|') && s[1..s.len() - 1].contains('|')
@@ -186,9 +187,9 @@ fn is_separator_row(line: &str) -> bool {
     !cells.is_empty() && cells.iter().all(|c| DASHES.is_match(c))
 }
 
-/// 行の両端の空白と | を外し、| で切ったセル（両端の空白を外す）。`\|` はセルの中の文字で、区切りでない（GFM）
+/// 行の両端の空白と | を取り除き、| で切ったセル（両端の空白を取り除く）。`\|` はセルの中の文字で、区切りでない（GFM）
 fn cells(line: &str) -> Vec<&str> {
-    // 外側の | は 1 本ずつだけ外す（`\||` の閉じの前の `\|` はセルの文字）
+    // 外側の | は 1 本ずつだけ取り除く（`\||` の閉じの前の `\|` はセルの文字）
     let line = strip(line);
     let body = line.strip_prefix('|').unwrap_or(line);
     // 末尾の | は、直前のバックスラッシュが偶数個のときだけ閉じ（奇数個なら `\|` でセルの文字）
@@ -235,7 +236,7 @@ impl Align {
 }
 
 /// 表の行の桁を揃える。2 行目（区切りの行）の : で寄せ方を決め、足りないセルは空のセルで埋める。見出しより多い
-/// セルの行がある表は、GFM が余分なセルを描かず markdownlint（MD056）が知らせるので、揃えずにそのまま返す
+/// セルの行がある表は、GFM が余分なセルを描かず markdownlint（MD056）が通知するので、揃えずにそのまま返す
 pub fn format_table(table: &[&str]) -> Vec<String> {
     let indent: &str = table.first().map_or("", |l| leading_blanks(l));
     let rows: Vec<Vec<&str>> = table.iter().map(|l| cells(l)).collect();
@@ -317,7 +318,7 @@ macro_rules! found {
     }};
 }
 
-/// コードの塊の中身から言語を推定する。誤って当てないよう控えめな形だけを見て、より限られた言語から順に調べる
+/// コードの塊の内容から言語を推定する。誤って当てないよう控えめな形だけを見て、より限られた言語から順に調べる
 fn guess_language(content: &[&str]) -> &'static str {
     let s = &content.join("\n");
     if found!(

@@ -24,7 +24,7 @@ use super::time::{
 
 /// ドル / 100 万トークン: (入力, 5 分の書き込み, 1 時間の書き込み, 読み出し, 出力)。
 /// 出典: https://platform.claude.com/docs/en/about-claude/pricing の「Model pricing」の表（2026-11-07 に閲覧、
-/// Fable 5.2 の行は 2026-11-10。ページに版と更新日の表示は無い）。読み出しの倍率はモデルで違う（同じページの注:
+/// Fable 5.2 の行は 2026-11-10。ページにバージョンと更新日の表示は無い）。読み出しの倍率はモデルで違う（同じページの注:
 /// Fable 5.2 と 5.1 は入力の 0.025 倍、Opus 5.5 と Sonnet 5.5 は 0.05 倍、ほかは 0.1 倍）ので、倍率でなく表の値を持つ
 const PRICES: &[(&str, Price)] = &[
     ("claude-fable-5-2", [8.0, 10.0, 16.0, 0.20, 40.0]),
@@ -409,7 +409,7 @@ fn read_transcript(
         let Some(u) = m.get("usage").filter(|u| u.is_object()) else {
             continue;
         };
-        // id の無い応答は、同じ応答の行かを判定できないので、重複として外さない
+        // id の無い応答は、同じ応答の行かを判定できないので、重複として除外しない
         if let Some(id) = m.get("id").map(Value::to_string)
             && !seen.insert(id)
         {
@@ -525,7 +525,7 @@ fn main_branch(repo: &str) -> Result<String, ReportError> {
 
 /// GitHub のリモートと origin がある clone は、origin だけを fetch する（origin/HEAD は fetch しないと古く、マージを
 /// 少なく数える）。引数なしの fetch は今のブランチの上流のリモートへ行くので、origin を明示する。失敗しても止めずに、
-/// 手元の参照で数えたことを WARN で知らせ、false を返す（オフラインでも費用の行は出す）
+/// 手元の参照で数えたことを WARN で通知し、false を返す（オフラインでも費用の行は出す）
 fn fetch_github_origin(repo: &str) -> bool {
     let dir = Path::new(repo);
     if !crate::git::has_github_remote(dir) || !ok(&git_out(repo, &["remote", "get-url", "origin"]))
@@ -768,7 +768,7 @@ fn report(args: &Args) -> Result<(), ReportError> {
         all_fetched &= fetched;
         println!("MERGES: {n} {repo} {reference}");
     }
-    // 値と括弧の中の注。表のセルは注に未確認を足す
+    // 値と括弧の中の注。表のセルは注に未確認を追加する
     let (per_merge, per_merge_note) = if args.repos.is_empty() {
         ("-".to_string(), "--repo なし".to_string())
     } else if merges == 0 {

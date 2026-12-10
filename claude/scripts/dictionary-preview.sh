@@ -1,6 +1,6 @@
 #!/bin/sh
 # dictionary-preview.sh — セッションの記録のアシスタントの発言とメモリに ja-terms の辞書をかけ、辞書がどの語をどう
-# 置き換えるかを種類ごとに件数と例つきで出す。中身は claude-hooks script dictionary-preview（Rust にして Windows でも
+# 置き換えるかを種類ごとに件数と例つきで出す。実装は claude-hooks script dictionary-preview（Rust にして Windows でも
 # 動かす。発言の抜き出し方と出力の詳しい形もそこに書く）
 #
 # Usage: dictionary-preview.sh --dictionary <辞書> [--base <辞書>] [--examples <N>] [--projects <DIR>]
@@ -9,12 +9,13 @@
 #   --examples    種類ごとに出す例の数（既定は 3）
 #   --projects    記録とメモリのディレクトリ（既定は ~/.claude/projects）
 #
-# 使いどころ: 辞書の規則を足す・変える PR で、置き換えた後の文を読み、活用の崩れや別の語の一部への一致を見つける
+# 使いどころ: 辞書の規則を追加する・変える PR で、置き換えた後の文を読み、活用の崩れや別の語の一部への一致を見つける
 # （specs は書いた人が思いついた例しか見ない）。比較元は、変える前の辞書を書き出して渡す。例:
 #   git show origin/main:crates/ja-terms/prh.yml > "$TMPDIR/base.yml"
 #   dictionary-preview.sh --dictionary crates/ja-terms/prh.yml --base "$TMPDIR/base.yml"
 # リポジトリの辞書（.ja-terms/prh.yml）を変える PR でも、そのファイルを --dictionary に渡す。渡した辞書だけを
-# かけ、共通の辞書とリポジトリの辞書を重ねない（版どうしの差を見るため）。発言とメモリは、どのリポジトリのものも読む
+# かけ、共通の辞書とリポジトリの辞書を重ねない（バージョンどうしの差を見るため）。発言とメモリは、どのリポジトリのものも
+# 読む
 #
 # 出力:
 #   SOURCES: transcripts=<記録の数> utterances=<発言の行の数> memory=<メモリのファイルの数>

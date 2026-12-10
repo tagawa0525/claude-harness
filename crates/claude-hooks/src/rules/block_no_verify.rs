@@ -4,9 +4,9 @@
 //! ローカルのマージの検査と機密情報の検査は pre-merge-commit にある（ADR-0015）。次はそれを飛ばすので、
 //! コマンドを実行する前の PreToolUse で止める:
 //! - `git commit` / `merge` / `pull` の `--no-verify` とその省略形（git は一意な省略形を受け付ける）。commit の `-n`
-//! - hook の置き場所を変える: `git -c core.hooksPath=…`、`--config-env=core.hooksPath=…`、`git config core.hooksPath
-//!   …`、`GIT_CONFIG_*` の環境変数
-//! - hook が Claude Code のセッションと分かる `CLAUDECODE=1` を、別の値にする・外す（`env -u`、`env -i`、`unset`）
+//! - hook のディレクトリを変える: `git -c core.hooksPath=…`、`--config-env=core.hooksPath=…`、
+//!   `git config core.hooksPath …`、`GIT_CONFIG_*` の環境変数
+//! - hook が Claude Code のセッションと分かる `CLAUDECODE=1` を、別の値にする・削除する（`env -u`、`env -i`、`unset`）
 //!
 //! env などで包んだコマンドは、shell.rs がほどいた中の git コマンドと、ラッパーが変える環境変数で見る。
 //!
@@ -35,7 +35,7 @@ fn is_hooks_path(setting: &str) -> bool {
     key.eq_ignore_ascii_case("core.hookspath")
 }
 
-/// `git config` が hook の置き場所（core.hooksPath）を変えるか。書く・消す（`--unset` と、新しい書き方の
+/// `git config` が hook のディレクトリ（core.hooksPath）を変えるか。書く・消す（`--unset` と、新しい書き方の
 /// `set` / `unset`）と、core の節の削除と名前の変更（`--remove-section` / `--rename-section` と `remove-section` /
 /// `rename-section`）を止める。読むだけ（`--get` / `get`）は通す
 fn sets_hooks_path(args: &[Arg]) -> bool {
@@ -68,13 +68,13 @@ fn sets_hooks_path(args: &[Arg]) -> bool {
         || texts.get(key + 1).is_some_and(|v| !v.starts_with('-'))
 }
 
-/// 環境変数が hook の置き場所を変えるもの（GIT_CONFIG_*）か
+/// 環境変数が hook のディレクトリを変えるもの（GIT_CONFIG_*）か
 fn sets_hook_config(name: &str) -> bool {
     name.starts_with("GIT_CONFIG_")
 }
 
-/// シェルの代入と unset が、hook の置き場所を変えるか、hook が Claude Code のセッションと分かる
-/// CLAUDECODE を 1 以外にする・外すか
+/// シェルの代入と unset が、hook のディレクトリを変えるか、hook が Claude Code のセッションと分かる
+/// CLAUDECODE を 1 以外にする・削除するか
 fn changes_environment(shell: &Shell) -> bool {
     shell
         .assignments()
@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn git_config_of_hooks_path_is_denied_even_under_scratchpad() {
-        // `git config --global` も同じ形で書けるので、scratchpad の下でも hook の置き場所の書き換えは例外にしない
+        // `git config --global` も同じ形で書けるので、scratchpad の下でも hook のディレクトリの書き換えは例外にしない
         let f = Fixture::new("nv-config");
         let repo = f.temp_repo("r");
         assert!(deny_reason("git config core.hooksPath /dev/null", &repo).is_some());

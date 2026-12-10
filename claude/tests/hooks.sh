@@ -219,7 +219,7 @@ out=$(run_hook pre-pr-create-check "cd \"\$NOWHERE\" && $GOOD_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "コマンド中の cd 先に移動できません"
 
-# write_adr_requires <repo> <name> <requires の中身>: requires つきのフロントマターの ADR を書く
+# write_adr_requires <repo> <name> <requires の内容>: requires つきのフロントマターの ADR を書く
 write_adr_requires() {
   mkdir -p "$1/docs/adr"
   printf -- '---\nstatus: accepted\nrequires: [%s]\n---\n\n# %s\n' "$3" "$2" > "$1/docs/adr/$2"
@@ -349,7 +349,7 @@ out=$(run_hook pre-pr-create-check "ALLOW_MULTI_TOPIC=1 $GOOD_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "/topic-triage"
 assert_contains "$(reason "$out")" "ALLOW_MULTI_TOPIC には理由を記載"
-# エスケープは新しい ADR の検査だけを外す（ほかの検査は残る）
+# エスケープは新しい ADR の検査だけを回避する（ほかの検査は残る）
 out=$(run_hook pre-pr-create-check "ALLOW_MULTI_TOPIC=テスト用 $GOOD_CMD --web")
 assert_eq deny "$(decision "$out")"
 assert_not_contains "$(reason "$out")" "/topic-triage"
@@ -848,7 +848,7 @@ assert_eq deny "$(decision "$out")"
 # ===========================================================================
 # hook はコマンド文字列を正規表現で検査するため、ヒアドキュメント本文に現れる
 # だけの `git push` / `gh pr create` 等に誤反応してはならない。
-# ただし本文の中身を読む検査（PR 本文の見出し）は、本文がヒアドキュメントで
+# ただし本文の内容を読む検査（PR 本文の見出し）は、本文がヒアドキュメントで
 # 渡されるのが普通なので、これまでどおり本文を読めなければならない。
 
 REPO="$TEST_ROOT/heredoc"
@@ -1086,7 +1086,7 @@ assert_contains "$(reason "$out")" "確認できません"
 # --delete-branch か、リポジトリの設定（delete_branch_on_merge）でマージすると head のブランチが消え、GitHub はそれを
 # base にした開いている PR を閉じる。閉じた PR は base を付け替えられないので、上の PR の base を先に付け替えさせる
 
-# make_fake_gh_merge_stacked <pr list の応答のコマンド> [pr view の JSON に足す項目] [delete_branch_on_merge の応答のコマンド]:
+# make_fake_gh_merge_stacked <pr list の応答のコマンド> [pr view の JSON に追加する項目] [delete_branch_on_merge の応答のコマンド]:
 # マージできる PR #1（head は feat/x）の gh。pr list は head のブランチを base にした開いている PR の番号を 1 行に 1 つ返す。
 # リポジトリの delete_branch_on_merge は、既定で false を返す
 make_fake_gh_merge_stacked() {
@@ -1743,7 +1743,7 @@ assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "レビューが実行されていません"
 
 it "pre-merge-check: レビューを 1 度も受けていない PR は、ALLOW_UNREVIEWED_HEAD を付けても止める"
-# 1 周目の正規の手順（ローカルレビューの記録）がいつでもあるので、外す口を置かない
+# 1 周目の正規の手順（ローカルレビューの記録）がいつでもあるので、回避する口を置かない
 out=$(run_hook pre-merge-check "ALLOW_UNREVIEWED_HEAD=テスト用 $MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "レビューが実行されていません"
@@ -3378,7 +3378,7 @@ for dir in host-r995 host-broken; do
     assert_eq deny "$(decision "$out")"
   done
 done
-# 関数は数えない（前の版の関数 rebuild は引数を捨て、定義したまま走っているシェルでは --local が落ちる）
+# 関数は数えない（前のバージョンの関数 rebuild は引数を捨て、定義したまま走っているシェルでは --local が落ちる）
 for cmd in "ssh r995 'nix-rebuild update --local'" 'ssh r995 nix-rebuild rebuild --local' 'ssh desk nix-rebuild update --local' \
   'ssh broken nix-rebuild update --local' 'rebuild --local' 'update --local'; do
   out=$(PATH="$FAKE_SQUEUE/host-laptop:$FAKE_SQUEUE/exclusive:$PATH" run_hook guard-exclusive-slurm "$cmd")
@@ -3475,7 +3475,7 @@ for conf in conf-ip conf-ip6; do
     run_hook guard-exclusive-slurm 'nix build .#x')
   assert_eq deny "$(decision "$out")"
 done
-# --builders @/dev/null は、trusted でない利用者の設定を nix-daemon が捨てるので、手元のビルドに数えない
+# --builders @/dev/null は、trusted でないユーザーの設定を nix-daemon が捨てるので、手元のビルドに数えない
 out=$(PATH="$FAKE_SQUEUE/host-laptop:$FAKE_SQUEUE/exclusive:$PATH" run_hook guard-exclusive-slurm 'nix build --builders @/dev/null .#x')
 assert_eq deny "$(decision "$out")"
 # ssh の先の nix のビルドには「このホストの」と書かない

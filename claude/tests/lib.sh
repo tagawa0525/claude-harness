@@ -161,7 +161,7 @@ fake_log() {
   cat "$TEST_ROOT/$1.log"
 }
 
-# remove_fake_tool <name>: 偽コマンドを PATH から外す（「ツールなし」の状況を作る）
+# remove_fake_tool <name>: 偽コマンドを PATH から取り除く（「ツールなし」の状況を作る）
 remove_fake_tool() {
   rm -f "$TEST_ROOT/fakebin/$1"
 }

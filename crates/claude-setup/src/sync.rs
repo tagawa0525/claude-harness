@@ -2,31 +2,31 @@
 //! 同期する（ADR-0084）。nixos-rebuild を待たずに作業中のスキルの変更を反映するためのコマンドで、home-manager の
 //! activation も同じものを呼ぶ。
 //!
-//! - CLAUDE.md、skills、scripts: ソースが正。中身を比べ、違うファイルを上書きする（nix store のソースも ~/.claude 側も
+//! - CLAUDE.md、skills、scripts: ソースが正。内容を比べ、違うファイルを上書きする（nix store のソースも ~/.claude 側も
 //!   mtime が 1 になり、サイズと mtime では同じサイズの変更を見落とすため。比べた案は
 //!   <https://github.com/tagawa0525/nixfiles/issues/566>）
-//! - commands: 既にあるファイルは上書きしない（利用者が手で直したもの）
+//! - commands: 既にあるファイルは上書きしない（ユーザーが手で直したもの）
 //! - ソースに無いファイルは、前の同期の一覧（`~/.claude/.claude-sync-manifest`）にある skills、scripts のファイルだけを
-//!   消す（リポジトリから消した物が残らない）。一覧に無い、手で足したものは消さない。一覧が無い初回は消さずに作る
+//!   消す（リポジトリから消した物が残らない）。一覧に無い、手で追加したものは消さない。一覧が無い初回は消さずに作る
 //! - 引数なし: ホームの下の nix/claude-harness（ハーネスの clone）から同期する。clone なら、既定のブランチで、同期する
-//!   場所に未コミットの変更が無ければ `git pull --ff-only` で最新にしてから同期し、どれかに当たれば止める（古い版や
-//!   書きかけで、rebuild の配った新しい版を黙って上書きしない）。clone でなければ（.git が無い）、そのまま同期する
-//! - 引数あり: pull せず、その場所の今の中身を同期する（worktree で修正を試す、activation、pull できないとき）
+//!   場所に未コミットの変更が無ければ `git pull --ff-only` で最新にしてから同期し、どれかに当たれば止める（古いバージョンや
+//!   書きかけで、rebuild の配布した新しいバージョンを黙って上書きしない）。clone でなければ（.git が無い）、そのまま同期する
+//! - 引数あり: pull せず、その場所の今の内容を同期する（worktree で修正を試す、activation、pull できないとき）
 //!
-//! - HOME_FILES（markdownlint の設定、ja-terms の共通の辞書）: ~/.claude の外のホームの下に置く。ソースが正で、中身が
+//! - HOME_FILES（markdownlint の設定、ja-terms の共通の辞書）: ~/.claude の外のホームの下に置く。ソースが正で、内容が
 //!   違えば上書きする（ADR-0093、ADR-0097）
 //!
 //! ソースのディレクトリは dot なしの claude と config（ADR-0094）。ソースのリポジトリの .claude は、そのリポジトリの
 //! プロジェクトの設定なので読まない
 //!
-//! 外部のスキル（flake の input）は、rebuild の activation だけが配る。
+//! 外部のスキル（flake の input）は、rebuild の activation だけが配布する。
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
-/// ソースのリポジトリの、~/.claude に配る元のディレクトリ
+/// ソースのリポジトリの、~/.claude に配布元のディレクトリ
 const SOURCE: &str = "claude";
 
 /// 同期の場所（SOURCE と ~/.claude の下の名前）と、既にあるファイルを上書きするか
@@ -38,20 +38,20 @@ const PLACES: [(&str, bool); 4] = [
 ];
 
 /// ~/.claude の外に置くファイル（ソースのリポジトリの先頭からの相対パスと、ホームからの相対パス。`/` 区切り）。
-/// ソースが正で、中身が違えば上書きする。行き先が symlink（home-manager が置いていた store への link）なら、辿らず
+/// ソースが正で、内容が違えば上書きする。行き先が symlink（home-manager が置いていた store への link）なら、辿らず
 /// 通常のファイルに置き換える。ソースが無ければ何もしない。markdownlint の設定は ~/.config/markdownlint/config を
 /// markdownlint-cli が読む（0.50.0 で確認。config.json は読まれない。ADR-0093）。ja-terms の共通の辞書は、ja-terms が
-/// ビルドに埋めずにここから読む（規則を足すと、ビルドし直さずに sync だけで効く。ソースは crate のテストも読むので
+/// ビルドに埋めずにここから読む（規則を追加すると、ビルドし直さずに sync だけで効く。ソースは crate のテストも読むので
 /// crate の中に置く。ADR-0097）
 const HOME_FILES: [(&str, &str); 2] = [
     ("config/markdownlint/config", ".config/markdownlint/config"),
     ("crates/ja-terms/prh.yml", ".config/ja-terms/prh.yml"),
 ];
 
-/// 配ったファイルの一覧（~/.claude の下。1 行 1 パス、~/.claude からの相対で `/` 区切り）
+/// 配布したファイルの一覧（~/.claude の下。1 行 1 パス、~/.claude からの相対で `/` 区切り）
 const MANIFEST: &str = ".claude-sync-manifest";
 
-/// 一覧に載せて、ソースから消えたら消す場所。commands は利用者が手で直すので、載せない
+/// 一覧に載せて、ソースから消えたら消す場所。commands はユーザーが手で直すので、載せない
 const MANAGED: [&str; 2] = ["skills", "scripts"];
 
 /// 止める理由（標準エラーに出す行）
@@ -81,7 +81,7 @@ pub fn run(home: &Path, source: Option<&Path>) -> Result<(), Stop> {
     let mut delivered = Vec::new();
     for (name, overwrite) in PLACES {
         let (src, dest) = (from.join(name), to.join(name));
-        // ソースに無いファイルと場所（前の版の nix store から読むだけでコピーしたもの）も、利用者と次の同期が書ける
+        // ソースに無いファイルと場所（前のバージョンの nix store から読むだけでコピーしたもの）も、ユーザーと次の同期が書ける
         // ようにする（chmod -R u+w は 4 つの場所に当てていた）
         if !src.exists() {
             writable_place(&dest);
@@ -129,8 +129,8 @@ pub fn run(home: &Path, source: Option<&Path>) -> Result<(), Stop> {
     Ok(())
 }
 
-/// src の下のファイルと symlink（ディレクトリは含めない。symlink は辿らない）の、配る元（claude）からの相対パス（prefix
-/// から始まる、`/` 区切り）を out に足す。ソースの場所そのものがディレクトリを指すリンクなら中身を数える
+/// src の下のファイルと symlink（ディレクトリは含めない。symlink は辿らない）の、配布元（claude）からの相対パス（prefix
+/// から始まる、`/` 区切り）を out に追加する。ソースの場所そのものがディレクトリを指すリンクなら内容を数える
 fn list_files(src: &Path, prefix: &str, out: &mut Vec<String>) -> Result<(), Stop> {
     let entries = fs::read_dir(src).map_err(|e| read_stop(src, &e))?;
     for entry in entries {
@@ -146,7 +146,7 @@ fn list_files(src: &Path, prefix: &str, out: &mut Vec<String>) -> Result<(), Sto
     Ok(())
 }
 
-/// copy が ~/.claude に実際に置くファイルか（置かない物を一覧に載せると、そこにある利用者のファイルを、ソースから
+/// copy が ~/.claude に実際に置くファイルか（置かない物を一覧に載せると、そこにあるユーザーのファイルを、ソースから
 /// 消えたときに消してしまう）。Windows はディレクトリを指す symlink を置かない（copy_link）
 fn copied(src: &Path, meta: &fs::Metadata) -> bool {
     #[cfg(unix)]
@@ -160,7 +160,7 @@ fn copied(src: &Path, meta: &fs::Metadata) -> bool {
     }
 }
 
-/// 前の一覧にあって、今配った物に無いファイルを、to の下から消す。消せなくても同期は止めない（次の同期でもう 1 度
+/// 前の一覧にあって、今配布した物に無いファイルを、to の下から消す。消せなくても同期は止めない（次の同期でもう 1 度
 /// 試す）が、理由は標準エラーに出す。一覧の行は信用しない: skills、scripts の下の相対パスだけを受け、途中に
 /// symlink があれば辿らずに飛ばす。消すのはファイルと symlink そのものだけで、空になった親のディレクトリも消す
 fn remove_dropped(to: &Path, old: &str, delivered: &[String]) -> Vec<String> {
@@ -191,7 +191,7 @@ fn remove_dropped_with(
             failed.push(line.to_string());
             continue;
         }
-        // 空になった親を、場所（skills など）の手前まで消す。中身があれば remove_dir が失敗して止まる
+        // 空になった親を、場所（skills など）の手前まで消す。内容があれば remove_dir が失敗して止まる
         let mut parent = path.parent();
         while let Some(dir) = parent {
             if MANAGED.iter().any(|m| dir == to.join(m)) || fs::remove_dir(dir).is_err() {
@@ -204,7 +204,7 @@ fn remove_dropped_with(
 }
 
 /// 一覧の 1 行を、to の下の消してよいパスにする。skills か scripts の下の、`..` や絶対パスを含まない相対パスで、
-/// to から途中のどの親も symlink でないものだけ（Windows の `\` も区切りに数えて断る）
+/// to から途中のどの親も symlink でないものだけ（Windows の `\` も区切りに数えて拒否する）
 fn safe_path(to: &Path, line: &str) -> Option<PathBuf> {
     if line.contains(['\\', '\0']) {
         return None;
@@ -250,7 +250,7 @@ fn local_env_vars() -> &'static [String] {
     })
 }
 
-/// git を、引き継いだリポジトリの環境変数（git の hook の中の GIT_DIR など）を外して作る
+/// git を、引き継いだリポジトリの環境変数（git の hook の中の GIT_DIR など）を取り除いて作る
 fn git(repo: &Path) -> Command {
     let mut command = Command::new("git");
     for name in local_env_vars() {
@@ -260,7 +260,7 @@ fn git(repo: &Path) -> Command {
     command
 }
 
-/// git の標準出力（失敗なら None。git の標準エラーは利用者にそのまま見せる）
+/// git の標準出力（失敗なら None。git の標準エラーはユーザーにそのまま見せる）
 fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
     let out = git(repo)
         .args(args)
@@ -359,8 +359,8 @@ fn git_quiet(repo: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
 }
 
-/// src（ファイル、ディレクトリ、symlink）を dest にコピーする。overwrite なら中身の違うファイルを上書きし、そうで
-/// なければ無いファイルだけを足す。symlink はリンクのままコピーする（rsync -a と同じ。辿ると、親を指すリンクで
+/// src（ファイル、ディレクトリ、symlink）を dest にコピーする。overwrite なら内容の違うファイルを上書きし、そうで
+/// なければ無いファイルだけを追加する。symlink はリンクのままコピーする（rsync -a と同じ。辿ると、親を指すリンクで
 /// 止まらない）
 fn copy(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     let meta = fs::symlink_metadata(src).map_err(|e| read_stop(src, &e))?;
@@ -372,7 +372,7 @@ fn copy(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
         .as_ref()
         .is_some_and(|m| m.file_type().is_symlink());
     if meta.is_dir() {
-        // ~/.claude の側の symlink は辿らない（利用者の作業の場所に書かない）。上書きする場所では、ソースのとおりの
+        // ~/.claude の側の symlink は辿らない（ユーザーの作業の場所に書かない）。上書きする場所では、ソースのとおりの
         // ディレクトリに置き換え、既存を残す場所（commands）では触らない
         if dest_is_link {
             if !overwrite {
@@ -397,12 +397,12 @@ fn copy(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     if dest_meta.is_some() && !overwrite {
         return Ok(());
     }
-    // 行き先が symlink なら、中身が同じでもソースのとおりのファイルに置き換える
+    // 行き先が symlink なら、内容が同じでもソースのとおりのファイルに置き換える
     if dest_meta.is_some() && !dest_is_link && same(src, dest) {
         same_mode(&meta, dest);
         return Ok(());
     }
-    // ディレクトリがファイルになった。空なら入れ替える（rsync -a と同じ。中身のあるディレクトリは消さずに止める）
+    // ディレクトリがファイルになった。空なら入れ替える（rsync -a と同じ。空でないディレクトリは消さずに止める）
     if dest_meta
         .as_ref()
         .is_some_and(|m| m.is_dir() && !m.file_type().is_symlink())
@@ -412,14 +412,14 @@ fn copy(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     replace_file(src, dest)
 }
 
-/// src の中身を dest に置く。隣の一時のファイルに書いてから名前を付け替える（同期の間に読むほかのセッションに、
-/// 消えたファイルや書きかけのファイルを見せない。書けなければ前の版を残す）
+/// src の内容を dest に置く。隣の一時のファイルに書いてから名前を付け替える（同期の間に読むほかのセッションに、
+/// 消えたファイルや書きかけのファイルを見せない。書けなければ前のバージョンを残す）
 fn replace_file(src: &Path, dest: &Path) -> Result<(), Stop> {
     replace_with(dest, |tmp| fs::copy(src, tmp).map(|_| ())).map_err(|e| io_stop(dest, &e))
 }
 
 /// fill で隣の隠れた一時のファイル（`.<名前>.claude-setup-<pid>`）を書き、dest に名前を付け替える。失敗したら
-/// 一時のファイルを消し、dest は前の版のまま残す
+/// 一時のファイルを消し、dest は前のバージョンのまま残す
 pub fn replace_with(
     dest: &Path,
     fill: impl FnOnce(&Path) -> std::io::Result<()>,
@@ -448,7 +448,7 @@ fn remove_link(path: &Path) -> std::io::Result<()> {
 }
 
 /// いちばん上の場所（skills など）の同期。rsync -a "$SRC/skills/" "$DEST/skills/" と同じく、ソースの場所が
-/// ディレクトリを指すリンクなら中身を、~/.claude の場所がディレクトリを指すリンクならその中に同期する
+/// ディレクトリを指すリンクなら内容を、~/.claude の場所がディレクトリを指すリンクならその中に同期する
 fn copy_place(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     if !fs::metadata(src).is_ok_and(|m| m.is_dir()) {
         return copy(src, dest, overwrite);
@@ -476,8 +476,8 @@ fn writable_place(dest: &Path) {
     }
 }
 
-/// 中身の同じファイルの mode を、ソースに合わせる（rsync -a と同じ。実行の bit だけを足したコミット）。持ち主の
-/// 書き込みは足したままにする
+/// 内容の同じファイルの mode を、ソースに合わせる（rsync -a と同じ。実行の bit だけを追加したコミット）。所有者の
+/// 書き込み権限は追加したままにする
 fn same_mode(src: &fs::Metadata, dest: &Path) {
     #[cfg(unix)]
     {
@@ -494,7 +494,7 @@ fn same_mode(src: &fs::Metadata, dest: &Path) {
 }
 
 /// symlink をリンクのままコピーする（Windows はリンクを作るのに権限が要るので、ファイルを指すリンクは行き先の
-/// 中身をコピーし、ディレクトリを指すリンクは飛ばす）
+/// 内容をコピーし、ディレクトリを指すリンクは飛ばす）
 fn copy_link(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     let target = fs::read_link(src).map_err(|e| read_stop(src, &e))?;
     if let Ok(existing) = fs::read_link(dest) {
@@ -506,7 +506,7 @@ fn copy_link(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     }
     #[cfg(unix)]
     {
-        // ディレクトリが symlink になった。空なら入れ替える（中身のあるディレクトリは消さずに止める）
+        // ディレクトリが symlink になった。空なら入れ替える（空でないディレクトリは消さずに止める）
         if fs::symlink_metadata(dest).is_ok_and(|m| m.is_dir()) {
             fs::remove_dir(dest).map_err(|e| io_stop(dest, &e))?;
         } else {
@@ -523,7 +523,7 @@ fn copy_link(src: &Path, dest: &Path, overwrite: bool) -> Result<(), Stop> {
     }
 }
 
-/// dest の下の、symlink でないファイルとディレクトリのすべてに、持ち主の書き込みを足す（chmod -R u+w）
+/// dest の下の、symlink でないファイルとディレクトリのすべてに、所有者の書き込み権限を追加する（chmod -R u+w）
 fn writable_tree(dest: &Path) {
     let Ok(meta) = fs::symlink_metadata(dest) else {
         return;
@@ -549,7 +549,7 @@ fn same(a: &Path, b: &Path) -> bool {
     matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y)
 }
 
-/// 持ち主の書き込みを足す（nix store からコピーした読むだけのファイルを、次の同期と利用者が書けるように）。実行の
+/// 所有者の書き込み権限を追加する（nix store からコピーした読むだけのファイルを、次の同期とユーザーが書けるように）。実行の
 /// bit などほかの bit は、コピーがコピーしたまま残す
 fn writable(path: &Path) {
     #[cfg(unix)]

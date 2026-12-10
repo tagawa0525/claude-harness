@@ -1,5 +1,5 @@
 #!/bin/sh
-# rename-plan.sh — docs/plans/ のランダム名の計画書を連番つきの名前にする。中身は claude-hooks script rename-plan（Rust
+# rename-plan.sh — docs/plans/ のランダム名の計画書を連番つきの名前にする。実装は claude-hooks script rename-plan（Rust
 # にして Windows でも動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して呼ぶ
 #
 # Usage: rename-plan.sh --list

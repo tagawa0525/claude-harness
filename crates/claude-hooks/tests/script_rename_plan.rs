@@ -42,7 +42,7 @@ impl Repo {
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(&self.root)
-            // 利用者のグローバルの設定（グローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（グローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()

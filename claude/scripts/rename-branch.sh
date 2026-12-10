@@ -1,5 +1,5 @@
 #!/bin/sh
-# rename-branch.sh — 現在の feature ブランチをリネームする。中身は claude-hooks script rename-branch（Rust にして Windows
+# rename-branch.sh — 現在の feature ブランチをリネームする。実装は claude-hooks script rename-branch（Rust にして Windows
 # でも動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して呼ぶ
 #
 # Usage: rename-branch.sh <new-name> [--remote]

@@ -1,4 +1,4 @@
-//! `claude-hooks script <名前> [引数]...`: スキルが呼ぶ作業手順のスクリプトの中身（ADR-0087）。
+//! `claude-hooks script <名前> [引数]...`: スキルが呼ぶ作業手順のスクリプトの内容（ADR-0087）。
 //! `~/.claude/scripts/` と `~/.claude/skills/<スキル>/scripts/` の同じ名前の sh は、これを exec するだけにする
 //! （スキルの文と PreToolUse のルールはスクリプトの名前で呼び、見分けるので、名前と場所を変えない）
 
@@ -45,10 +45,10 @@ mod usage_report;
 mod wait_step;
 mod worktree_add;
 
-/// スクリプトの中身（引数を受けて終了コードを返す）
+/// スクリプトの内容（引数を受けて終了コードを返す）
 type Script = fn(&[String]) -> i32;
 
-/// サブコマンドの名前と中身。名前の順に並べる（使い方の文の一覧もここから作る。スクリプトを足す PR どうしが、
+/// サブコマンドの名前と内容。名前の順に並べる（使い方の文の一覧もここから作る。スクリプトを追加する PR どうしが、
 /// 一覧の 1 行で衝突しないように）
 const SCRIPTS: &[(&str, Script)] = &[
     ("base-moved", base_moved::main),
@@ -102,9 +102,10 @@ pub fn main(args: &[String]) -> i32 {
     2
 }
 
-/// スキルとスクリプトの置き場（`~/.claude` か、リポジトリの `.claude`）。案内に書くスクリプトのパスを、呼んだ sh と
-/// 同じツリーから引くため（デプロイ先の古い版を案内しない）。呼んだ sh の場所は `lib/claude-hooks-script.sh` が
-/// CLAUDE_HOOKS_SCRIPT_DIR で渡す。`<root>/scripts` か `<root>/skills/<名前>/scripts` のどちらか。渡されなければ ~/.claude
+/// スキルとスクリプトのディレクトリ（`~/.claude` か、リポジトリの `.claude`）。案内に書くスクリプトのパスを、呼んだ
+/// sh と同じツリーから引くため（デプロイ先の古いバージョンを案内しない）。呼んだ sh の場所は
+/// `lib/claude-hooks-script.sh` が CLAUDE_HOOKS_SCRIPT_DIR で渡す。`<root>/scripts` か
+/// `<root>/skills/<名前>/scripts` のどちらか。渡されなければ ~/.claude
 pub fn claude_root() -> std::path::PathBuf {
     if let Some(dir) = std::env::var_os("CLAUDE_HOOKS_SCRIPT_DIR").map(std::path::PathBuf::from) {
         let skills = dir.parent().and_then(|p| p.parent());

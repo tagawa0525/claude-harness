@@ -214,7 +214,7 @@ assert_eq 0 $?
 assert_eq "$REPO/references" "$(readlink "$TEST_ROOT/share1/app-feat-share2/references")"
 cd "$REPO" || exit 1
 
-it "worktree-add: メイン worktree にないパスは作らずに NOTE で知らせる"
+it "worktree-add: メイン worktree にないパスは作らずに NOTE で通知する"
 rm -rf "$REPO/data/cache"
 out=$("$SCRIPTS_DIR/worktree-add.sh" feat/share-missing)
 assert_eq 0 $?
@@ -524,7 +524,7 @@ assert_contains "$out" "PR_STATUS_OUTPUT"
 # post-merge-cleanup.sh
 # ===========================================================================
 
-# gh の既定のリポジトリと -R のホストは、GH_REPO と GH_HOST でも決まる。テストを実行する人の環境によらないよう外す
+# gh の既定のリポジトリと -R のホストは、GH_REPO と GH_HOST でも決まる。テストを実行する人の環境によらないよう解除する
 unset GH_REPO GH_HOST
 
 setup_merged_branch() {
@@ -771,7 +771,7 @@ assert_contains "$out" "
   git push origin --delete feat/x"
 
 it "post-merge-cleanup: 手元の main に無いコミットを持つリモートのブランチを残すときも、base とする PR を示す"
-# 消す前に確かめるよう知らせるだけだと、要らないと決めて消したときに上の PR が閉じる
+# 消す前に確かめるよう伝えるだけだと、要らないと決めて消したときに上の PR が閉じる
 REPO="$TEST_ROOT/cleanup53-moved/app"
 make_repo "$REPO"
 make_remote "$REPO" github
@@ -981,7 +981,7 @@ assert_eq "adr-0001" "$(git tag --list adr-0001)"
 cd "$TEST_ROOT" || exit 1
 
 # claude-sync の元のリポジトリ（ハーネス）に見立てる。post-merge-cleanup は同期のコマンド（claude-setup の crate か、
-# 古い版の claude-sync.sh。2 つ目の引数で選ぶ）の有無でそれを見分ける
+# 古いバージョンの claude-sync.sh。2 つ目の引数で選ぶ）の有無でそれを見分ける
 setup_claude_sync_source() {
   setup_merged_branch "$1"
   commit_file "$1/app" "${2:-crates/claude-setup/Cargo.toml}" "chore: claude-setup"
@@ -995,7 +995,7 @@ setup_rebuild_source() {
   git -C "$1/app" push -q origin main
 }
 
-it "post-merge-cleanup: ハーネスで pull で crates の下（claude-hooks）が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で crates の下（claude-hooks）が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup14"
 advance_origin_main "$TEST_ROOT/cleanup14/app" crates/claude-hooks/src/main.rs >/dev/null
 cd "$TEST_ROOT/cleanup14/app" || exit 1
@@ -1019,7 +1019,7 @@ assert_eq 0 $?
 assert_not_contains "$out" "NOTE:"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で共通の辞書（crates/ja-terms/prh.yml）が変われば、claude-sync も NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で共通の辞書（crates/ja-terms/prh.yml）が変われば、claude-sync も NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup14d"
 commit_file "$TEST_ROOT/cleanup14d/app" claude/CLAUDE.md "docs: claude"
 git -C "$TEST_ROOT/cleanup14d/app" push -q origin main
@@ -1031,7 +1031,7 @@ assert_contains "$out" "NOTE: lock の更新と rebuild が要る"
 assert_contains "$out" "NOTE: claude-sync が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で nix の下（モジュール）か claude-settings.json が変わっても、lock の更新と rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で nix の下（モジュール）か claude-settings.json が変わっても、lock の更新と rebuild が要ると NOTE で通知する"
 i=0
 for path in nix/git-hooks.nix claude-settings.json; do
   i=$((i + 1))
@@ -1053,7 +1053,7 @@ assert_eq 0 $?
 assert_not_contains "$out" "NOTE:"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: rebuild する構成のリポジトリで pull で hosts の下が変われば、rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: rebuild する構成のリポジトリで pull で hosts の下が変われば、rebuild が要ると NOTE で通知する"
 setup_rebuild_source "$TEST_ROOT/cleanup15"
 advance_origin_main "$TEST_ROOT/cleanup15/app" hosts/r995/default.nix >/dev/null
 cd "$TEST_ROOT/cleanup15/app" || exit 1
@@ -1062,7 +1062,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: rebuild する構成のリポジトリで pull で flake.nix が変われば、rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: rebuild する構成のリポジトリで pull で flake.nix が変われば、rebuild が要ると NOTE で通知する"
 setup_rebuild_source "$TEST_ROOT/cleanup18"
 advance_origin_main "$TEST_ROOT/cleanup18/app" flake.nix >/dev/null
 cd "$TEST_ROOT/cleanup18/app" || exit 1
@@ -1071,7 +1071,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: rebuild する構成のリポジトリで pull で flake.lock が変われば、rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: rebuild する構成のリポジトリで pull で flake.lock が変われば、rebuild が要ると NOTE で通知する"
 setup_rebuild_source "$TEST_ROOT/cleanup21"
 advance_origin_main "$TEST_ROOT/cleanup21/app" flake.lock >/dev/null
 cd "$TEST_ROOT/cleanup21/app" || exit 1
@@ -1080,7 +1080,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: rebuild する構成のリポジトリで pull で modules の下が変われば、rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: rebuild する構成のリポジトリで pull で modules の下が変われば、rebuild が要ると NOTE で通知する"
 setup_rebuild_source "$TEST_ROOT/cleanup40"
 advance_origin_main "$TEST_ROOT/cleanup40/app" modules/slurm/common.nix >/dev/null
 cd "$TEST_ROOT/cleanup40/app" || exit 1
@@ -1099,7 +1099,7 @@ assert_eq 0 $?
 assert_not_contains "$out" "NOTE:"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: 古い配置のハーネスが、crates へ移すコミットを pull すれば、lock の更新と rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: 古い配置のハーネスが、crates へ移すコミットを pull すれば、lock の更新と rebuild が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup50" modules/home/parts/claude-setup/Cargo.toml
 advance_origin_main "$TEST_ROOT/cleanup50/app" crates/claude-setup/Cargo.toml >/dev/null
 cd "$TEST_ROOT/cleanup50/app" || exit 1
@@ -1108,7 +1108,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: lock の更新と rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で flake.lock が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で flake.lock が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup42"
 advance_origin_main "$TEST_ROOT/cleanup42/app" flake.lock >/dev/null
 cd "$TEST_ROOT/cleanup42/app" || exit 1
@@ -1117,7 +1117,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: lock の更新と rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で flake.nix が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で flake.nix が変われば、取り込む側の lock の更新と rebuild が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup43"
 advance_origin_main "$TEST_ROOT/cleanup43/app" flake.nix >/dev/null
 cd "$TEST_ROOT/cleanup43/app" || exit 1
@@ -1126,7 +1126,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: lock の更新と rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: rebuild する構成のリポジトリで pull で secrets の下が変われば、rebuild が要ると NOTE で知らせる"
+it "post-merge-cleanup: rebuild する構成のリポジトリで pull で secrets の下が変われば、rebuild が要ると NOTE で通知する"
 setup_rebuild_source "$TEST_ROOT/cleanup44"
 advance_origin_main "$TEST_ROOT/cleanup44/app" secrets/slurm/munge.key >/dev/null
 cd "$TEST_ROOT/cleanup44/app" || exit 1
@@ -1136,8 +1136,8 @@ assert_contains "$out" "NOTE: rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
 # ハーネスを分ける前の nixfiles は、claude-sync.sh と nix-rebuild.sh の両方を持つ。自分で rebuild するので、取り込む側の
-# lock の更新でなく rebuild を知らせ、.claude は claude-sync を知らせる
-it "post-merge-cleanup: claude-sync.sh と nix-rebuild.sh の両方を持つリポジトリでは、hosts の変更に rebuild、.claude の変更に claude-sync を知らせる"
+# lock の更新でなく rebuild を通知し、.claude は claude-sync を通知する
+it "post-merge-cleanup: claude-sync.sh と nix-rebuild.sh の両方を持つリポジトリでは、hosts の変更に rebuild、.claude の変更に claude-sync を通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup45" modules/home/scripts/claude-sync.sh
 commit_file "$TEST_ROOT/cleanup45/app" modules/home/scripts/nix-rebuild.sh "chore: nix-rebuild"
 git -C "$TEST_ROOT/cleanup45/app" push -q origin main
@@ -1149,7 +1149,7 @@ assert_contains "$out" "NOTE: rebuild が要る"
 assert_not_contains "$out" "NOTE: lock の更新と rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: claude-sync.sh と nix-rebuild.sh の両方を持つリポジトリでは、.claude の変更に、そのリポジトリを元にした claude-sync を知らせる"
+it "post-merge-cleanup: claude-sync.sh と nix-rebuild.sh の両方を持つリポジトリでは、.claude の変更に、そのリポジトリを元にした claude-sync を通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup46" modules/home/scripts/claude-sync.sh
 commit_file "$TEST_ROOT/cleanup46/app" modules/home/scripts/nix-rebuild.sh "chore: nix-rebuild"
 git -C "$TEST_ROOT/cleanup46/app" push -q origin main
@@ -1163,7 +1163,7 @@ assert_contains "$out" "claude-sync $TEST_ROOT/cleanup46/app"
 assert_not_contains "$out" "lock を進める前に rebuild"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で claude の下が変われば、claude-sync が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で claude の下が変われば、claude-sync が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup16"
 advance_origin_main "$TEST_ROOT/cleanup16/app" claude/skills/x/SKILL.md >/dev/null
 cd "$TEST_ROOT/cleanup16/app" || exit 1
@@ -1172,13 +1172,13 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: claude-sync が要る"
 # 引数なしの claude-sync は既定の clone を読むので、pull したこのリポジトリを元に渡す形で示す
 assert_contains "$out" "claude-sync $TEST_ROOT/cleanup16/app"
-# claude-sync で入れても、lock を進める前の rebuild は lock が固定した古い版を配り直す
+# claude-sync で入れても、lock を進める前の rebuild は lock が固定した古いバージョンを再配布する
 assert_contains "$out" "lock を進める前に rebuild"
 assert_not_contains "$out" "NOTE: rebuild が要る"
 assert_not_contains "$out" "NOTE: lock の更新と rebuild が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: pull で claude の下のどこ（tests）が変わっても、claude-sync が要ると NOTE で知らせる"
+it "post-merge-cleanup: pull で claude の下のどこ（tests）が変わっても、claude-sync が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup19"
 advance_origin_main "$TEST_ROOT/cleanup19/app" claude/tests/x.sh >/dev/null
 cd "$TEST_ROOT/cleanup19/app" || exit 1
@@ -1187,7 +1187,7 @@ assert_eq 0 $?
 assert_contains "$out" "NOTE: claude-sync が要る"
 cd "$TEST_ROOT" || exit 1
 
-it "post-merge-cleanup: ハーネスで pull で config の下（~/.config に配る設定）が変われば、claude-sync が要ると NOTE で知らせる"
+it "post-merge-cleanup: ハーネスで pull で config の下（~/.config に配布する設定）が変われば、claude-sync が要ると NOTE で通知する"
 setup_claude_sync_source "$TEST_ROOT/cleanup47"
 advance_origin_main "$TEST_ROOT/cleanup47/app" config/markdownlint/config >/dev/null
 cd "$TEST_ROOT/cleanup47/app" || exit 1

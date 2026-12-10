@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook post-rewrite` を、グローバルの core.hooksPath に置いた hook のファイル（中身を呼ぶだけの sh。
+//! `claude-hooks git-hook post-rewrite` を、グローバルの core.hooksPath に置いた hook のファイル（内容を呼ぶだけの sh。
 //! ADR-0086）から amend と rebase で呼び、`git config remap.commitRefs true` のリポジトリでだけ、旧と新の対応を
 //! commit-refs remap に渡すことを確かめる。commit-refs は偽のコマンド（examples/fake_tool.rs）にする。本物の
 //! commit-refs での付け直しは nix/tests/post-rewrite-remap.sh

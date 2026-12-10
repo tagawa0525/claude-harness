@@ -2,7 +2,7 @@
 //! git-attributes.nix が置く）。
 //!
 //! git が core.attributesFile の無いときに読む `$XDG_CONFIG_HOME/git/attributes`（無いか空なら
-//! `~/.config/git/attributes`）に、ファイルの中身を書く。core.attributesFile が別の場所を指すとき（git はそこだけを読み、
+//! `~/.config/git/attributes`）に、ファイルの内容を書く。core.attributesFile が別の場所を指すとき（git はそこだけを読み、
 //! 置いても効かない）と、置く場所にハーネスのものでないファイルがあるときは、黙って奪わずに止める
 
 use std::path::{Path, PathBuf};
@@ -36,10 +36,10 @@ pub fn run(home: &Path, from: &Path) -> Result<(), String> {
         Ok(meta) if !meta.file_type().is_symlink() => match std::fs::read_to_string(&path) {
             Ok(old) if old == text => return Ok(()),
             Ok(old) if same_first_line(&old, &text) => {}
-            // 読めないファイルと、利用者の書いたファイルは持ち主のもの
+            // 読めないファイルと、ユーザーの書いたファイルは所有者のもの
             _ => return Err(foreign(&path)),
         },
-        // symlink（Linux の home-manager が store に置くもの）は持ち主のもの
+        // symlink（Linux の home-manager が store に置くもの）は所有者のもの
         _ => return Err(foreign(&path)),
     }
     crate::sync::replace_with(&path, |tmp| std::fs::write(tmp, &text))
@@ -55,7 +55,7 @@ fn target(home: &Path) -> PathBuf {
     config.join("git").join("attributes")
 }
 
-/// ハーネスが置いたファイルか。配る中身の 1 行目（変えない約束。ADR-0105）で見分ける
+/// ハーネスが置いたファイルか。配布する内容の 1 行目（変えない約束。ADR-0105）で見分ける
 fn same_first_line(old: &str, text: &str) -> bool {
     matches!((old.lines().next(), text.lines().next()), (Some(a), Some(b)) if a == b)
 }

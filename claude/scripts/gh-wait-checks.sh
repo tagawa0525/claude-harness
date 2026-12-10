@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-wait-checks.sh — PR の head の check（CI）が登録され、全部が終わるまで、間隔を延ばしながら待つ。中身は
+# gh-wait-checks.sh — PR の head の check（CI）が登録され、全部が終わるまで、間隔を延ばしながら待つ。実装は
 # claude-hooks script gh-wait-checks（待ち方と終了コードもそこに書く）。gh pr checks --watch は、push の直後に check が
 # まだ登録されていないと、すぐ終わってしまう。PreToolUse のルール（フォアグラウンドで待たせない）はこのスクリプトの
 # 名前で見分けるので、ファイルは残して呼ぶ

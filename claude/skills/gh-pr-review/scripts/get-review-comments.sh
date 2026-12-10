@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: レビューコメント取得スクリプト。中身は claude-hooks script get-review-comments（Rust にして Windows
+# gh-pr-review: レビューコメント取得スクリプト。実装は claude-hooks script get-review-comments（Rust にして Windows
 # でも jq なしで動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して exec する
 #
 # Usage: get-review-comments.sh <PR の URL> [--unresolved]

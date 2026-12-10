@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-# git pre-commit hook の既定の検査が、一部だけステージしたファイルで、ステージした中身を検査し、
+# git pre-commit hook の既定の検査が、一部だけステージしたファイルで、ステージした内容を検査し、
 # ステージしていない編集をコミットに入れず、作業ツリーに残すことを検証する
 # =============================================================================
 # ../git-hooks.nix の pre-commit は core.hooksPath でグローバル配布される。既定の検査（nixfmt、ruff、rustfmt、
-# markdownlint の自動修正）は、ステージした版を書き出したものか標準入力で見て、作業ツリーを書き換えない。
-# Markdown の自動修正はステージした版にだけ当て、作業ツリーは、ステージした版と同じときだけ直す。
+# markdownlint の自動修正）は、ステージした内容を書き出したものか標準入力で見て、作業ツリーを書き換えない。
+# Markdown の自動修正はステージした内容にだけ当て、作業ツリーは、ステージした内容と同じときだけ直す。
 #
 # 使い方（リポジトリルートで実行）:
 #   ./nix/tests/pre-commit-partial-stage.sh
@@ -43,7 +43,7 @@ FAIL=0
 ok() { PASS=$((PASS + 1)); echo "✓ $1"; }
 ng() { FAIL=$((FAIL + 1)); echo "✗ $1"; sed 's/^/    /' "$WORK/out"; }
 
-# repo <name> <file> <初めの中身>: <file> を 1 つコミットして feature ブランチに移った repo を作り、そのパスを出す
+# repo <name> <file> <初めの内容>: <file> を 1 つコミットして feature ブランチに移った repo を作り、そのパスを出す
 # （Claude Code のセッションから実行すると CLAUDECODE=1 を受け継ぎ、main の上では main ガードが先に止める）
 repo() {
   local dir="$WORK/$1"
@@ -55,7 +55,7 @@ repo() {
   echo "$dir"
 }
 
-# stage <dir> <file> <ステージする中身> <作業ツリーに残す中身>
+# stage <dir> <file> <ステージする内容> <作業ツリーに残す内容>
 stage() {
   printf '%s' "$3" >"$1/$2"
   git -C "$1" add "$2"
@@ -69,7 +69,7 @@ commit() {
 
 LINES=$'# T\n\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\n'
 
-# unchanged <file> <前の中身> <前の mtime>: 作業ツリーのファイルが、中身も mtime も変わっていない
+# unchanged <file> <前の内容> <前の mtime>: 作業ツリーのファイルが、内容も mtime も変わっていない
 unchanged() {
   [[ "$(cat "$1")" == "${2%$'\n'}" && "$(stat -c %.9Y "$1")" == "$3" ]]
 }

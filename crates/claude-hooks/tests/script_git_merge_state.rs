@@ -41,7 +41,7 @@ impl Repo {
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(&self.root)
-            // 利用者のグローバルの設定（グローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（グローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -70,7 +70,7 @@ impl Repo {
             .args(["script", "git-merge-state"])
             .args(args)
             .current_dir(&self.root)
-            // バイナリの中の git も、利用者のグローバルの設定を読まない
+            // バイナリの中の git も、ユーザーのグローバルの設定を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -102,7 +102,7 @@ fn reports_the_state_before_the_merge() {
     );
 }
 
-/// 「確認」に `src/impl.sh` と `src/` と `docs/adr/0001-a.md` を挙げた ADR-0002 を、実装の後に足したブランチ
+/// 「確認」に `src/impl.sh` と `src/` と `docs/adr/0001-a.md` を挙げた ADR-0002 を、実装の後に追加したブランチ
 fn confirmed_branch(repo: &Repo) {
     repo.write("src/impl.sh", "echo 1\n");
     repo.commit("feat: impl");
@@ -382,7 +382,7 @@ fn a_submodule_named_in_a_confirmation_is_not_a_file() {
 fn the_references_a_renumber_commit_rewrites_are_not_a_change() {
     let repo = Repo::new();
     confirmed_branch(&repo);
-    // design-records renumber は、ブランチで足した行の参照も同じコミットで付け替える
+    // design-records renumber は、ブランチで追加した行の参照も同じコミットで付け替える
     repo.git(&["mv", "docs/adr/0002-b.md", "docs/adr/0003-b.md"]);
     repo.write("src/impl.sh", "echo 1\n# ADR-0003\n");
     repo.commit("docs: renumber ADR-0002 to ADR-0003");

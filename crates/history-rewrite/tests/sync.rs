@@ -3,7 +3,7 @@
 //! 機械では合わせられない worktree を 1 つずつ作る。
 //!
 //! ステージ 2 と worktree の番号の付け直しの `commit-refs` は PATH のものを使う。辞書の語（崩れた語）をわざと含むので、
-//! .textlintignore で ja-terms の検査から外す。
+//! .textlintignore で ja-terms の検査から除外する。
 
 use history_rewrite::run::read_map;
 use history_rewrite::sh_quote;
@@ -106,7 +106,7 @@ impl Repo {
         self.git(&["status", "--porcelain", "--untracked-files=no"])
     }
 
-    /// HEAD、index（印を含む）、MERGE_HEAD、作業ツリーのファイルの中身
+    /// HEAD、index（印を含む）、MERGE_HEAD、作業ツリーのファイルの内容
     fn state(&self) -> State {
         let merge_head = self
             .path
@@ -222,7 +222,7 @@ fn fixture() -> &'static Fixture {
         assumed.git(&["update-index", "--assume-unchanged", "a.md"]);
         assumed.write("a.md", "確かめの記録\n印の下の編集\n");
         w.insert("assumed", assumed);
-        // git rm --cached で、ファイルを残したまま追跡から外した
+        // git rm --cached で、ファイルを残したまま追跡から除外した
         let removed = worktree("removed", "--detach", &second);
         removed.git(&["rm", "-q", "--cached", "a.md"]);
         w.insert("removed", removed);
@@ -236,14 +236,14 @@ fn fixture() -> &'static Fixture {
         merging.write("notes.md", &format!("{} の記録\n横の記録\n", &first[..8]));
         merging.git(&["add", "notes.md"]);
         w.insert("merging", merging);
-        // git add -N で足すことだけを記した新しいファイル（中身はステージしていない）
+        // git add -N で追加することだけを記した新しいファイル（内容はステージしていない）
         let intent = worktree("intent", "--detach", &second);
         intent.write("intent.md", &format!("{} を見る\n", &second[..8]));
         intent.git(&["add", "-N", "intent.md"]);
         w.insert("intent", intent);
         // ほかのプロセスが index.lock を持つ
         w.insert("locked", worktree("locked", "--detach", &second));
-        // remap が止まる番号（対応表で消えたコミット）をステージした。対応表は test の中で足す
+        // remap が止まる番号（対応表で消えたコミット）をステージした。対応表は test の中で追加する
         let remapfail = worktree("remapfail", "--detach", &second);
         remapfail.write("a.md", "確かめの記録\n確かめの追記\n");
         remapfail.write("vanished.md", &format!("{} を見る\n", &VANISHED[..12]));
@@ -269,7 +269,7 @@ fn fixture() -> &'static Fixture {
         }
         unmerged.git_in(&["update-index", "--index-info"], &info);
         w.insert("unmerged", unmerged);
-        // git add -N で足した後に、ファイルを消した
+        // git add -N で追加した後に、ファイルを消した
         let intent_gone = worktree("intent-gone", "--detach", &second);
         intent_gone.write("gone.md", "消す\n");
         intent_gone.git(&["add", "-N", "gone.md"]);
@@ -340,7 +340,7 @@ impl Fixture {
         self.w[name].path.display().to_string()
     }
 
-    /// w だけを行に持つ worktree-state と、map_lines を足した対応表で sync-worktrees を実行する
+    /// w だけを行に持つ worktree-state と、map_lines を追加した対応表で sync-worktrees を実行する
     fn run_sync(&self, name: &str, map_lines: &str, extra_env: &[(&str, &str)]) -> Output {
         let w = &self.w[name];
         let workdir = self.root.join(format!("work-{name}"));
@@ -894,7 +894,7 @@ fn run_and_sync_with_the_repository_dictionary(name: &str, sync_words: &[&str]) 
     );
     assert!(run.status.success(), "{}", text(&run.stderr));
     let record = std::fs::read_to_string(workdir.join("words")).unwrap();
-    // 記録は実体のパス（Windows では \\?\ を外したもの）
+    // 記録は実体のパス（Windows では \\?\ を取り除いたもの）
     let dictionary = history_rewrite::real_path(&repo.path.join(".ja-terms/prh.yml")).unwrap();
     assert!(
         record.contains(&format!("repo-dictionary\t{}\n", dictionary.display())),
@@ -938,8 +938,8 @@ fn sync_with_the_same_words_as_run_accepts_the_recorded_repository_dictionary() 
 }
 
 /// 共通の辞書（JA_TERMS_COMMON_DICTIONARY で渡す）が「旧称 => 新称」の 1 つの規則の run の後に、共通の辞書を「旧称 =>
-/// 別称」に変えて（claude-sync が配り直したのと同じ）sync_words で sync-worktrees を流す。run が作業ディレクトリにコピー
-/// した辞書で直すことを確かめる（ADR-0097）
+/// 別称」に変えて（claude-sync が再配布したのと同じ）sync_words で sync-worktrees を流す。
+/// run が作業ディレクトリにコピーした辞書で直すことを確かめる（ADR-0097）
 fn run_and_sync_after_the_common_dictionary_changes(name: &str, sync_words: &[&str]) {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
         "sync-words-common-dictionary-{name}-{}",

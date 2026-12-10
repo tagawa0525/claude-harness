@@ -174,7 +174,8 @@ fn no_argument_shows_the_usage() {
 
 #[test]
 fn comment_id_comes_after_the_keys_of_gh() {
-    // jq の `. + {comment_id: ...}` と同じく、gh の出した順（gh の --json はキーの名前の順）のまま、comment_id を最後に足す
+    // jq の `. + {comment_id: ...}` と同じく、gh の出した順（gh の --json はキーの名前の順）のまま、
+    // comment_id を最後に追加する
     let fake = FakeGh::new();
     let out = fake.run(
         "get-pr-info",

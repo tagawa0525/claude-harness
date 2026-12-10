@@ -8,16 +8,16 @@
 //! プログラムで判定する。実行するプログラムを決められない形（`$CMD`、`source`）は、対象語が文字列にあれば
 //! 止める側に倒す（ADR-0025）。
 //! slurm-run.sh が扱わない投げ方（ジョブの配列、依存など。排他にしない投げ方は `-c`、ADR-0029）や、空いた待ち行列での
-//! 短い計算のために、わかって外すときのエスケープを設ける: `ALLOW_RAW_SBATCH=<理由>`（sbatch の直接の投入）、
+//! 短い計算のために、わかって解除するときのエスケープを設ける: `ALLOW_RAW_SBATCH=<理由>`（sbatch の直接の投入）、
 //! `ALLOW_FOREGROUND_SLURM=<理由>`（slurm-run.sh と slurm-wait.sh のフォアグラウンド実行）。
 //! `echo sbatch` や `grep sbatch …` のように引数に現れるだけの場合は対象外。
 //!
 //! /slurm-run の「順番」と「複数のジョブを待つ」で使わない操作も止め、代わりの手を示す:
 //! `scontrol hold|uhold|release|suspend|resume|requeuehold` と `update` の Priority・Nice・Partition・QOS（大文字と略記も。held のジョブは
 //! ほかのエージェントが取り消しうる。main のジョブを止めて再開するのは
-//! `--timed` のジョブだけ）、利用者・名前・状態などで絞る `scancel`（ほかのエージェントのジョブも取り消す）、
+//! `--timed` のジョブだけ）、ユーザー・名前・状態などで絞る `scancel`（ほかのエージェントのジョブも取り消す）、
 //! `slurm-run.sh` の出力のパイプと、同じスコープで後ろに続く表示のコマンド（`tail`、`head`、`grep`、`cat`。終了コードと
-//! `TIME:` の行が消えるか、表示のコマンドの終了コードになる）。前の 2 つは `ALLOW_SLURM_CONTROL=<理由>` で外せる。
+//! `TIME:` の行が消えるか、表示のコマンドの終了コードになる）。前の 2 つは `ALLOW_SLURM_CONTROL=<理由>` で解除できる。
 //! 表示のコマンドは slurm-run.sh と同じか外側のスコープのものだけを数え、`slurm-run.sh` の引数の `$(cat …)` は数えない。
 
 use super::{Rule, apply_escape, escape_hint};
@@ -63,7 +63,7 @@ const UPDATE_DENIED: &[&str] = &["priority=", "nice=", "partition=", "qos="];
 /// scontrol のオプションのうち、次の語を値に取るもの（その値をサブコマンドと読まない）
 const SCONTROL_VALUED: &[&str] = &["-M", "--clusters"];
 
-/// scancel の、番号でなく利用者・名前・状態などでジョブを選ぶオプション（長い形は `=値` でも書ける）
+/// scancel の、番号でなくユーザー・名前・状態などでジョブを選ぶオプション（長い形は `=値` でも書ける）
 const SCANCEL_FILTERS_LONG: &[&str] = &[
     "--user",
     "--name",
@@ -201,7 +201,7 @@ impl Rule for GuardSbatch {
                 "slurm-run.sh と slurm-wait.sh の出力はパイプや、後ろに ; && || でつないだ表示のコマンド（tail、head、grep、cat）に渡さず、そのまま受けてください（終了コードと TIME: の行が消えるか、表示のコマンドの終了コードになります）。表示は、通知の後に別の呼び出しで読んでください（複数のファイルの末尾は tail -n 3 a.txt b.txt）".to_string(),
             ));
         }
-        // 2 つの検査は別々のエスケープで外す
+        // 2 つの検査は別々のエスケープで解除する
         if shell.runs_program("sbatch", |program| basename(program) == "sbatch") {
             let deny = Finding::Deny(format!(
                 "sbatch を直接使わず、~/.claude/scripts/slurm-run.sh --class <区分> --ref '<参照>' --purpose '<目的>' -t <見積もり> <名前> '<コマンド>' で投げてください（名前・ログ・見積もり・区分と目的・連絡先を付けます。区分と目的は /slurm-run）。{}",

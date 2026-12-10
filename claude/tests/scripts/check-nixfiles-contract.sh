@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/check-nixfiles-contract.sh（nixfiles の検査を、このブランチの版のハーネスで実行する）のテスト
+# scripts/check-nixfiles-contract.sh（nixfiles の検査を、このブランチのバージョンのハーネスで実行する）のテスト
 #
 # 実行: bash claude/tests/scripts/check-nixfiles-contract.sh（まとめて実行: bash claude/tests/scripts.sh）
 

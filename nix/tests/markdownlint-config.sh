@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# 配る markdownlint のグローバル設定（../../config/markdownlint/config）を、markdownlint-cli が
+# 配布する markdownlint のグローバル設定（../../config/markdownlint/config）を、markdownlint-cli が
 # ~/.config/markdownlint/config から読み、規則が効くことを検証する（ADR-0093）
 # =============================================================================
 # 読み込みの rc は、{ で始まらない内容を JSON でなく ini として読み、設定が黙って効かなくなる。設定の先頭にコメントを
-# 足すだけで起きるので、配る設定そのものを markdownlint に読ませて確かめる。設定の無い対照も動かし、この
+# 追加するだけで起きるので、配布する設定そのものを markdownlint に読ませて確かめる。設定の無い対照も動かし、この
 # 検査が設定の有無を見分けられることを示す。
 #
 # markdownlint は homeConfigurations.test の home.path から取る（git-hooks.nix が入れる）。

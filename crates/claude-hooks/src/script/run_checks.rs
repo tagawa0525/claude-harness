@@ -10,14 +10,15 @@
 //!   scripts/run-python-tests.sh があればそれ、なければ tests/ かルートの test_*.py を pytest で、それも無ければ追跡
 //!   している test_*.py / *_test.py のあるディレクトリごとに
 //! - Nix: flake.nix がある、または .nix がステージ済み
-//! - Markdown: .md がステージ済み（staged_checks の markdown で、ステージした版を直して検査する。--merge では検査だけ）。
+//! - Markdown: .md がステージ済み（staged_checks の markdown で、ステージしたバージョンを直して検査する。
+//!   --merge では検査だけ）。
 //!   .pre-commit-config.yaml で design-records にオプトインしていれば、.md の変更が無くても design-records check
 //! - Shell: .sh がステージ済み（ステージ済みのファイルだけを shellcheck で検査）
 //!
 //! 「ステージ済み」は、--merge では HEAD と作業ツリーの差分、--base では分岐点と作業ツリーの差分に読み替える。--base は
 //! 作業ツリーに変更（無視されるファイルを除く）があれば、検査せずに ERROR と片付け方を出して 1 で止まる。
 //! 検査の前に、プロジェクトの CLAUDE.md のチェックのコマンドの行を、crate の cargo の前に Cargo.toml の [features] を
-//! NOTE で知らせる（既定のコマンドは汎用で、プロジェクトの設定を優先するため）。
+//! NOTE で通知する（既定のコマンドは汎用で、プロジェクトの設定を優先するため）。
 //! 最初に失敗したチェックで止まる。ツールが PATH に無ければ SKIP を出して続ける。`RUN:` と `FAILED:` の行のコマンドは、
 //! チェックの名前（`cargo_in <dir>`、`nix_fmt_check` など）で出す。実行できるコマンドの形にしないのは、run-checks.sh を
 //! Rust に移す前と行の文字列を変えないため（ADR-0087。変えるなら、行を読むテストと合わせて別に変える）
@@ -319,7 +320,7 @@ fn manifests_with_features(dir: &str) -> Vec<String> {
         .collect()
 }
 
-/// プロジェクトの CLAUDE.md の、チェックのコマンドを書いた行を NOTE で知らせる。run-checks の既定のコマンドは汎用で、
+/// プロジェクトの CLAUDE.md の、チェックのコマンドを書いた行を NOTE で通知する。run-checks の既定のコマンドは汎用で、
 /// プロジェクトが別の形（feature の指定、別のテストの実行）を決めていればそちらを優先するため。語の一覧は
 /// run-checks が実行するツールと、その周りでよく書かれるもの
 fn project_check_notes() {
@@ -361,8 +362,9 @@ impl Checks {
     /// 排他の Slurm のジョブが実行中は、そのジョブの計算ノードの上では cargo と nix flake check を 1 コアに限る。全コアを
     /// 使うとそのジョブの時間の記録を乱し、止めるとジョブの間（数時間）マージできないため、止めずに遅く実行する。ほかの
     /// ホストでは手元のコアはノードを乱さないので cargo は限らず、nix のビルドだけをノードに投げずに手元でする
-    /// （nixfiles の nix.distributedBuilds。空の --builders でリモートのビルダーを外し、max-jobs = 0 のラップトップでも
-    /// 手元のジョブを許す）。claude-hooks の guard-exclusive-slurm は、このスクリプトを対象にせず、判定は同じ関数で行う
+    /// （nixfiles の nix.distributedBuilds。空の --builders でリモートのビルダーを除外し、
+    /// max-jobs = 0 のラップトップでも手元のジョブを許す）。claude-hooks の guard-exclusive-slurm は、
+    /// このスクリプトを対象にせず、判定は同じ関数で行う
     fn limit_during_exclusive_job(&mut self) {
         let Some((name, id, here)) = crate::rules::exclusive_job() else {
             return;
@@ -420,7 +422,7 @@ impl Checks {
         Ok(!self.changed_files(&[pattern])?.is_empty())
     }
 
-    /// チェックを 1 つ実行する。tool が PATH に無ければ SKIP。display は RUN と FAILED の行に出すコマンド、run が中身
+    /// チェックを 1 つ実行する。tool が PATH に無ければ SKIP。display は RUN と FAILED の行に出すコマンド、run が内容
     fn stage(
         &self,
         lang: &str,
@@ -719,9 +721,10 @@ impl Checks {
                     },
                 )?;
             } else {
-                // ステージした版を直してステージし直し、検査する（グローバルの pre-commit と同じ staged_checks。作業ツリーを
-                // 書き換えないので、一部だけステージした .md のステージしていない編集をステージしない）。同じバイナリの
-                // 関数を直に呼ぶので、PATH に staged-checks が要らない。markdownlint が無ければ staged_checks が SKIP を出す
+                // ステージしたバージョンを直してステージし直し、検査する（グローバルの pre-commit と同じ
+                // staged_checks。作業ツリーを書き換えないので、一部だけステージした
+                // .md のステージしていない編集をステージしない）。同じバイナリの関数を直に呼ぶので、PATH に
+                // staged-checks が要らない。markdownlint が無ければ staged_checks が SKIP を出す
                 println!("RUN: markdown staged: staged_checks markdown");
                 if crate::staged_checks::run(&["markdown".to_string()]) == 0 {
                     println!("OK: markdown staged");
@@ -845,9 +848,9 @@ enum PythonChoice {
 /// python3、python の順に、PATH にあって Python 3 として起動できるものから、pytest が使える最初のものを選ぶ。どれにも
 /// pytest が無ければ、起動できる最初のもの。PATH にあるかだけで選ばないのは、Windows の python3 が Microsoft Store の
 /// スタブ（WindowsApps の下。何を渡しても失敗する）に当たり、本物は python で呼ぶため。WindowsApps のパスで除かない
-/// のは、Store から入れた本物の Python も同じ置き場の名前で呼ぶため。pytest のある方を先にするのは、Windows の venv
-/// には python しか無く、PATH の先の python3 が venv の外の Python になるため。版を見るのは、python が Python 2 の
-/// 機械で、Python 3 のテストを Python 2 で流さないため
+/// のは、Store から入れた本物の Python も同じディレクトリの下の名前で呼ぶため。pytest のある方を先にするのは、
+/// Windows の venv には python しか無く、PATH の先の python3 が venv の外の Python になるため。バージョンを見るのは、
+/// python が Python 2 の機械で、Python 3 のテストを Python 2 で流さないため
 fn choose_python() -> PythonChoice {
     let mut on_path = Vec::new();
     let mut first_running = None;
@@ -896,7 +899,7 @@ fn succeeds(program: &Path, args: &[&str]) -> bool {
 /// 追跡しているテストを、ディレクトリごとに実行する。テストは隣の .py を import するので、そのディレクトリを起点に
 /// する。ディレクトリやパターンでなく追跡しているファイルだけを渡すのは、子のディレクトリのテストを親と子で二重に
 /// 実行せず、追跡していないファイルを拾わないため。pytest がそのインタープリタから使えれば pytest、無ければ標準の unittest
-/// （pytest を足さない環境で、テストが走らないまま通るのを避ける）
+/// （pytest を追加しない環境で、テストが走らないまま通るのを避ける）
 fn python_subdir_tests(python: &Python, files: &[String]) -> bool {
     // スラッシュの無いパス（ルート直下）は . とみなす
     let split = |f: &str| -> (String, String) {

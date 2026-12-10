@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook pre-commit` を、グローバルの core.hooksPath に置いた hook のファイル（中身を呼ぶだけの sh。
+//! `claude-hooks git-hook pre-commit` を、グローバルの core.hooksPath に置いた hook のファイル（内容を呼ぶだけの sh。
 //! ADR-0086）から git commit で呼び、次の順で検査することを確かめる。main への直接のコミットを止める（Claude Code の
 //! セッションだけ）、マージを締めるコミットでは隣の pre-merge-commit を呼ぶ、ローカルの pre-commit があればそれと
 //! 機密情報の検査だけ、.pre-commit-config.yaml があれば prek、fork では機密情報の検査だけ、ほかは既定の検査と
@@ -117,7 +117,7 @@ impl Repo {
         out
     }
 
-    /// path を書いて足し、env を付けてコミットしようとする
+    /// path を書いて追加し、env を付けてコミットしようとする
     fn commit(&self, path: &str, env: &[(&str, &str)], remove: &[&str]) -> Output {
         std::fs::write(self.work().join(path), format!("{path}\n")).unwrap();
         self.git(&["add", "--", path], &self.work());

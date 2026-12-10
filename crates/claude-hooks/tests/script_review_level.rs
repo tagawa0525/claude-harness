@@ -48,7 +48,7 @@ impl Repo {
             ])
             .args(args)
             .current_dir(&self.root)
-            // 利用者のグローバルの設定（core.hooksPath のグローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（core.hooksPath のグローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -251,7 +251,7 @@ fn a_change_to_a_frozen_section_of_an_adr_is_high_from_a_subdirectory() {
 
 #[test]
 fn a_change_to_a_frozen_section_of_an_adr_is_high_with_colored_diffs() {
-    // 利用者の設定の色で hunk の見出しを読めなくなっても、low に倒れない
+    // ユーザーの設定の色で hunk の見出しを読めなくなっても、low に倒れない
     let repo = Repo::new();
     repo.git(&["config", "color.ui", "always"]);
     repo.adr_with_a_frozen_change("docs/adr/0001-x.md");

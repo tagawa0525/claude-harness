@@ -166,8 +166,8 @@ fn prepare(map_path: Option<&Path>) -> Result<Prepared, Vec<String>> {
     }
 }
 
-/// `file` の中身を `data` にする。同じディレクトリの一時ファイルに書いて権限をコピーし、rename で置き換えるので、
-/// 途中で失敗しても `file` は元のまま残る（fs::write は先に中身を消すので、書き込みの失敗でファイルが壊れる）
+/// `file` の内容を `data` にする。同じディレクトリの一時ファイルに書いて権限をコピーし、rename で置き換えるので、
+/// 途中で失敗しても `file` は元のまま残る（fs::write は先に内容を消すので、書き込みの失敗でファイルが壊れる）
 fn replace_file(file: &Path, data: &[u8]) -> std::io::Result<()> {
     let permissions = fs::metadata(file)?.permissions();
     // 一時ファイルの名前は元の名前を含めない（名前が NAME_MAX に近いと超える）。ぶつかったら番号を変える

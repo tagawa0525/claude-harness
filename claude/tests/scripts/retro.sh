@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/retro.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# retro のスクリプト（prose-size、memory-index、session-events）の中身は claude-hooks script の同じ名前のサブコマンド
+# retro のスクリプト（prose-size、memory-index、session-events）の実装は claude-hooks script の同じ名前のサブコマンド
 # （ADR-0089）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
@@ -379,7 +379,7 @@ out=$("$MEMORY_INDEX" "$MEM")
 assert_not_contains "$out" "-> d-name"
 rm "$MEM/project-e.md"
 
-it "memory-index: フロントマターの name の引用符を外し、フロントマターの無いファイルの本文の name: は読まない"
+it "memory-index: フロントマターの name の引用符を取り除き、フロントマターの無いファイルの本文の name: は読まない"
 printf -- '---\nname: "d-quoted"\n---\n\n本文\n' > "$MEM/project-d.md"
 printf -- '本文だけ\nname: bogus\n' > "$MEM/project-f.md"
 printf -- '---\nname: e\n---\n\n本文 [[d-quoted]] [[bogus]]\n' > "$MEM/project-e.md"

@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/usage-report.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script usage-report（ADR-0088）。ブランチでビルドしたバイナリで確かめる
+# 実装は claude-hooks script usage-report（ADR-0088）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
@@ -58,7 +58,7 @@ reply() {
   reply t1 2026-11-07T04:00:00.000Z claude-opus-5-5 0 400000 0 0 0
 } >"$SUB/agent-retro.jsonl"
 {
-  # 依頼文の置き場の名前に retro を含む /delegate の依頼は担当に数える
+  # 依頼文の保存先の名前に retro を含む /delegate の依頼は担当に数える
   user_text "依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。"
   reply d1 2026-11-07T05:00:00.000Z claude-opus-5-5 0 0 0 1000000 50000
 } >"$SUB/agent-delegate.jsonl"

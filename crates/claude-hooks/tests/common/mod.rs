@@ -22,7 +22,7 @@ pub fn fake_tool() -> PathBuf {
 
 /// 偽のコマンド（[`fake_tool`]）を dest にハードリンクで置く。コピーすると書き込みに開いた fd が、並行するテストが
 /// その間に fork した子に exec まで残り、置いたコマンドの起動が ETXTBSY（Text file busy）で失敗しうる（リンクは書き込みに
-/// 開かない）。置き場（CARGO_TARGET_TMPDIR）は fake_tool と同じ target の下にあるので、リンクできる。置いたパスは
+/// 開かない）。ディレクトリ（CARGO_TARGET_TMPDIR）は fake_tool と同じ target の下にあるので、リンクできる。置いたパスは
 /// fake_tool と同じファイルなので、置いた後に書き込まない
 #[allow(dead_code)]
 pub fn place_fake_tool(dest: &Path) {
@@ -60,9 +60,9 @@ pub fn executable(path: &Path) {
 ///
 /// 待ち方は、実際に起動を試して ETXTBSY（ErrorKind::ExecutableFileBusy）が消えるまで繰り返す（check_commit_message.rs のテストと同じ）。
 /// 起動の試しで hook の副作用（マーカーの追記、呼び出しの記録）を起こさないために、次の作りにする。
-/// - shebang のあるスクリプトは、1 行目の後ろに `CLAUDE_HOOKS_TEST_PROBE` が設定されていたら exit 0 する行を足して書く。
-///   試しはこの変数つきで起動するので、本文は走らない（試しの後の本物の起動は変数が無く、本文が走る）
-/// - shebang の無いファイルは、書いた内容に足さない。カーネルは ETXTBSY を shebang や形式の判定より先に返すので、
+/// - shebang のあるスクリプトは、1 行目の後ろに `CLAUDE_HOOKS_TEST_PROBE` が設定されていたら exit 0 する行を追加して
+///   書く。試しはこの変数つきで起動するので、本文は走らない（試しの後の本物の起動は変数が無く、本文が走る）
+/// - shebang の無いファイルは、書いた内容に追加しない。カーネルは ETXTBSY を shebang や形式の判定より先に返すので、
 ///   busy でなければ ENOEXEC で失敗し、何も走らない
 ///
 /// 代わりの案: /proc で書き込みに開いたファイルを探す方式は Linux 専用で、他の OS で待てない。短い固定の sleep は

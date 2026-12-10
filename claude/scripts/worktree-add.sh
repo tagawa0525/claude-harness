@@ -1,5 +1,5 @@
 #!/bin/sh
-# worktree-add.sh — 命名規則に従って worktree を作る。中身は claude-hooks script worktree-add（Rust にして Windows でも
+# worktree-add.sh — 命名規則に従って worktree を作る。実装は claude-hooks script worktree-add（Rust にして Windows でも
 # 動かす）。スキルの文はこのスクリプトの名前とパスで呼び、.worktreelink の規則はこの説明を見るので、ファイルは残して
 # 呼ぶ
 #
@@ -24,8 +24,8 @@
 #   - メイン worktree で追跡されているパスはエラー（新しい worktree での書き込みがメインの変更になる）
 #   - 新しい worktree で git に無視されていなければエラー（symlink が未追跡ファイルに見える）。symlink はディレクトリ
 #     ではないので、`dir/` のようにディレクトリだけに一致するパターンでは無視されない（dir か /dir と書く）
-#   - メイン worktree にそのパスが無ければ、作らずに NOTE で知らせる
-#   - エラーのときは symlink を 1 つも作らずに止める（worktree は作ったまま残し、場所を知らせる。
+#   - メイン worktree にそのパスが無ければ、作らずに NOTE で通知する
+#   - エラーのときは symlink を 1 つも作らずに止める（worktree は作ったまま残し、場所を伝える。
 #     直すのは .worktreelink か .gitignore で、そのブランチの worktree で直せるように）。再実行できないので、
 #     直す順と、各パスを張る mkdir -p と ln -s のコマンドを実際のパスで出す
 #   - Windows の symlink は開発者モードか管理者の権限が要る

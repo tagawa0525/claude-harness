@@ -1,13 +1,13 @@
 //! `claude-setup git-hooks --bin <claude-hooks>`: グローバルの git hook を置く（ADR-0086。Linux は git-hooks.nix が置く）。
 //!
-//! ~/.config/git/hooks（Linux と同じ置き場）に、4 つの hook のファイル（claude-hooks の `git-hook <名前>` を exec するだけの
-//! sh。Git for Windows は hook を同梱の sh で実行する）を書き、グローバルの core.hooksPath をそこに向ける。利用者がほかの
-//! 置き場をグローバルの core.hooksPath にしていれば、黙って奪わずに止める（そこの hook が走らなくなる）
+//! ~/.config/git/hooks（Linux と同じディレクトリ）に、4 つの hook のファイル（claude-hooks の `git-hook <名前>` を exec する
+//! だけの sh。Git for Windows は hook を同梱の sh で実行する）を書き、グローバルの core.hooksPath をそこに向ける。ユーザーが
+//! ほかのディレクトリをグローバルの core.hooksPath にしていれば、黙って奪わずに止める（そこの hook が走らなくなる）
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// 置く hook（中身は claude-hooks の src/git_hook.rs）
+/// 置く hook（実装は claude-hooks の src/git_hook.rs）
 const HOOKS: [&str; 4] = [
     "pre-commit",
     "pre-merge-commit",
@@ -42,11 +42,11 @@ pub fn run(home: &Path, bin: &str) -> Result<(), String> {
             dir.display()
         ));
     }
-    // 同じ置き場の、ハーネスのものでない hook（利用者が書いたもの）は、黙って上書きしない。ハーネスの hook のファイル
-    // は、claude-hooks の置き場が変わっていても ` git-hook <名前> ` を含む
-    // ハーネスの hook のファイルは、このコマンドが書く 2 行の形（claude-hooks の置き場は問わない）だけ。claude-hooks を
-    // 呼ぶ利用者のラッパー、読めないファイル（UTF-8 でないものを含む）、symlink（Linux の home-manager が store に置く
-    // もの）は、持ち主のものとして上書きしない。Git for Windows は `<名前>.exe` も hook として探す
+    // 同じディレクトリの、ハーネスのものでない hook（ユーザーが書いたもの）は、黙って上書きしない。ハーネスの hook のファイル
+    // は、claude-hooks の配置先が変わっていても ` git-hook <名前> ` を含む
+    // ハーネスの hook のファイルは、このコマンドが書く 2 行の形（claude-hooks の配置先は問わない）だけ。claude-hooks を
+    // 呼ぶユーザーのラッパー、読めないファイル（UTF-8 でないものを含む）、symlink（Linux の home-manager が store に置く
+    // もの）は、所有者のものとして上書きしない。Git for Windows は `<名前>.exe` も hook として探す
     let foreign: Vec<&str> = HOOKS
         .into_iter()
         .filter(|name| {
@@ -101,7 +101,7 @@ fn git() -> Command {
 
 /// scope（--global、--system）の key の値（無ければ None）
 pub(crate) fn config_value(scope: &str, key: &str) -> Result<Option<String>, String> {
-    // GIT_CONFIG_NOSYSTEM では git は system の設定を読まないが、--system を付けた git config は読むので、ここで外す
+    // GIT_CONFIG_NOSYSTEM では git は system の設定を読まないが、--system を付けた git config は読むので、ここで除外する
     if scope == "--system" && nosystem() {
         return Ok(None);
     }
@@ -195,7 +195,7 @@ fn nosystem() -> bool {
         .is_ok_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
 }
 
-/// このコマンドが書いた hook のファイルの形か（claude-hooks の置き場は問わない）
+/// このコマンドが書いた hook のファイルの形か（claude-hooks の配置先は問わない）
 fn generated(text: &str, name: &str) -> bool {
     let mut lines = text.lines();
     lines.next() == Some("#!/bin/sh")

@@ -1,4 +1,4 @@
-//! `fix-markdown-lint.sh <file>...`: markdownlint --fix の直せない Markdown の違反を直す（中身は fix-markdown-lint の
+//! `fix-markdown-lint.sh <file>...`: markdownlint --fix の直せない Markdown の違反を直す（実装は fix-markdown-lint の
 //! crate。直す規則はその冒頭）。
 //!
 //! 直したファイルごとに `Fixed: <file>` を出す。直すものが無ければ書かず `OK: <file>` を出す。無いファイルは黙って

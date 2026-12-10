@@ -1,4 +1,4 @@
-//! `ja-terms staged`（グローバルの pre-commit が呼ぶ）が、ステージした中身を検査すること（ADR-0014、ADR-0085）。
+//! `ja-terms staged`（グローバルの pre-commit が呼ぶ）が、ステージした内容を検査すること（ADR-0014、ADR-0085）。
 //! 場合は nix/tests/ja-terms.sh の 2〜4c から取る。
 //!
 //! 辞書の語を 1 行に書くと、このファイルが pre-commit の語の検査に掛かるので、崩れた語は分けて書いてつなぐ。
@@ -20,7 +20,7 @@ fn broken(text: &str) -> String {
     text.replace("{B}", BROKEN)
 }
 
-/// 外の git（hook の中で走るテストなど）が渡す、リポジトリを指す環境変数を外す
+/// 外の git（hook の中で走るテストなど）が渡す、リポジトリを指す環境変数を取り除く
 fn without_outer_repository(command: &mut Command) {
     for name in [
         "GIT_DIR",
@@ -33,7 +33,7 @@ fn without_outer_repository(command: &mut Command) {
     }
 }
 
-/// 利用者の git の設定に左右されない git のリポジトリ
+/// ユーザーの git の設定に左右されない git のリポジトリ
 struct Repo(PathBuf);
 
 impl Repo {

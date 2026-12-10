@@ -12,8 +12,9 @@
 //!       4. 照合: 元のすべてのコミットと書き換えた後を 1 対 1 で突き合わせる（作者と日時、親、本文、すべてのファイル）
 //!       5. ステージ 2: commit-refs rewrite-history（ADR-0013）で、文書と本文の番号を最後の番号に付け直す
 //!       6. 元の番号から最後の番号への対応表を DIR/commit-map に、語の指定（辞書と追加の規則は実体のパス）を
-//!          DIR/words に書く。--dictionary が無ければ、始めに読んだ共通の辞書の中身を DIR/common-prh.yml にコピーし、
-//!          --dictionary DIR/common-prh.yml として記録する（sync-worktrees までに辞書が配り直されても、同じ変換を当てる）
+//!          DIR/words に書く。--dictionary が無ければ、始めに読んだ共通の辞書の内容を DIR/common-prh.yml にコピーし、
+//!          --dictionary DIR/common-prh.yml として記録する（sync-worktrees までに辞書が再配布されても、
+//!          同じ変換を当てる）
 //!   history-rewrite transform [語の指定] FILE...
 //!       作業ツリーのファイルの語を、run のステージ 1 と同じ変換で直す（コミットはしない）
 //!   history-rewrite sync-worktrees --workdir DIR [語の指定]
@@ -24,21 +25,21 @@
 //!       - detached HEAD は DIR/commit-map の対応で移す
 //!       - 変更の無い worktree は、新しい HEAD に reset --hard する（追跡していないファイルは残る）
 //!       - 変更のある worktree は、commit-refs remap で番号を付け直し、書き換えたファイルのうち手を付けていないものを
-//!         新しい中身にし、変えたものに同じ変換を当てる。ステージしていたパスは、ステージし直す（git rm --cached で
-//!         外したパスは外したまま、git add -N のパスは add -N のまま）
+//!         新しい内容にし、変えたものに同じ変換を当てる。ステージしていたパスは、ステージし直す（git rm --cached で
+//!         除外したパスは除外したまま、git add -N のパスは add -N のまま）
 //!       - 機械で合わせられない worktree（対応表に無いコミット、部分のステージ、衝突やマージ、cherry-pick、revert、
 //!         rebase、bisect の途中、assume-unchanged か skip-worktree の印のあるパス、index.lock を持たれた index、
 //!         パスの増減を含む書き換え、変換か remap が止まるファイル）は、何も変えずに LEFT に出す
 //!
 //! 語の指定:
 //!   --dictionary FILE   辞書（prh の形）。省くと ja-terms の共通の辞書（ADR-0014。claude-setup sync が
-//!                       ~/.config/ja-terms/prh.yml に配ったもの。ADR-0097）。重ねて渡せる
+//!                       ~/.config/ja-terms/prh.yml に配布したもの。ADR-0097）。重ねて渡せる
 //!   --repo-dictionary FILE
 //!                       共通の辞書（--dictionary があればそれ）に重ねるリポジトリの辞書（prh の形。ADR-0096）。同じ
 //!                       expected の規則は、こちらのものだけを残す。--dictionary も --repo-dictionary も省くと、run は
 //!                       --source の、transform は今のディレクトリの作業ツリーの直下の .ja-terms/prh.yml があれば使う
 //!                       （ja-terms の検査と同じ辞書の組）。run はそれを DIR/words に記録する
-//!   --extra-rules FILE  辞書に足す規則（prh の形。辞書に無い 1 回限りの置き換え）。重ねて渡せる
+//!   --extra-rules FILE  辞書に追加する規則（prh の形。辞書に無い 1 回限りの置き換え）。重ねて渡せる
 //!   --exclude GLOB      直さないパス（リポジトリの直下から。Python の PurePosixPath.full_match の書き方で、** が
 //!                       ディレクトリをまたぐ）。重ねて渡せる。コミットとタグの本文には当てない
 //!
@@ -60,7 +61,7 @@
 //! sync-worktrees の出力（worktree ごと）:
 //!   RESET: <パス>              変更が無く、新しい HEAD に合わせた
 //!   KEPT: <パス> <パッチ>      変更を残して合わせた。`git -C <パス> diff HEAD` を控えのパッチと比べる
-//!   （ここに commit-refs remap の出力が続く。手を付けていないファイルも挙がるが、その後に新しい中身にする）
+//!   （ここに commit-refs remap の出力が続く。手を付けていないファイルも挙がるが、その後に新しい内容にする）
 //!   LEFT: <パス> (<理由>)      何も変えなかった。人が見て合わせる
 //!   SKIPPED: <パス> (bare)     作業ツリーが無い
 //!   ERROR: <パス>: <理由>      書き始めた後に止まった（標準エラー）。未コミットの変更は作業ツリーに残るが、HEAD、

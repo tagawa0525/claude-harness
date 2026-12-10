@@ -46,7 +46,7 @@ impl Repo {
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(dir)
-            // 利用者のグローバルの設定（グローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（グローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -331,7 +331,7 @@ fn a_bad_worktreelink_shows_the_commands_to_link_each_path_by_hand() {
     std::fs::create_dir_all(repo.app().join("shared")).unwrap();
     repo.write(".worktreelink", "shared\nnot-ignored\n");
     repo.commit("add worktreelink");
-    // 変更を持ち込んだときは、変更がもう worktree の側にあることも知らせる
+    // 変更を持ち込んだときは、変更がもう worktree の側にあることも伝える
     repo.write("draft.txt", "d\n");
     let out = repo.run(&["feat/link", "--carry-changes"]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out.stdout));

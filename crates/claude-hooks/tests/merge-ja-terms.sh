@@ -4,9 +4,9 @@
 # prh.yml）で git merge の本文の崩れた語と、--no-ff のマージの Conventional Commits でない件名を止め、正しい語と、
 # commit-msg が見ない Merge の件名を通すことを確かめる（package.nix の installCheckPhase と、Windows の CI の windows.yml が呼ぶ）。本文の取り出しは、偽の ja-terms を使う
 # ユニットテスト（src/rules/check_merge_body_ja_terms.rs）が見る。
-# 崩れた語をわざと含むので、語の検査から外す（.textlintignore）
+# 崩れた語をわざと含むので、語の検査から除外する（.textlintignore）
 #
-# ja-terms は共通の辞書をホームの下（claude-setup sync が配る ~/.config/ja-terms/prh.yml）か、環境変数
+# ja-terms は共通の辞書をホームの下（claude-setup sync が配布する ~/.config/ja-terms/prh.yml）か、環境変数
 # JA_TERMS_COMMON_DICTIONARY のパスから読む。ホームに辞書の無い所では、呼ぶ側がソースの辞書を渡す（ADR-0097）
 #
 # 使い方: merge-ja-terms.sh <claude-hooks の実行ファイル>
@@ -18,7 +18,7 @@ BIN=$1
 export -n out
 REPO=$(mktemp -d)
 trap 'rm -rf "$REPO" "$REPO.gitconfig"' EXIT
-# ルールは、グローバルの core.hooksPath（commit-msg の置き場）を使うリポジトリだけを検査する
+# ルールは、グローバルの core.hooksPath（commit-msg の配置先）を使うリポジトリだけを検査する
 export GIT_CONFIG_GLOBAL="$REPO.gitconfig"
 git config --global core.hooksPath /nonexistent/global-hooks
 git -C "$REPO" init -q
@@ -57,7 +57,7 @@ out=$(run "git merge --no-ff feat/a -m 'Merge: 掃引' -m '確認'")
 # --no-ff の無いマージは、本文の語だけを ja-terms message で見る（件名の形では止めない）
 out=$(run "git merge feat/a -m '何の型もない件名' -m '掃引して計算を流し直す'")
 reason=$(jq -r '.hookSpecificOutput.permissionDecisionReason // empty' <<<"$out")
-grep -qxF "  掃引 => スイープ" <<<"$reason" || fail "--no-ff の無いマージの本文の語を、行と列を外して示すはず" "$out"
+grep -qxF "  掃引 => スイープ" <<<"$reason" || fail "--no-ff の無いマージの本文の語を、行と列を取り除いて示すはず" "$out"
 out=$(run "git merge feat/a -m '何の型もない件名' -m '確認'")
 [ -z "$out" ] || fail "--no-ff の無いマージは件名の形では止めないはず" "$out"
 

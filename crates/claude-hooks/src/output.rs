@@ -3,11 +3,11 @@
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
-/// 判定できなかった理由（利用者に見せる）。git の呼び出しのように、ルールの戻り値を通らない深い所から足すので、
+/// 判定できなかった理由（ユーザーに見せる）。git の呼び出しのように、ルールの戻り値を通らない深い所から追加するので、
 /// プロセスに 1 つ置く
 static NOTICES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// 判定できなかった理由を足す。出力の systemMessage に入り、利用者の画面に出る（モデルには渡らない。ADR-0033）。
+/// 判定できなかった理由を追加する。出力の systemMessage に入り、ユーザーの画面に出る（モデルには渡らない。ADR-0033）。
 /// 1 回の判定で git や gh を何度も呼ぶので、同じ理由は 1 回だけにする
 pub fn notice(message: String) {
     let mut notices = NOTICES.lock().unwrap_or_else(|e| e.into_inner());
@@ -16,12 +16,12 @@ pub fn notice(message: String) {
     }
 }
 
-/// 判定できない理由を確かめるテストが持つロック。理由はプロセスに 1 つの置き場に集まり、take_notices は全部を
+/// 判定できない理由を確かめるテストが持つロック。理由はプロセスに 1 つの保存先に集まり、take_notices は全部を
 /// 取り出すので、理由を出すテストは（ルールのモジュールをまたいで）これを持って順に実行する
 #[cfg(test)]
 pub static NOTICES_LOCK: Mutex<()> = Mutex::new(());
 
-/// これまでに足した理由を取り出す
+/// これまでに追加した理由を取り出す
 pub fn take_notices() -> Vec<String> {
     std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()))
 }
@@ -31,7 +31,7 @@ pub enum Finding {
     Deny(String),
     /// 止めずに情報だけ渡す（warn-large-commit）
     Context(String),
-    /// 止めずに、Bash の command の前に `prefix` を付けた入力で実行させ、付けたことを `context` で Claude に知らせる
+    /// 止めずに、Bash の command の前に `prefix` を付けた入力で実行させ、付けたことを `context` で Claude に伝える
     /// （require-pipefail。ADR-0102）。許可の判断は返さず、許可の規則は書き換えた後の入力に対して評価される
     Prepend { prefix: String, context: String },
 }
@@ -51,7 +51,7 @@ pub fn label_denies(name: &str, findings: Vec<Finding>) -> Vec<Finding> {
 /// 判定結果を 1 つの hookSpecificOutput に、判定できなかった理由を最上位の systemMessage にまとめる。
 /// `tool_input` は hook の入力の tool_input で、書き換え（Prepend）があれば、その command の前に前置きを評価の順に
 /// 付け、ほかの欄はそのままにして updatedInput にする（updatedInput は入力の全体を置き換えるため）。止める判定が
-/// あれば書き換えは返さない（止めた呼び出しは走らないので、付けたという知らせも誤りになる）。
+/// あれば書き換えは返さない（止めた呼び出しは走らないので、付けたという通知も誤りになる）。
 /// どれもなければ None（= 許可、出力なし）
 pub fn render(findings: &[Finding], notices: &[String], tool_input: &Value) -> Option<Value> {
     let denies: Vec<&str> = findings

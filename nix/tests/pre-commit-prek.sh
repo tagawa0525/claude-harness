@@ -4,7 +4,7 @@
 # そのうえで既定の検査も実行することを検証する
 # =============================================================================
 # ../git-hooks.nix の pre-commit は core.hooksPath でグローバル配布される。プロジェクトは
-# .pre-commit-config.yaml に hook を足してオプトインする（設計の記録の検査など。ADR-0009）。
+# .pre-commit-config.yaml に hook を追加してオプトインする（設計の記録の検査など。ADR-0009）。
 # core.hooksPath があると prek install は拒否されるので、グローバルの hook が prek を呼ぶ。
 # prek は偽物（呼ばれた引数を記録し、決めた終了コードで終わる）を PATH の先頭に置き、
 # 呼ぶかどうか、その結果でコミットを止めるか、既定の検査（ruff）が飛ばないかを見る。
@@ -41,7 +41,7 @@ git config --global user.email test@example.com
 git config --global init.defaultBranch main
 
 # prek が PATH に無いときの PATH: 今の PATH のコマンドのうち prek 以外へのリンクを 1 つのディレクトリに並べる。
-# prek のあるディレクトリごと外すと、同じディレクトリの git や ruff（home-manager の profile）まで消える
+# prek のあるディレクトリごと取り除くと、同じディレクトリの git や ruff（home-manager の profile）まで消える
 NO_PREK="$WORK/no-prek-bin"
 mkdir -p "$NO_PREK"
 IFS=: read -ra DIRS <<<"$PATH"
@@ -70,7 +70,7 @@ FAIL=0
 ok() { PASS=$((PASS + 1)); echo "✓ $1"; }
 ng() { FAIL=$((FAIL + 1)); echo "✗ $1"; sed 's/^/    /' "$WORK/out"; }
 
-# 使わない import（F401）はどの版の ruff でも既定で落ちる違反
+# 使わない import（F401）はどのバージョンの ruff でも既定で落ちる違反
 BAD_PY=$'import os\n'
 
 # repo <name> [config]: ファイルをステージした repo を作る。config を付けると .pre-commit-config.yaml を置く
@@ -126,7 +126,7 @@ else
   ng "設定が無いのに prek が呼ばれたか、フックが失敗した"
 fi
 
-# --- 4. 設定があって prek が PATH に無ければ、知らせて既定の検査だけで通す ----------------
+# --- 4. 設定があって prek が PATH に無ければ、通知して既定の検査だけで通す ----------------
 R=$(repo missing config)
 if run_hook "$R" no-prek && grep -q "prek" "$WORK/out"; then
   ok "prek が PATH に無ければ、その旨を出して既定の検査だけで通す"

@@ -107,7 +107,7 @@ fn memory_writes(shell: &Shell, cwd: &Path, home: &Path, config: Option<&str>) -
 }
 
 /// パスの展開に使う変数。字面で決まる代入（[`Shell::literal_vars`]）に、コマンドの中で代入していなければ hook の
-/// 環境の `HOME` と `CLAUDE_CONFIG_DIR` を足す（Claude Code が hook と Bash に同じ環境を渡す）
+/// 環境の `HOME` と `CLAUDE_CONFIG_DIR` を追加する（Claude Code が hook と Bash に同じ環境を渡す）
 fn vars(shell: &Shell, home: &Path, config: Option<&str>) -> HashMap<String, String> {
     let mut vars = shell.literal_vars();
     let assigned: Vec<String> = shell.assignments().into_iter().map(|(n, _)| n).collect();

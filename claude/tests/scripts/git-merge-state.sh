@@ -3,14 +3,14 @@
 #
 # 実行: bash claude/tests/scripts/git-merge-state.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script git-merge-state（ADR-0087。ADR の status も design-records の crate で読む）。
+# 実装は claude-hooks script git-merge-state（ADR-0087。ADR の status も design-records の crate で読む）。
 # ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
 SCRIPT="$SCRIPTS_DIR/git-merge-state.sh"
 
-# local_repo <dir>: リモートのない main に feat/x（1 コミット）を足したリポジトリ。main に戻した状態
+# local_repo <dir>: リモートのない main に feat/x（1 コミット）を追加したリポジトリ。main に戻した状態
 local_repo() {
   make_repo "$1"
   git -C "$1" switch -q -c feat/x

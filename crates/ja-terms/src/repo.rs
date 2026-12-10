@@ -15,7 +15,7 @@ pub const REPO_DICTIONARY: &str = ".ja-terms/prh.yml";
 /// 外かどうかを git の失敗の文言（言語の設定で変わる）で分けず、`.git` の有無で見る。作業ツリーの中と見たのに git が
 /// 失敗すれば誤りにする（共通の辞書だけに黙ってすり替えない）
 pub fn work_tree_top(dir: &Path) -> Result<Option<PathBuf>, DictionaryError> {
-    // git と同じく symlink を辿った実体のパスで上る（symlink の置き場の上でなく、行き先の上の .git を見る）
+    // git と同じく symlink を辿った実体のパスで上る（symlink の配置先の上でなく、行き先の上の .git を見る）
     let absolute = std::fs::canonicalize(dir)
         .map_err(|e| DictionaryError(format!("{}: 実体のパスにできない: {e}", dir.display())))?;
     let has_git = |d: &Path| match d.join(".git").symlink_metadata() {
@@ -65,10 +65,10 @@ pub fn dictionary_at(top: &Path) -> Result<Option<PathBuf>, DictionaryError> {
     }
 }
 
-/// git rev-parse が出すパス（git が足す末尾の改行を除く）。Unix ではバイトのまま（UTF-8 でない名前のディレクトリも同じパスに
+/// git rev-parse が出すパス（git が追加する末尾の改行を除く）。Unix ではバイトのまま（UTF-8 でない名前のディレクトリも同じパスに
 /// する）、Windows では git は UTF-8 で出す
 pub fn path_from_git(mut out: Vec<u8>) -> PathBuf {
-    // git は改行を 1 つ足す（名前が改行で終わるディレクトリもあるので、1 つだけ外す）
+    // git は改行を 1 つ追加する（名前が改行で終わるディレクトリもあるので、1 つだけ取り除く）
     if out.last() == Some(&b'\n') {
         out.pop();
     }

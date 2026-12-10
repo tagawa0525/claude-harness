@@ -17,11 +17,11 @@
 //!    （ADR-0043、ADR-0059。判定は decide-next.sh と同じ）のとき。
 //!    レビューが失敗した（トークン枯渇・内部エラー）PR は、コードの問題ではないので 4 の CI 失敗としては数えず、
 //!    ほかにレビューが無ければここでレビュー未実施として報告する。1 周目はローカルレビューの記録でいつでも済ませられる
-//!    ので、外すエスケープは置かない。bot のレビューが 1 件も無くチェックも失敗していないリポジトリ（自動レビューが
+//!    ので、解除するエスケープは置かない。bot のレビューが 1 件も無くチェックも失敗していないリポジトリ（自動レビューが
 //!    未設定）は検査しない。Copilot のレビューが来ていれば、その指摘への対応は 6（未解決スレッド）が見る。
 //! 9. PR が新しい ADR を 2 件以上加えていない（1 ブランチ 1 トピック。判定はローカルの
 //!    git merge の pre-git-merge-check と共有）。1 つの決定を複数の ADR に分けたときと、
-//!    決定前の案（status: proposed）の ADR をまとめて加えるときだけ ALLOW_MULTI_TOPIC=<理由> で外す
+//!    決定前の案（status: proposed）の ADR をまとめて加えるときだけ ALLOW_MULTI_TOPIC=<理由> で解除する
 //! 10. マージで head のブランチが消えるとき（--delete-branch か、リポジトリの delete_branch_on_merge。設定を読めなければ
 //!     消えるとみなす）、PR の head のブランチを base にした、同じリポジトリの開いている PR（積み重ねた PR）が無い。GitHub は
 //!     消えたブランチを base にした開いている PR を閉じる（閉じた PR は base を付け替えられない）ので、上の PR ごとに
@@ -29,7 +29,7 @@
 //!
 //! 1 と 3 はコマンド文字列だけで判定する。4〜10 は gh で GitHub に問い合わせ、
 //! 問い合わせに失敗したら deny する（確認できない状態でマージさせない）。
-//! gh の引数列は bash 版と同一に保つ（テストの偽 gh が引数の前方一致で応答する）
+//! gh の引数列は bash の実装と同一に保つ（テストの偽 gh が引数の前方一致で応答する）
 
 use super::check_merge_review::{is_dvc_record, is_plain_document};
 use super::pre_git_merge_check::multi_topic_reason;
@@ -59,7 +59,7 @@ fn earlier_commands_hint(shell: &Shell, merge: &Cmd) -> String {
         "\n同じコマンドで gh pr merge より前にあるコマンド（{}）は、この判定の後に走るので判定に反映されず、\
          拒んだのでどれも実行されていません。それらで状態を変える（ローカルレビューの記録、push など）なら、\
          先に別の呼び出しで実行してから、gh pr merge を前に cd だけを付けた呼び出しで投げ直してください",
-        // cd を外させない: 担当のスレッドは呼び出しごとに cwd が戻り、cd の無い gh は、番号やブランチ名の指定を別の
+        // cd を取り除かせない: 担当のスレッドは呼び出しごとに cwd が戻り、cd の無い gh は、番号やブランチ名の指定を別の
         // リポジトリの PR として解く。レビューの記録を読む git も cwd のリポジトリで動く
         names.join(", ")
     )
@@ -124,7 +124,7 @@ fn json_stream(s: &str) -> Option<Vec<Value>> {
         .ok()
 }
 
-/// 文書の置き場所。ここだけを変える PR は最初の自動レビューで足りる（検証 8、ADR-0004）
+/// 文書の配置先。ここだけを変える PR は最初の自動レビューで足りる（検証 8、ADR-0004）
 const DOCS_DIR: &str = "docs/";
 
 /// PR の変更ファイル（移動は旧パスも）。取得できなければ None
@@ -160,7 +160,7 @@ fn is_docs_only(files: Option<&[String]>) -> bool {
 /// 最後の記録の SHA から rebase だけした head（ADR-0059）なら true。Copilot のレビューの
 /// 有無・到着・内容は見ない。High のある記録は数えない（High を直せば head が変わるので、その head には直して
 /// いない High が残る）。同じ head に記録が複数あれば、最後の記録で決める（回し直して見つけた High を前の記録で
-/// 隠さない）。記録は、書き込める人のコメントだけを数える（第三者が記録を偽ってレビューを外せないように）。
+/// 隠さない）。記録は、書き込める人のコメントだけを数える（第三者が記録を偽ってレビューを除外できないように）。
 /// `rebase_base` は rebase だけかを比べるときの base（base ブランチの GitHub 上の今の先頭）で、要るときだけ呼ぶ。
 /// None なら比べない。記録を取得できなければ Err、比べられないときは false。decide-next.sh と request-rereview.sh も
 /// `claude-hooks local-review-covers` からこれを使う（記録の読み方を 1 か所に置く）
@@ -303,7 +303,7 @@ fn split_repo(r: &str) -> (&str, &str) {
     (owner, name)
 }
 
-/// ファイルの中身を `ref` 時点で読む contents API の endpoint
+/// ファイルの内容を `ref` 時点で読む contents API の endpoint
 fn contents_endpoint(owner: &str, name: &str, path: &str, git_ref: &str) -> String {
     // 区切りの / は残し、# ? 空白などをフラグメントや query と読まれないようにする
     let path: Vec<String> = path.split('/').map(uri_encode).collect();
@@ -376,7 +376,7 @@ fn same_pr_diff(dir: &std::path::Path, base: &str, old: &str, new: &str) -> bool
     ) else {
         return false;
     };
-    // 1. PR が触るファイルの中身（モードを含む）がそっくり同じ
+    // 1. PR が触るファイルの内容（モードを含む）がそっくり同じ
     let paths = |b: &str, h: &str| {
         git(dir, &["diff", "--no-renames", "--name-only", "-z", b, h]).unwrap_or_default()
     };
@@ -390,7 +390,7 @@ fn same_pr_diff(dir: &std::path::Path, base: &str, old: &str, new: &str) -> bool
         return false;
     }
     // base 側がそのファイルを変えていないことも要る。変えていると、旧 head が触れなかった
-    // ファイルを新 head が main の変更ごと元に戻した場合も、中身が一致して見える
+    // ファイルを新 head が main の変更ごと元に戻した場合も、内容が一致して見える
     // ファイル名は pathspec ではなくリテラルに渡す
     let entry = |h: &str, p: &str| git(dir, &["--literal-pathspecs", "ls-tree", h, "--", p]);
     if files.iter().all(|p| {
@@ -399,7 +399,7 @@ fn same_pr_diff(dir: &std::path::Path, base: &str, old: &str, new: &str) -> bool
     }) {
         return true;
     }
-    // 2. main も同じファイルを変えていて中身は一致しないが、PR の差分（前後の文脈を含む）が同じ
+    // 2. main も同じファイルを変えていて内容は一致しないが、PR の差分（前後の文脈を含む）が同じ
     fingerprint(dir, &old_base, old).is_some_and(|o| Some(o) == fingerprint(dir, &new_base, new))
 }
 
@@ -509,7 +509,7 @@ enum Deletion {
 
 /// マージで head のブランチが消えるか。消えなければ None。--delete-branch の値は、gh（strconv.ParseBool）が false と読む
 /// 値のときだけ消さないとみなす。変数から展開される形（$D）は数えない: 語だけでは --body の値などと見分けられず、数えると
-/// 積み重ねた PR の無いマージにも検査の問い合わせを足す
+/// 積み重ねた PR の無いマージにも検査の問い合わせを追加する
 fn branch_deletion(
     dir: &std::path::Path,
     args: &[Arg],
@@ -713,7 +713,7 @@ impl Rule for PreMergeCheck {
 
             let mut dir = shell.target_dir(cmd, &input.cwd);
             if !dir.is_dir() {
-                // 手元の cwd に戻して続ける検査は、接続先や対象の利用者の PR に当たらないので混ぜない
+                // 手元の cwd に戻して続ける検査は、接続先や対象のユーザーの PR に当たらないので混ぜない
                 if shell.runs_under_ssh_or_login(cmd) {
                     return vec![Finding::Deny(
                         "ssh や sudo -i の中で走る gh は、手元の場所で検査できないため止めます"
@@ -786,7 +786,7 @@ impl Rule for PreMergeCheck {
             if let Some(r) = selector.as_deref() {
                 view_args.push(r);
             }
-            // 項目は末尾に足す（テストの偽 gh が `--json` の値の前方一致で応答する）
+            // 項目は末尾に追加する（テストの偽 gh が `--json` の値の前方一致で応答する）
             view_args.extend([
                 "--json",
                 "number,headRefOid,reviewDecision,baseRefName,url,headRefName,isCrossRepository",
@@ -1166,7 +1166,7 @@ impl Rule for PreMergeCheck {
                             shell.escape("ALLOW_MULTI_TOPIC"),
                             "ALLOW_MULTI_TOPIC",
                             multi_topic_reason(&adrs, |path| {
-                                // PR の head の中身を読む（ブランチを手元に持たないこともある）
+                                // PR の head の内容を読む（ブランチを手元に持たないこともある）
                                 gh::gh(
                                     &dir,
                                     &[
@@ -1543,7 +1543,7 @@ mod tests {
 
     #[test]
     fn same_lines_at_another_place_in_a_file_main_also_changed_is_not_same() {
-        // 追加行は同じだが、置き場所が違う（コンフリクト解決で動かした）
+        // 追加行は同じだが、配置先が違う（コンフリクト解決で動かした）
         let (r, old, new) = rebase_case(
             "moved",
             |r| r.write("long.txt", &LONG.replacen("a3\n", "a3\nPR\n", 1)),

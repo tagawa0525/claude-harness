@@ -1,9 +1,11 @@
 //! `slurm-history.sh [--by-name] [--sacct] [FILE]` と `slurm-history.sh --job [--repo <本体のリポジトリ>] <番号>...`:
-//! 終わったジョブの記録と会計の記録から見積もりと実績を比べ、`--job` はジョブごとに排他か、コマンド、走った版を出す
+//! 終わったジョブの記録と会計の記録から見積もりと実績を比べ、`--job` はジョブごとに排他か、コマンド、
+//! 走ったバージョンを出す
 //! （ADR-0101。`~/.claude/scripts/slurm-history.sh` が呼ぶ）。
 //!
-//! 引数、出力の行、表の定義、版の決め方は `claude/scripts/slurm-history.sh` の先頭に書く。ここには、その形を作る判定を
-//! 置く。記録は [`slurm`] が読み、判定（[`table`] と [`decide`]）は Slurm の出力の形を含まない型を受ける。
+//! 引数、出力の行、表の定義、バージョンの決め方は `claude/scripts/slurm-history.sh` の先頭に書く。ここには、
+//! その形を作る判定を置く。記録は [`slurm`] が読み、判定（[`table`] と [`decide`]）は
+//! Slurm の出力の形を含まない型を受ける。
 //!
 //! 出力の行とエラーの文に書く Slurm の語（`StartTime`、`sacct`、`timed`）は、出力の行を変えないために、ここの文字列に
 //! 残す（ADR-0101 の決定と理由）。
@@ -190,8 +192,8 @@ fn shared(allocation: Option<&Allocation>) -> bool {
 }
 
 /// 表に入れるかを決める。最後まで走っていないものと、割り込みを入れた後に割り込まれないパーティションの外で終わった
-/// ものは数えて外す（main のジョブは、止められなかったときも割り込まれうる条件で走った時間なので入れない）。時刻を読むのは
-/// 入れうるものだけ（開始前に取り消したジョブは開始の時刻が無い）
+/// ものは数えて除外する（main のジョブは、止められなかったときも割り込まれうる条件で走った時間なので入れない）。
+/// 時刻を読むのは入れうるものだけ（開始前に取り消したジョブは開始の時刻が無い）
 fn take<'a>(
     job: &'a PastJob,
     preempt_since: i64,
@@ -663,9 +665,9 @@ struct ReflogEntry {
     subject: String,
 }
 
-/// reflog を新しい順に読む（読めなければ、読めたところまで）。版は項を時刻で比べて選ぶ。`git log --before=<時刻>` は
-/// コミットの日付で選ぶので rebase や amend の後は走った版でないコミットを返し、`rev-parse '<ブランチ>@{<時刻>}'` は
-/// reflog がその時刻まで届かなくても警告だけで別のコミットを返す
+/// reflog を新しい順に読む（読めなければ、読めたところまで）。バージョンは項を時刻で比べて選ぶ。
+/// `git log --before=<時刻>` はコミットの日付で選ぶので rebase や amend の後は走ったバージョンでないコミットを返し、
+/// `rev-parse '<ブランチ>@{<時刻>}'` は reflog がその時刻まで届かなくても警告だけで別のコミットを返す
 fn reflog(git_args: &[&str], reference: &str) -> Vec<ReflogEntry> {
     let mut args = git_args.to_vec();
     args.extend([
@@ -706,7 +708,7 @@ fn reflog_entry(line: &str) -> Option<ReflogEntry> {
     })
 }
 
-/// 走った版を決める材料
+/// 走ったバージョンを決める材料
 struct Evidence<'a> {
     branch: Option<&'a str>,
     /// 連絡先の commit=（-dirty を含む）
@@ -726,7 +728,7 @@ struct Evidence<'a> {
     now: i64,
 }
 
-/// 走った版
+/// 走ったバージョン
 #[derive(Debug, PartialEq)]
 enum Version {
     /// 決めた。from_reflog は、commit= が無く、ブランチの reflog の項から決めたときのその時刻
@@ -740,10 +742,10 @@ enum Version {
     Unknown { reasons: Vec<String> },
 }
 
-/// 走った版を決める。commit= があればそのコミット（本体に無ければ、-dirty なら決めない）で、版を取った時点は投げた
-/// 時刻。無ければ、ブランチの reflog の、走り始めた時刻以前の最後の項のコミットで、版を取った時点は走り始めた時刻。
-/// 版を取った時点から終わり（走っている間は今）までに、ブランチか worktree の HEAD の reflog に、版と違うコミットへ
-/// 移る項があれば決めない
+/// 走ったバージョンを決める。commit= があればそのコミット（本体に無ければ、-dirty なら決めない）で、
+/// バージョンを取った時点は投げた時刻。無ければ、ブランチの reflog の、走り始めた時刻以前の最後の項のコミットで、
+/// バージョンを取った時点は走り始めた時刻。バージョンを取った時点から終わり（走っている間は今）までに、
+/// ブランチか worktree の HEAD の reflog に、バージョンと違うコミットへ移る項があれば決めない
 fn decide(e: &Evidence) -> Version {
     let cutoff = e.now - REFLOG_DAYS * 86_400;
     let reaches = |log: &[ReflogEntry], t: i64| log.last().is_some_and(|oldest| oldest.at <= t);
@@ -814,7 +816,8 @@ fn decide(e: &Evidence) -> Version {
                 version = Some(&entry.hash);
                 version_at = Some(entry.at);
             }
-            // ブランチの版でも、投げてから Start までに worktree が別のコミットへ移っていれば、ジョブはそちらを読む
+            // ブランチのバージョンでも、投げてから Start までに worktree が別のコミットへ移っていれば、
+            // ジョブはそちらを読む
             if let Some(entry) = e.head_log.iter().find(|x| x.at <= start)
                 && Some(entry.hash.as_str()) != version
             {
@@ -1765,7 +1768,7 @@ mod tests {
             ["投げた後の変化は確かめていない（ブランチと worktree の reflog が無い）"]
         );
         assert_eq!(
-            // 版のコミットだけの reflog（30 日の前からの項は、版と違うコミットへ移っていない）
+            // バージョンのコミットだけの reflog（30 日の前からの項は、バージョンと違うコミットへ移っていない）
             note(Evidence {
                 submitted: Some(NOW - 31 * 86_400),
                 branch_log: &log[..1],

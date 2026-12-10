@@ -1,6 +1,6 @@
 //! block-secret-read が、Claude Code の設定（`CLAUDE_CONFIG_DIR` の settings.json）の permissions.deny の Read の規則を
-//! 秘密の置き場の一覧として読み、Bash でそこを読むコマンドを止めること。設定が無ければ止めず、読めなければ止めずに
-//! 理由を利用者に見せること。読み方の場合分けは src/rules/block_secret_read.rs の単体のテストが確かめる
+//! 秘密の保存先の一覧として読み、Bash でそこを読むコマンドを止めること。設定が無ければ止めず、読めなければ止めずに
+//! 理由をユーザーに見せること。読み方の場合分けは src/rules/block_secret_read.rs の単体のテストが確かめる
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

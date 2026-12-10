@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
-# home-manager の構成（homeConfigurations.test）が、配る attributes（../../config/git/attributes）を
-# ~/.config/git/attributes に置き、利用者の attributes を奪わないことを検証する（ADR-0105）
+# home-manager の構成（homeConfigurations.test）が、配布する attributes（../../config/git/attributes）を
+# ~/.config/git/attributes に置き、ユーザーの attributes を奪わないことを検証する（ADR-0105）
 # =============================================================================
-# 利用者のファイルとの衝突は home-manager の checkLinkTargets が扱う（git-attributes.nix は足さない）ので、その検査を
-# 構成の activation から取り出し、差し替えた HOME で流して、止まることを確かめる。
+# ユーザーのファイルとの衝突は home-manager の checkLinkTargets が扱う（git-attributes.nix は追加しない）ので、その
+# 検査を構成の activation から取り出し、差し替えた HOME で流して、止まることを確かめる。
 #
 # 使い方（リポジトリルートで実行）:
 #   ./nix/tests/git-attributes.sh

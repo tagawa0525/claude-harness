@@ -1,15 +1,15 @@
 //! `ja-terms staged`: ステージしたファイルの崩れた日本語の語を検査する（ADR-0014、ADR-0085）。グローバルの pre-commit が
 //! 呼ぶ。
 //!
-//! - 見るのはステージした中身（作業ツリーではない）の、Markdown とテキストとコードのファイル（拡張子は
-//!   [`ja_terms::report::syntax_of`]。大文字と小文字を問わない）。prh の辞書（prh.yml）は誤った語を並べるので外す
-//! - symlink の行き先とサブモジュール（gitlink）は文章ではないので外す
-//! - ステージした `.textlintignore` に挙げたファイルを外す。書き方は gitignore と同じなので、git 自身に当てさせる
+//! - 見るのはステージした内容（作業ツリーではない）の、Markdown とテキストとコードのファイル（拡張子は
+//!   [`ja_terms::report::syntax_of`]。大文字と小文字を問わない）。prh の辞書（prh.yml）は誤った語を並べるので除外する
+//! - symlink の行き先とサブモジュール（gitlink）は文章ではないので除外する
+//! - ステージした `.textlintignore` に挙げたファイルを除外する。書き方は gitignore と同じなので、git 自身に当てさせる
 //! - 辞書を渡されなければ、ステージしたリポジトリの辞書（`.ja-terms/prh.yml`）に共通の辞書を重ねる（ADR-0096）。コミットに
-//!   入る中身を、そのコミットに入る辞書で検査する（作業ツリーの辞書は読まない）
+//!   入る内容を、そのコミットに入る辞書で検査する（作業ツリーの辞書は読まない）
 //! - リポジトリの辞書を変えるコミットでは、重ねると外れる共通の規則のうち、リポジトリの辞書に同じ pattern の規則の無い
-//!   もの（[`ja_terms::overrides`] の `REPLACED: ` の行）を知らせる。置き換えは意図したものでもありうる（ADR-0096）ので
-//!   止めず、辞書を変えないコミットでは、同じ知らせを繰り返さないよう出さない
+//!   もの（[`ja_terms::overrides`] の `REPLACED: ` の行）を通知する。置き換えは意図したものでもありうる（ADR-0096）ので
+//!   止めず、辞書を変えないコミットでは、同じ通知を繰り返さないよう出さない
 //!
 //! 出力は `ja-terms check` と同じ形で、パスはリポジトリの直下からのもの（どのディレクトリで呼んでも同じ）。終了コード: 0 = 崩れた語が無い、
 //! 1 = 崩れた語がある、2 = 検査できなかった
@@ -156,7 +156,7 @@ fn staged_dictionary(top: &Path) -> Result<(Dictionary, Vec<String>), Failure> {
     })
 }
 
-/// このコミットがリポジトリの辞書を変えるか（ステージした版が HEAD と違う。最初のコミットでは、ステージしていれば）
+/// このコミットがリポジトリの辞書を変えるか（ステージしたバージョンが HEAD と違う。最初のコミットでは、ステージしていれば）
 fn changes_dictionary(top: &Path) -> Result<bool, Failure> {
     let changed = git(
         Some(top),
@@ -180,7 +180,7 @@ fn ignored(top: &Path) -> Result<HashSet<String>, Failure> {
         return Ok(HashSet::new());
     }
     let patterns = git(Some(top), &["show", ":.textlintignore"])?;
-    // --exclude-from はファイルを読むので、git dir の中（ほかの利用者が先に置けない）に、無い名前で作って書く
+    // --exclude-from はファイルを読むので、git dir の中（ほかのユーザーが先に置けない）に、無い名前で作って書く
     let (path, mut file) = private_file(top)?;
     let written = file.write_all(&patterns);
     drop(file);

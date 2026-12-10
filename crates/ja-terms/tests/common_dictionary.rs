@@ -57,7 +57,7 @@ impl Scratch {
     }
 }
 
-/// 利用者の git の設定と、外の git の環境変数に左右されない git
+/// ユーザーの git の設定と、外の git の環境変数に左右されない git
 fn git(dir: &Path, base: &Path) -> Command {
     let mut command = Command::new("git");
     isolate(&mut command, base);
@@ -77,7 +77,7 @@ fn isolate(command: &mut Command, base: &Path) {
 }
 
 /// dir で、ホームを home にして ja-terms を実行する。dictionary が Some なら環境変数でその辞書を渡し、None なら
-/// 環境変数を外す（ホームの下の辞書を読む）
+/// 環境変数を取り除く（ホームの下の辞書を読む）
 fn ja_terms(
     scratch: &Scratch,
     dir: &Path,
@@ -122,7 +122,7 @@ fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
-/// 4 つのサブコマンドを、それぞれの対象（ファイル、標準入力、メッセージのファイル、ステージした中身）に規則の語を
+/// 4 つのサブコマンドを、それぞれの対象（ファイル、標準入力、メッセージのファイル、ステージした内容）に規則の語を
 /// 置いて実行した結果（名前と出力）
 fn every_subcommand(
     scratch: &Scratch,
@@ -178,7 +178,7 @@ fn every_subcommand_reads_the_common_dictionary_from_the_variable() {
 
 #[test]
 fn every_subcommand_reads_the_common_dictionary_under_the_home() {
-    // 規則を足した辞書を claude-setup sync が置く場所に置けば、ビルドし直さずに効く
+    // 規則を追加した辞書を claude-setup sync が置く場所に置けば、ビルドし直さずに効く
     let scratch = Scratch::new("home");
     scratch.write("home/.config/ja-terms/prh.yml", RULES);
     let home = scratch.0.join("home");

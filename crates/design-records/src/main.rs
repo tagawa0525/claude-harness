@@ -5,9 +5,10 @@
 //!                                      番号を予約して <dir>/NNNN-<slug>.md を作り、リポジトリの直下からのパスを出す
 //!                                      （dir は docs/adr か docs/issues。省けば adr）。ADR の slug は決めたことを
 //!                                      動詞で始めた英語の kebab-case。OKF のバンドルでは記録の上の索引に記録の行も
-//!                                      足し（既にある行は直さない）、一緒にコミットする索引を標準エラーの NEXT: に出す
+//!                                      追加し（既にある行は直さない）、一緒にコミットする索引を標準エラーの
+//!                                      NEXT: に出す
 //!   design-records renumber [--kind adr|issue] <old> [<new>]
-//!                                      このブランチで足した記録 <old> を <new>（省けば次の番号）に振り直し、
+//!                                      このブランチで追加した記録 <old> を <new>（省けば次の番号）に振り直し、
 //!                                      ファイル名と参照を付け替えて 1 コミットにする。新しいパスを出す
 //!   design-records prune               既定ブランチの履歴に記録が入った予約のタグを、ローカルと origin から消す
 //!   design-records prune --stale [--days N] [--delete]
@@ -19,12 +20,12 @@
 //!                                      パス。pre-commit が渡すステージ済みのファイル）からは置き換えられた ADR への
 //!                                      参照を探し、FILE の ADR は確定した後の、決めた時点の記録（表題、背景、決定
 //!                                      の要因、検討した案、決定と理由、各案の長所と短所、直せないフロントマターの
-//!                                      キー）の変更と、決定と理由の変更に「## 変更」の項が足されたか（項の形は見ない）を見る。分岐点から足した amends は、FILE によらず全 ADR で見る（error）。FILE か
+//!                                      キー）の変更と、決定と理由の変更に「## 変更」の項が追加されたか（項の形は見ない）を見る。分岐点から追加した amends は、FILE によらず全 ADR で見る（error）。FILE か
 //!                                      --changed を渡すと、warning は FILE のものだけ（--changed は FILE が 0 件の
 //!                                      ときも。pre-commit で使う）
 //!   design-records index               OKF のバンドル（docs/index.md が okf_version を持つ docs/）の索引に、載っていない文書と下位の
-//!                                      ディレクトリの行を足し、既にある行の説明を文書の description に合わせ、書いたパスを
-//!                                      出す（ADR-0092）。`check` が同じバンドルの type と索引を検査する
+//!                                      ディレクトリの行を追加し、既にある行の説明を文書の description に合わせ、
+//!                                      書いたパスを出す（ADR-0092）。`check` が同じバンドルの type と索引を検査する
 //!   design-records status              標準入力の文書のフロントマターの status を出す（無ければ -）
 //!
 //! 終了コード: 0 = 成功（注意だけのときも）、1 = 違反か失敗、2 = 使い方の誤り
@@ -158,7 +159,7 @@ fn new(kind: Kind, slug: &str, title: &str) -> Result<ExitCode> {
     }
     let path = numbering::new(kind, slug, title, &today()?)?;
     println!("{path}");
-    // OKF のバンドルでは、記録を足すと索引に載っていない文書になり、check が止める。index と同じ行を足し、
+    // OKF のバンドルでは、記録を追加すると索引に載っていない文書になり、check が止める。index と同じ行を追加し、
     // 一緒にコミットする索引を示す。パスを受ける呼び出し（`$(design-records new …)`）を壊さないよう、標準エラーに出す
     // 番号の予約と記録はもう済んでいるので、索引を書けなくても失敗で終えない（呼び直すと番号をもう 1 つ予約する）
     match repo_root().and_then(|root| write_indexes(&root, Some(&path))) {
@@ -215,7 +216,7 @@ fn run_check(files: &[&str], changed_only: bool) -> Result<ExitCode> {
     }
     let mut scanned = BTreeMap::new();
     for path in files {
-        // 中身の読めないもの（消したファイル、テキストでないファイル）は参照を書けないので見ない
+        // 内容の読めないもの（消したファイル、テキストでないファイル）は参照を書けないので見ない
         if let Ok(bytes) = fs::read(root.join(path))
             && let Ok(text) = String::from_utf8(bytes)
         {
@@ -268,17 +269,16 @@ fn issue_numbers(paths: &[String]) -> Option<BTreeSet<u32>> {
 
 /// 既定ブランチとの分岐点からの ADR の変更のうち、示すもの。
 ///
-/// - 一部の置き換えの結び（`amends`）に足した ADR（違反。[`added_amends`]）。一部の変更は、変える ADR の「## 変更」に
+/// - 一部の置き換えの結び（`amends`）に追加した ADR（違反。[`added_amends`]）。一部の変更は、変える ADR の「## 変更」に
 ///   書き、結びは分岐点に既にあるものだけを残す（ADR-0067）。status によらず、分岐点に無い ADR も見る
 /// - 確定した ADR の決めた時点の記録（[`body_changed`]）の変更と削除（注意）と、決定と理由の変更に「## 変更」の項が
-///   足されていないこと（注意。[`decision_changed_without_change_item`]）。main にマージする前のブランチの上の
+///   追加されていないこと（注意。[`decision_changed_without_change_item`]）。main にマージする前のブランチの上の
 ///   変更は status によらず自由なので、分岐点で決める前の status だった ADR と、分岐点に無い ADR は見ない
 /// - 分岐点から superseded になった ADR を、まだ `requires` に持つ ADR（注意。[`superseded_dependents`]）
 ///
 /// 確認の節のファイルの注意（[`stale_confirmations`]）は、`changed_only` でなければ全 ADR で、そうなら `files` の ADR だけ見る。
-/// `amends` の追加は `files` によらずすべての ADR で見る。凍結の注意は `files` の ADR だけを比べ（改名は改名前の版と
-/// 比べる）、削除は渡されたかによらず示す（pre-commit は消した
-/// ファイルを渡さない）。
+/// `amends` の追加は `files` によらずすべての ADR で見る。凍結の注意は `files` の ADR だけを比べ（改名は改名前の
+/// バージョンと比べる）、削除は渡されたかによらず示す（pre-commit は消したファイルを渡さない）。
 fn branch_changes(
     root: &Path,
     adrs: &BTreeMap<String, String>,
@@ -289,7 +289,8 @@ fn branch_changes(
         return Ok(Vec::new());
     }
     let (base, shown) = match default_branch(root)? {
-        // 分岐点が無ければ（orphan のブランチ、浅い clone）、比べる版が無いので見ない（注意だけの検査で止めない）
+        // 分岐点が無ければ（orphan のブランチ、浅い clone）、
+        // 比べるバージョンが無いので見ない（注意だけの検査で止めない）
         Some(branch) => match git(root, &["merge-base", "HEAD", &branch]) {
             Ok(base) => (base.trim().to_string(), branch),
             Err(_) => return Ok(Vec::new()),
@@ -453,12 +454,13 @@ fn branch_changes(
 }
 
 /// ブランチが ADR の最後に変えたコミットより後に、ADR の「確認」の節に挙げたファイルを変えたコミットがあれば、その
-/// ファイルごとの注意（#53）。実装を直したのに ADR の決定、帰結、確認が前の版のままになる食い違いを、書いた人の記憶に
-/// 頼らず見つける。ADR を作業ツリーかインデックスで HEAD から変えているときは、ADR のほうが新しいので見ない。挙げたものが
-/// HEAD のファイル（blob）でなければ見ない（コマンドや外のパスの可能性があり、実在でしか区別できない）。実装の変更が ADR の内容を
-/// 変えるとは限らないので、修正を求めずに見直しを求める文にする。
+/// ファイルごとの注意（#53）。実装を直したのに ADR の決定、帰結、確認が前のバージョンのままになる食い違いを、
+/// 書いた人の記憶に頼らず見つける。ADR を作業ツリーかインデックスで HEAD から変えているときは、ADR のほうが新しい
+/// ので見ない。挙げたものが HEAD のファイル（blob）でなければ見ない（コマンドや外のパスの可能性があり、実在でしか
+/// 区別できない）。実装の変更が ADR の内容を変えるとは限らないので、修正を求めずに見直しを求める文にする。
 fn stale_confirmations(root: &Path, base: &str, adr: &str, text: &str) -> Result<Vec<Finding>> {
-    // 作業ツリーかインデックスの ADR が HEAD と違えば、ADR のほうが新しい（直した版をこれからコミットする）ので見ない
+    // 作業ツリーかインデックスの ADR が HEAD と違えば、ADR のほうが新しい（直したバージョンをこれからコミット
+    // する）ので見ない
     if !git_ok(root, &["diff", "--quiet", "HEAD", "--", adr])? {
         return Ok(Vec::new());
     }
@@ -499,7 +501,7 @@ fn status() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// docs/ の、バンドルの一部の .md のうち `keep` に当たるもののパスと中身（`untracked` なら追跡していないものも含める）。
+/// docs/ の、バンドルの一部の .md のうち `keep` に当たるもののパスと内容（`untracked` なら追跡していないものも含める）。
 /// バンドルでなければ空。
 fn bundle_files(
     root: &Path,
@@ -521,7 +523,7 @@ fn bundle_files(
     Ok(files)
 }
 
-/// バンドルの索引に載っていない行を足し、既にある行の説明を文書に合わせ、書いたパスを出す（ADR-0092）。
+/// バンドルの索引に載っていない行を追加し、既にある行の説明を文書に合わせ、書いたパスを出す（ADR-0092）。
 fn index() -> Result<ExitCode> {
     let Some(written) = write_indexes(&repo_root()?, None)? else {
         eprintln!(
@@ -535,13 +537,13 @@ fn index() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// バンドルの索引に、追跡していないものを含めて載っていない文書と下位のディレクトリの行を足し、書いた索引のパスを返す。
-/// `record` を渡さなければ（index）、既にある行の説明も文書の `description` に合わせる。
+/// バンドルの索引に、追跡していないものを含めて載っていない文書と下位のディレクトリの行を追加し、
+/// 書いた索引のパスを返す。`record` を渡さなければ（index）、既にある行の説明も文書の `description` に合わせる。
 /// `record` を渡すと（new）、追跡していない文書は、その記録と、記録の上のディレクトリの索引（先の new が書いた、まだ
 /// コミットしていない索引）だけを数える。ほかの下書き（索引まで書いたディレクトリを含む）を索引に載せると、コミットしない
 /// ファイルへの行を記録と一緒にコミットさせる。バンドルでなければ何も書かずに `None`。
 fn write_indexes(root: &Path, record: Option<&str>) -> Result<Option<Vec<String>>> {
-    // 記録の上のディレクトリの索引（new が足す先）
+    // 記録の上のディレクトリの索引（new が追加する先）
     let indexes: BTreeSet<String> = record
         .map(|record| {
             Path::new(record)
@@ -570,7 +572,7 @@ fn write_indexes(root: &Path, record: Option<&str>) -> Result<Option<Vec<String>
     }
     let mut written = Vec::new();
     // new は上の索引だけを書く。ほかの索引（追跡していない、手で直したものを含む）は読んでいないので、作り直すと上書きする。
-    // new は行を足すだけにする（既にある行の説明の修正を、記録のコミットに混ぜない）
+    // new は行を追加するだけにする（既にある行の説明の修正を、記録のコミットに混ぜない）
     let existing = match record {
         Some(_) => Existing::Keep,
         None => Existing::SyncDescriptions,

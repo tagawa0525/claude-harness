@@ -144,7 +144,7 @@ fn entries(raw: &[u8]) -> Result<HashMap<Vec<u8>, String>, Leave> {
     Ok(out)
 }
 
-/// old から new で中身の変わったパス。パスの増減と種類の変わったものがあれば残す
+/// old から new で内容の変わったパス。パスの増減と種類の変わったものがあれば残す
 fn rewritten_paths(w: &Path, old: &str, new: &str) -> Result<Vec<Vec<u8>>, Halt> {
     let raw = plain(w, &["diff-tree", "-r", "-z", "--no-renames", old, new])?;
     let fields: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
@@ -265,7 +265,7 @@ fn plan(w: &Path, old: &str, mapping: &CommitMap) -> Result<Plan, Halt> {
         .into());
     }
     let unstaged = names(&plain(w, &["diff-files", "-z", "--name-only"])?);
-    // git add -N のパスは、index に空の項があるだけで中身はステージしていない。--ita-invisible-in-index は
+    // git add -N のパスは、index に空の項があるだけで内容はステージしていない。--ita-invisible-in-index は
     // その項を無いものとして比べる（diff-files の状態は、ファイルを消すと A から D に変わるので、見分けに使えない）
     let staged = names(&plain(
         w,
@@ -325,7 +325,7 @@ fn plan(w: &Path, old: &str, mapping: &CommitMap) -> Result<Plan, Halt> {
     })
 }
 
-/// 手を付けた、追跡している書き換えたファイルの、変換を当てた中身。変換が止まれば Stop
+/// 手を付けた、追跡している書き換えたファイルの、変換を当てた内容。変換が止まれば Stop
 fn converted(w: &Path, plan: &Plan, t: &mut Transformer) -> Result<Vec<(PathBuf, Vec<u8>)>, Halt> {
     let mut contents = Vec::new();
     for p in &plan.rewritten {
@@ -353,8 +353,8 @@ fn converted(w: &Path, plan: &Plan, t: &mut Transformer) -> Result<Vec<(PathBuf,
     Ok(contents)
 }
 
-/// f の中身を data にする。同じディレクトリの一時ファイルに書き、f の権限をコピーして rename で置き換える（f に直に
-/// 書くと先に中身を消すので、書き込みの失敗で未コミットの編集が壊れる。読み出し専用のファイルも書ける）
+/// f の内容を data にする。同じディレクトリの一時ファイルに書き、f の権限をコピーして rename で置き換える（f に直に
+/// 書くと先に内容を消すので、書き込みの失敗で未コミットの編集が壊れる。読み出し専用のファイルも書ける）
 fn replace_file(f: &Path, data: &[u8]) -> Result<(), Stop> {
     let fail = |e: std::io::Error| Stop(format!("{}: 書けない: {e}", f.display()));
     let permissions = std::fs::metadata(f).map_err(fail)?.permissions();
@@ -389,7 +389,7 @@ fn replace_file(f: &Path, data: &[u8]) -> Result<(), Stop> {
 }
 
 /// tmp を f の名前に置き換える。Windows は読み出し専用のファイルの上に rename できないので、置き換える間だけ f の
-/// 読み出し専用を外す（置き換えた後の f は、tmp に付けた元の権限を持つ）
+/// 読み出し専用を解除する（置き換えた後の f は、tmp に付けた元の権限を持つ）
 fn replace_over(tmp: &Path, f: &Path, permissions: &std::fs::Permissions) -> std::io::Result<()> {
     if cfg!(windows) && permissions.readonly() {
         let mut writable = permissions.clone();
@@ -422,7 +422,7 @@ fn sync_one(
         }
         converted(w, &plan, t)?; // 書く前に、変換が止まらないことを確かめる
         // 未コミットの文書の古い番号を付け直す。これを最初の書き込みにするのは、remap が止まる理由（曖昧な番号、
-        // 消えたコミットを指す番号）は文書の中身によって起き、止まるときは何も書かないので、worktree を変えずに残せるため
+        // 消えたコミットを指す番号）は文書の内容によって起き、止まるときは何も書かないので、worktree を変えずに残せるため
         let remap = Command::new("commit-refs")
             .arg("remap")
             .arg(map_path)
@@ -481,9 +481,9 @@ fn apply(
     t: &mut Transformer,
     remapped: Option<&[u8]>,
 ) -> Result<Option<String>, Halt> {
-    // GIT_LITERAL_PATHSPECS を足すのは、パスの *、? を pathspec の型として読ませないため
+    // GIT_LITERAL_PATHSPECS を追加するのは、パスの *、? を pathspec の型として読ませないため
     let env = [("GIT_LITERAL_PATHSPECS", "1")];
-    // 変換は、remap が番号を付け直した後の中身に当てる
+    // 変換は、remap が番号を付け直した後の内容に当てる
     let contents = if clean {
         Vec::new()
     } else {
@@ -507,7 +507,7 @@ fn apply(
         .collect();
     let from_file = ["--pathspec-from-file=-", "--pathspec-file-nul"];
     if !untouched.is_empty() {
-        // 手を付けていないファイルは、index と作業ツリーを新しい中身にする
+        // 手を付けていないファイルは、index と作業ツリーを新しい内容にする
         let args = [&["checkout", "HEAD"][..], &from_file].concat();
         git(w, &args, &env, Some(&paths_input(untouched)))?;
     }
@@ -517,15 +517,15 @@ fn apply(
         .filter(|p| plan.unstaged.contains(*p))
         .collect();
     if !index_only.is_empty() {
-        // 変えたがステージしていないファイルの index を、新しい HEAD の中身にする（作業ツリーは変えない）
+        // 変えたがステージしていないファイルの index を、新しい HEAD の内容にする（作業ツリーは変えない）
         let args = [&["reset", "-q", "HEAD"][..], &from_file].concat();
         git(w, &args, &env, Some(&paths_input(index_only)))?;
     }
     for (f, data) in &contents {
         replace_file(f, data)?;
     }
-    // ステージしていたパスを、直した中身でステージし直す（部分のステージは plan で除いた）。index に無いパス
-    // （git rm --cached、git rm）は足さない
+    // ステージしていたパスを、直した内容でステージし直す（部分のステージは plan で除いた）。index に無いパス
+    // （git rm --cached、git rm）は追加しない
     let mut restage: Vec<&Vec<u8>> = plan
         .staged
         .iter()

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# claude/scripts/kept-sentences.sh（規則の文書を縮めたとき、残した文が元の版にあるかを確かめる）のテスト
+# claude/scripts/kept-sentences.sh（規則の文書を縮めたとき、残した文が元のバージョンにあるかを確かめる）のテスト
 #
 # 実行: bash claude/tests/scripts/kept-sentences.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script kept-sentences（ADR-0088）。ブランチでビルドしたバイナリで確かめる
+# 実装は claude-hooks script kept-sentences（ADR-0088）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
@@ -11,7 +11,7 @@ KEPT="$SCRIPTS_DIR/kept-sentences.sh"
 D="$TEST_ROOT/docs"
 mkdir -p "$D"
 
-# /git-merge と /delegate を縮めたブランチ（2026-11-08 のマージ）の前の版の、変わった 5 件の段落
+# /git-merge と /delegate を縮めたブランチ（2026-11-08 のマージ）の前のバージョンの、変わった 5 件の段落
 cat >"$D/old.md" <<'MD'
 
 rebase の前に、古い土台（`git merge-base main [branch]`）と旧先端（`git rev-parse [branch]`）を控える（「レビュー」の rebase 後の判断で
@@ -43,7 +43,7 @@ rebase の前に、古い土台（`git merge-base main [branch]`）と旧先端�
   「直さない（non-blocking）」の項に従う）。
 MD
 
-# 同じブランチの後の版の 5 件（凍結する部分の一覧と理由、「順に」、行の形の一覧、普通の手順のまとめの語、
+# 同じブランチの後のバージョンの 5 件（凍結する部分の一覧と理由、「順に」、行の形の一覧、普通の手順のまとめの語、
 # range-diff と git log のコマンドが落ちた）
 cat >"$D/slim.md" <<'MD'
 rebase の前に、古い土台（`git merge-base main [branch]`）と旧先端（`git rev-parse [branch]`）を控える（「レビュー」の rebase 後の
@@ -79,7 +79,7 @@ assert_contains "$out" "（マージの前に直す理由は上の項と同じ�
 assert_contains "$out" "CHANGED: $D/slim.md:12: 依頼の「前提」の欄の行と、欄の外"
 assert_contains "$out" "\`前提が誤り: …\`、\`抜け道: …\`）と直さない理由の 1 文"
 
-it "kept-sentences: 元の版をそのまま渡せば、何も出さず 0 で終わる"
+it "kept-sentences: 元のバージョンをそのまま渡せば、何も出さず 0 で終わる"
 out=$("$KEPT" --old "$D/old.md" --new "$D/old.md" 2>&1)
 assert_eq 0 $?
 assert_eq "" "$out"
@@ -116,13 +116,13 @@ assert_eq 1 $?
 assert_contains "$out" "CHANGED: $D/c2.md:1: 最後の。"
 assert_not_contains "$out" "最初の文"
 
-it "kept-sentences: 別の段落の文をつないだ文は、元の版で隣り合っていても見つける"
+it "kept-sentences: 別の段落の文をつないだ文は、元のバージョンで隣り合っていても見つける"
 printf '%s\n' '前の段落の文' '' '次の段落の文。' >"$D/e.md"
 printf '%s\n' '前の段落の文次の段落の文。' >"$D/e2.md"
 out=$("$KEPT" --old "$D/e.md" --new "$D/e2.md" 2>&1)
 assert_eq 1 $?
 
-it "kept-sentences: 今の版を複数のファイルに分けても、元の版の文なら数えない"
+it "kept-sentences: 今のバージョンを複数のファイルに分けても、元のバージョンの文なら数えない"
 printf '%s\n' '- 一つ目の文。' '- 二つ目の文。' >"$D/f.md"
 printf '%s\n' '- 一つ目の文。' >"$D/f1.md"
 printf '%s\n' '# 移した先' '' '- 二つ目の文。' >"$D/f2.md"

@@ -2,10 +2,11 @@
 //!
 //! ステージ 1 は `git fast-export --no-data` の流れを読み、語を直したブロブと本文を `git fast-import` に渡す。
 //! fast-export の設定は filter-repo 2.47.0 の fep_cmd に、ブロブを流さない `--no-data` と、署名つきのコミットの扱いを
-//! 足したもの（コミットの署名は中身を変えると合わないので外す。照合は gpgsig の見出しを比べない）。流れはブロブと本文の
-//! ほかを書き換えずに渡すので、コミットは消えず（filter-repo の `--prune-empty=never`、`--prune-degenerate=never`）、
-//! 本文の番号はステージ 2 だけが付け直し（`--preserve-commit-hashes`）、本文の符号化は変わらず（`--preserve-commit-encoding`）、
-//! repack もしない（`--no-gc`）。replace の ref も足さない（`--replace-refs=delete-no-add`）。
+//! 追加したもの（コミットの署名は内容を変えると合わないので取り除く。照合は gpgsig の見出しを比べない）。
+//! 流れはブロブと本文のほかを書き換えずに渡すので、コミットは消えず（filter-repo の `--prune-empty=never`、
+//! `--prune-degenerate=never`）、本文の番号はステージ 2 だけが付け直し（`--preserve-commit-hashes`）、
+//! 本文の符号化は変わらず（`--preserve-commit-encoding`）、repack もしない（`--no-gc`）。
+//! replace の ref も追加しない（`--replace-refs=delete-no-add`）。
 
 use crate::{Stop, Transformer, Words, git};
 use commit_refs::object::{CatFile, Header, split_command, split_object, strip_signature, values};
@@ -20,7 +21,7 @@ const MODE_GITLINK: &[u8] = b"160000";
 /// 照合で比べない、コミットの見出し。tree と parent は別に比べ、署名は書き換えで外れる
 const SKIPPED_HEADERS: [&[u8]; 5] = [b"tree", b"parent", b"gpgsig", b"gpgsig-sha256", b"mergetag"];
 /// filter-repo 2.47.0 の fep_cmd の設定（--all の代わりに、ブランチとタグを標準入力で渡す）に、--no-data と
-/// --signed-commits=strip を足したもの
+/// --signed-commits=strip を追加したもの
 const FAST_EXPORT: &[&str] = &[
     "fast-export",
     "--no-data",
@@ -43,7 +44,7 @@ const FAKE_TAGGER: &[u8] = b"Unspecified Tagger <unspecified-tagger> 0 +0000";
 /// run が語の指定を記録し、sync-worktrees が読む、作業ディレクトリの中のファイルの名前
 pub const WORDS_RECORD: &str = "words";
 
-/// `--dictionary` の無い run が、読んだ共通の辞書の中身を書く、作業ディレクトリのファイル（ADR-0097）。記録には
+/// `--dictionary` の無い run が、読んだ共通の辞書の内容を書く、作業ディレクトリのファイル（ADR-0097）。記録には
 /// `--dictionary` としてこのパスを書く
 pub const COMMON_COPY: &str = "common-prh.yml";
 
@@ -226,7 +227,7 @@ fn unquote(path: &[u8]) -> Vec<u8> {
     out
 }
 
-/// 1 行ずつ読み、次の行を覗ける読み手。`data` の中身はバイト数で読む
+/// 1 行ずつ読み、次の行を覗ける読み手。`data` の内容はバイト数で読む
 struct Lines<R> {
     reader: R,
     peeked: Option<Vec<u8>>,
@@ -393,7 +394,7 @@ pub fn stage1(repo: &Path, transformer: &mut Transformer) -> Result<(Counts, Com
         };
         map.insert(original, new.to_string());
     }
-    // fast-import は ref を動かすが作業ツリーは変えないので、チェックアウトしたブランチの新しい中身にする
+    // fast-import は ref を動かすが作業ツリーは変えないので、チェックアウトしたブランチの新しい内容にする
     git(repo, &["reset", "-q", "--hard"])?;
     write_map(
         &repo.join(".git").join("history-rewrite").join("commit-map"),
@@ -680,7 +681,7 @@ impl<'a> Verifier<'a> {
                 pruned.join(" ")
             ));
         }
-        // 番号の変わらないコミットも確かめる（変換が中身を変えるはずなのに当てなかったものを見る）
+        // 番号の変わらないコミットも確かめる（変換が内容を変えるはずなのに当てなかったものを見る）
         let mut pairs: Vec<(String, String)> = self
             .mapping
             .iter()
@@ -1077,8 +1078,8 @@ fn resolve(path: &Path) -> Result<PathBuf, Stop> {
 
 /// run の本体。出力は main.rs の冒頭
 pub fn run(words: &Words, source: &Path, workdir: &Path) -> Result<(), Stop> {
-    // --dictionary が無ければ、共通の辞書を 1 度だけ読み、その中身で変換を作り、同じ中身を作業ディレクトリにコピーして
-    // 記録する（sync-worktrees までに claude-sync が辞書を配り直しても、同じ変換を当てる。ADR-0097）
+    // --dictionary が無ければ、共通の辞書を 1 度だけ読み、その内容で変換を作り、同じ内容を作業ディレクトリにコピーして
+    // 記録する（sync-worktrees までに claude-sync が辞書を再配布しても、同じ変換を当てる。ADR-0097）
     let common = if words.dictionaries.is_empty() {
         Some(ja_terms::common::read().map_err(|e| Stop(e.to_string()))?)
     } else {

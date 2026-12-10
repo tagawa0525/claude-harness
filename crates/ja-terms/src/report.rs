@@ -5,7 +5,7 @@
 //! - 行と列の順に、同じ位置なら報告した順に並べる（sort-messages-process.js。JavaScript の sort は安定）
 //!
 //! textlint は同じ位置と同じ文の報告を 1 つにする（filter-duplicated-process.js）が、prh だけの報告では起きない
-//! （Str の範囲は重ならず、1 つの Str の中の一致は重なりを外した後に同じ開始を持たない）ので、まとめない。
+//! （Str の範囲は重ならず、1 つの Str の中の一致は重なりを取り除いた後に同じ開始を持たない）ので、まとめない。
 
 use crate::{Dictionary, LINE_TERMINATORS, TextError, strs};
 

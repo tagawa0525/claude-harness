@@ -2,11 +2,12 @@
 //!
 //! 判定（slurm_run の待ち、印、終了コード、slurm_queue の走る順と並べ直す列）は、ここが返す、Slurm の名前や出力の形を
 //! 含まない型（[`JobRecord`]、[`JobState`]、[`RunningJob`]、[`Submission`]、[`QueuedJob`]）を受ける。会社の環境の
-//! スケジューラ（Sun Grid Engine）の実装を後で足すため、Slurm に依る所をこのモジュールに集める（#353）。差し替えの口
-//! （trait）は、2 つ目の実装を足すときに 2 つを比べて切り出す。
+//! スケジューラ（Sun Grid Engine）の実装を後で追加するため、Slurm に依存する所をこのモジュールに集める（#353）。
+//! 差し替えの口（trait）は、2 つ目の実装を追加するときに 2 つを比べて切り出す。
 //!
-//! 状態は `--json=v0.0.45` の形で読む。版を固定するのは、Slurm の更新で形が変わったときに、読み違えずに起動の失敗で
-//! 気付くため。r995 の Slurm は 26.05.6 で、選べる形の版は v0.0.42〜v0.0.45（2026-11-19 に確かめた）。
+//! 状態は `--json=v0.0.45` の形で読む。バージョンを固定するのは、Slurm の更新で形が変わったときに、
+//! 読み違えずに起動の失敗で気付くため。r995 の Slurm は 26.05.6 で、選べる形のバージョンは v0.0.42〜v0.0.45
+//! （2026-11-19 に確かめた）。
 
 use regex::Regex;
 use serde_json::Value;
@@ -443,7 +444,7 @@ fn secs_text(secs: u32) -> String {
 ///
 /// slurm_make_time_str は機械の時間帯（localtime_r）と SLURM_TIME_FORMAT で書くが、ここは JST の %FT%T に
 /// 固定する。r995 の時間帯は Asia/Tokyo で、SLURM_TIME_FORMAT は設定していない（2026-11-19 に確かめた）。機械の
-/// 時間帯を読むには chrono を足すか localtime_r を unsafe で呼ぶことになり、どちらも一覧の 1 欄のためには重い
+/// 時間帯を読むには chrono を追加するか localtime_r を unsafe で呼ぶことになり、どちらも一覧の 1 欄のためには重い
 fn start_text(time: i64) -> Option<String> {
     match time {
         0 => Some("N/A".to_string()),
@@ -722,7 +723,7 @@ fn quiet_output(argv: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// 終わったジョブの記録のファイル（jobcomp/filetxt）の置き場。r995 の JobCompLoc
+/// 終わったジョブの記録のファイル（jobcomp/filetxt）の保存先。r995 の JobCompLoc
 pub const COMPLETIONS: &str = "/var/log/slurm/job_completions";
 
 /// 投げたときの資源の取り方（コマンド行の sbatch の直後の語。slurm-run は排他のときだけそこに --exclusive を置き、-c の
@@ -1073,8 +1074,8 @@ pub struct AccountedJob {
 /// 会計の記録の、番号 job のジョブ（ステップを除く）。記録が無ければ None。sacct の標準エラーはそのまま流す。
 ///
 /// 状態だけは文字の出力（`-o State`）で読む。取り消したジョブの文字の出力は `CANCELLED by <取り消した uid>` で、JSON は
-/// 取り消した利用者を名前（`kill_request_user`。26.05.6 の data_parser の v0.0.45 の parsers.c の DUMP_FUNC(USER_ID)）で
-/// しか持たず、uid の数を持たない
+/// 取り消したユーザーを名前（`kill_request_user`。26.05.6 の data_parser の v0.0.45 の parsers.c の
+/// DUMP_FUNC(USER_ID)）でしか持たず、uid の数を持たない
 pub fn accounted_job(job: &str) -> Result<Option<AccountedJob>, AccountingError> {
     let run = |args: &[&str]| -> Result<String, AccountingError> {
         let out = Command::new("sacct")
@@ -1095,7 +1096,7 @@ pub fn accounted_job(job: &str) -> Result<Option<AccountedJob>, AccountingError>
     else {
         return Ok(None);
     };
-    // 記録のあるジョブだけ、状態を読み足す
+    // 記録のあるジョブだけ、状態を追加で読む
     let state = run(&["-j", job, "-X", "-P", "-n", "-o", "State"])?;
     found.state = state.lines().next().unwrap_or("").to_string();
     Ok(Some(found))

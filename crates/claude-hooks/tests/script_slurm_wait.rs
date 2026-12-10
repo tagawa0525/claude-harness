@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// scontrol show job <番号> の偽物。FAKE_FORGOTTEN なら覚えていない（空の jobs）。ほかは、その番号で呼ばれて FAKE_RUNNING
 /// 回（番号ごとの FAKE_RUNNING_<番号> があればそれ）までは RUNNING、その後は FAKE_STATE（既定 COMPLETED）と終了コード
 /// FAKE_EXIT_<番号>（無ければ FAKE_EXIT、既定 0）の終わったジョブを返す。FAKE_FAILING_<番号>（無ければ FAKE_FAILING）回までは失敗する（制御のデーモンの
-/// 一時の不調）。呼ばれた番号は scontrol.count に足す
+/// 一時の不調）。呼ばれた番号は scontrol.count に追記する
 const SCONTROL: &str = r#"#!/bin/sh
 job=$3
 n=$(($(cat "$T/scontrol.$job" 2>/dev/null || echo 0) + 1))
@@ -50,7 +50,7 @@ printf '{"jobs":[{"job_id":%s,"name":"xlc-2G","partition":"main","stdout_expande
 
 const HOSTNAME: &str = "#!/bin/sh\necho r995\n";
 
-/// 偽の Slurm と HOME（ログの置き場）を置いた一時のディレクトリ
+/// 偽の Slurm と HOME（ログの保存先）を置いた一時のディレクトリ
 struct Slurm {
     root: PathBuf,
 }
@@ -159,7 +159,7 @@ fn a_running_job_is_waited_for_and_ends_with_the_lines_of_slurm_run() {
         "{text}"
     );
     assert!(text.ends_with("EXIT: 0\n"), "{text}");
-    // TIME: の行はログにも書き足す
+    // TIME: の行はログにも追記する
     assert!(
         std::fs::read_to_string(s.log())
             .unwrap()
@@ -355,7 +355,7 @@ fn a_missing_scontrol_fails_at_once_instead_of_waiting_forever() {
     let s = Slurm::new();
     std::fs::remove_file(s.root.join("bin/scontrol")).unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_claude-hooks"));
-    // scontrol の無い PATH（偽物の置き場だけ）
+    // scontrol の無い PATH（偽物のディレクトリだけ）
     let out = cmd
         .args(["script", "slurm-wait", "42"])
         .env("PATH", s.root.join("bin"))

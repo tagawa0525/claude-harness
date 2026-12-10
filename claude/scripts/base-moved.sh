@@ -1,5 +1,5 @@
 #!/bin/sh
-# base-moved.sh — 比較元が分岐点から進み、ブランチと同じパスを触っていないかを知らせる。中身は claude-hooks script
+# base-moved.sh — 比較元が分岐点から進み、ブランチと同じパスを触っていないかを伝える。実装は claude-hooks script
 # base-moved（Rust にして Windows でも動かす。fetch するかの決め方と WARN もそこに書く）。スキルの文はこのスクリプトの
 # 名前とパスで呼ぶので、ファイルは残して呼ぶ
 #

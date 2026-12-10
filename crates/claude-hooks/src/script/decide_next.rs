@@ -328,7 +328,7 @@ fn docs_only(pr: &pr_url::Pr) -> bool {
 
 /// head がローカルレビューの記録で覆われているか（`claude-hooks local-review-covers`。CLAUDE_HOOKS_BIN があればそれ、
 /// 無ければ自分を起動する）。確かめられなければ、理由を出して None（記録が無いとみなして判定を進めない。Copilot に
-/// 出すかどうかを誤るより、止めて知らせる）。
+/// 出すかどうかを誤るより、止めて通知する）。
 /// プロセスの中の関数（`rules::local_review_covers_for_pr`）を呼ばないのは、判定の表の sh のテストが CLAUDE_HOOKS_BIN
 /// で判定を偽物に差し替えて、表の分かれ道を確かめるため（判定そのものは hooks.sh と pre_merge_check.rs が確かめる）
 fn local_review_covers(pr: &pr_url::Pr, head: &str) -> Option<bool> {
@@ -352,7 +352,7 @@ fn local_review_covers(pr: &pr_url::Pr, head: &str) -> Option<bool> {
             None
         }
         Ok(2) => {
-            // claude-sync はスクリプトだけを入れ替え、~/.claude/bin のバイナリは入れ直すまで前の版のまま
+            // claude-sync はスクリプトだけを入れ替え、~/.claude/bin のバイナリは入れ直すまで前のバージョンのまま
             eprintln!(
                 "ERROR: {} が使い方の誤り（終了コード 2）で止まりました。local-review-covers を知らない古いバイナリなら {install}で入れ直してください",
                 bin.display()

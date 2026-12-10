@@ -45,7 +45,7 @@ impl Repo {
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(self.app())
-            // 利用者のグローバルの設定（グローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（グローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", self.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -355,7 +355,7 @@ fn the_default_branch_is_updated_without_depending_on_fetch_head() {
 
 #[test]
 fn a_default_branch_without_an_upstream_skips_the_update_and_deletes_the_branch() {
-    // GitHub でないリモートを足しただけで、main に上流を設定していないリポジトリ（#406）
+    // GitHub でないリモートを追加しただけで、main に上流を設定していないリポジトリ（#406）
     let repo = Repo::new();
     let bare = repo.root.join("other-host.git");
     repo.git(&["init", "-q", "--bare", bare.to_str().unwrap()]);
@@ -378,7 +378,7 @@ fn a_default_branch_without_an_upstream_skips_the_update_and_deletes_the_branch(
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     let stdout = text(&out.stdout);
     assert!(stdout.contains("LOCAL_BRANCH: deleted"), "{stdout}");
-    // 送るためだけのリモートは意図した構成なので、マージのたびに上流を設定するよう知らせない
+    // 送るためだけのリモートは意図した構成なので、マージのたびに上流を設定するよう通知しない
     assert!(!stdout.contains("リモートの上流が無い"), "{stdout}");
     assert_eq!(repo.git(&["branch", "--list", "feat/x"]), "");
 }
@@ -1022,7 +1022,8 @@ fn a_default_branch_diverged_from_its_upstream_stops_without_switching_the_main_
 
 #[test]
 fn the_sync_note_does_not_name_the_main_worktree_holding_another_branch() {
-    // ハーネスの配る元を変えたとき、claude-sync にメインの worktree を渡すと、そこの別のブランチの版を配ってしまう
+    // ハーネスの配布元を変えたとき、claude-sync にメインの worktree を渡すと、
+    // そこの別のブランチのバージョンを配布してしまう
     let repo = Repo::new();
     repo.write("Cargo.toml", "");
     std::fs::create_dir_all(repo.app().join("crates/claude-setup")).unwrap();

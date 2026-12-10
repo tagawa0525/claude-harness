@@ -38,9 +38,9 @@ for hook in pre-commit pre-merge-commit; do
   chmod +x "$HOOKS/$hook"
 done
 
-# 同期のコマンドは、ホームを差し替える前にビルドする（nix の設定とキャッシュは利用者のホームの下）
+# 同期のコマンドは、ホームを差し替える前にビルドする（nix の設定とキャッシュはユーザーのホームの下）
 claude_setup=$(nix build --no-link --print-out-paths --option warn-dirty false "$ROOT#claude-setup")
-# run-checks.sh の中身は claude-hooks script run-checks で、sh は CLAUDE_HOOKS_BIN か ~/.claude/bin/claude-hooks を起動する。
+# run-checks.sh の実装は claude-hooks script run-checks で、sh は CLAUDE_HOOKS_BIN か ~/.claude/bin/claude-hooks を起動する。
 # 一時の ~/.claude には claude-setup sync がバイナリを置かないので、このブランチのものを渡す
 CLAUDE_HOOKS_BIN="$(nix build --no-link --print-out-paths --option warn-dirty false "$ROOT#claude-hooks")/bin/claude-hooks"
 export CLAUDE_HOOKS_BIN
@@ -48,7 +48,7 @@ export CLAUDE_HOOKS_BIN
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 swap_home "$WORK/home"
-# 一時の ~/.claude は、配るときと同じ claude-setup sync で作る。必要なファイルを選んでコピーすると、run-checks.sh が
+# 一時の ~/.claude は、配布するときと同じ claude-setup sync で作る。必要なファイルを選んでコピーすると、run-checks.sh が
 # 読むファイルが増えたときに欠ける（scripts/lib/slurm-exclusive.sh が欠けて、検査を通るマージが止まった）
 "$claude_setup/bin/claude-setup" sync "$ROOT" >/dev/null
 # 手元の squeue を呼ばず、排他のジョブが無い状態にする（run-checks.sh は排他のジョブの間、1 コアに限る）
@@ -71,7 +71,7 @@ FAIL=0
 ok() { PASS=$((PASS + 1)); echo "✓ $1"; }
 ng() { FAIL=$((FAIL + 1)); echo "✗ $1"; sed 's/^/    /' "$WORK/out"; }
 
-# 使わない import（F401）はどの版の ruff でも既定で落ちる違反
+# 使わない import（F401）はどのバージョンの ruff でも既定で落ちる違反
 BAD_PY=$'import os\n'
 GOOD_PY=$'print("ok")\n'
 # 末尾の空白 3 つ（MD009）は markdownlint --fix が直せる違反。マージでは直さずに止める
@@ -85,7 +85,7 @@ new_repo() {
   git -C "$1" commit -q --no-verify -m "chore: init"
 }
 
-# branch_with <repo> <branch> <file> <content>: main から branch を作り、file を足してコミットする。
+# branch_with <repo> <branch> <file> <content>: main から branch を作り、file を追加してコミットする。
 # 違反を含むファイルも置けるよう pre-commit は飛ばす（マージの検査だけを見る）
 branch_with() {
   git -C "$1" switch -q -c "$2" main
@@ -254,7 +254,7 @@ else
 fi
 
 # 追跡していないファイルもコミットされないが、ruff check . や pytest のような木全体の検査は見る
-# （検査を通る中身でも、コミットされる内容と違うものを検査したことになる）
+# （検査を通る内容でも、コミットされる内容と違うものを検査したことになる）
 R="$WORK/untracked"
 new_repo "$R"
 branch_with "$R" feat good.py "$GOOD_PY"
@@ -274,7 +274,7 @@ else
 fi
 git -C "$R" merge --abort 2>/dev/null || true
 
-# マージするブランチが .gitignore から行を外すと、マージ先の作業ツリーに残っていた生成物
+# マージするブランチが .gitignore から行を削除すると、マージ先の作業ツリーに残っていた生成物
 # （HEAD の .gitignore では無視されていたもの）が未追跡として現れて止まる。止めたまま、
 # どの .gitignore が変わり、どのファイルが HEAD で無視されていたかを示す
 R="$WORK/unignored"
@@ -321,8 +321,8 @@ elif ! { [ -f "$R/gen/x.bin" ] && [ -f "$R/sub/out.bin" ] && [ -f "$R/sub/出力
 else
   ok ".gitignore から外れた生成物で止め、変わる .gitignore と HEAD で無視されていたファイルを示す（ファイルは残す）"
 fi
-# 理由（マージするブランチが .gitignore から外した生成物）と、修正方法（キャッシュから戻せる版と同じなら消し、
-# 記録された版と違えば消す前に原因を調べる）を示す
+# 理由（マージするブランチが .gitignore から取り除いた生成物）と、修正方法（キャッシュから戻せる内容と同じなら消し、
+# 記録された内容と違えば消す前に原因を調べる）を示す
 FIX=$(grep "修正方法:" "$WORK/out" || true)
 if ! grep -q "マージするブランチが .gitignore から取り除いた" "$WORK/out"; then
   ng ".gitignore から外れた生成物で止まったが、マージするブランチが .gitignore から取り除いたことを理由として示していない"
@@ -413,7 +413,7 @@ fi
 mv "$HOME/.claude.off" "$HOME/.claude"
 
 # --- 11. プロジェクトローカルの pre-merge-commit は検査の前に走り、検査を置き換えない --------------
-# 置き換えると、ローカルの hook があるだけで --no-verify なしに検査を外せてしまう
+# 置き換えると、ローカルの hook があるだけで --no-verify なしに検査を回避できてしまう
 R="$WORK/local-hook"
 new_repo "$R"
 branch_with "$R" feat bad.py "$BAD_PY"

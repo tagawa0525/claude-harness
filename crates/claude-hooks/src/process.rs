@@ -1,4 +1,4 @@
-//! 子のプロセスに標準入力で渡して、終わりを受ける。一時の場所を作る（git hook の中身が使う）
+//! 子のプロセスに標準入力で渡して、終わりを受ける。一時の場所を作る（git hook の内容が使う）
 
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -36,7 +36,7 @@ pub fn output_with_input(cmd: &mut Command, input: &[u8]) -> Result<Output, Unfi
     .map_err(Unfinished::Lost)
 }
 
-/// 持ち主だけが読める一時のディレクトリ（終わったら消す）
+/// 所有者だけが読める一時のディレクトリ（終わったら消す）
 pub struct TempDir(pub std::path::PathBuf);
 
 impl Drop for TempDir {
@@ -45,7 +45,7 @@ impl Drop for TempDir {
     }
 }
 
-/// 一時のディレクトリを作る。ステージした中身や HEAD の .gitignore を書き出すので、持ち主だけが読める場所にする
+/// 一時のディレクトリを作る。ステージした内容や HEAD の .gitignore を書き出すので、所有者だけが読める場所にする
 /// （mktemp -d と同じ 0700）。名前が既にあれば、ほかの人が作ったかもしれないので使わない（create_dir_all でなく
 /// create）。作れた後にだけ片付けの対象にする（作れなかった場所は、ほかの人のものかもしれないので消さない）
 pub fn private_temp_dir(prefix: &str) -> Result<TempDir, String> {

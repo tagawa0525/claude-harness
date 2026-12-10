@@ -17,7 +17,7 @@
 //!   design-records に合わせる。docs/issues が
 //!   あれば、印の行と unmarked= の後に `open-count now=<作業ツリーの open の数 | unknown（読めないファイルがある）>
 //!   14d-ago=<HEAD の第 1 親の履歴で 14 日より前の最も新しいコミットの数 | unknown（理由）> diff=<差>`（どちらかが unknown
-//!   なら diff は出さない）を出す。数を知らせるだけで、増えていても行動は指示しない
+//!   なら diff は出さない）を出す。数を通知するだけで、増えていても行動は指示しない
 //!
 //! AWS の監視など、プロジェクト固有の状態は集めない（そのリポジトリの README か計画に従う）。
 
@@ -116,7 +116,7 @@ fn slurm() {
         println!("(なし: squeue が無い)");
         return;
     };
-    // 実効の利用者は id で引く（USER は su や sudo -E の後に元の利用者のまま残る）。id が無い環境だけ環境変数を見る
+    // 実効のユーザーは id で引く（USER は su や sudo -E の後に元のユーザーのまま残る）。id が無い環境だけ環境変数を見る
     let user = Command::new("id")
         .arg("-un")
         .output()
@@ -394,7 +394,7 @@ fn issues(root: &Path) {
     } else if !found {
         println!("(なし)");
     }
-    // 読めないファイルは open かを決められないので、今の数を決めず、比べない（過去の数は git の中身を全部数える）
+    // 読めないファイルは open かを決められないので、今の数を決めず、比べない（過去の数は git の内容を全部数える）
     let now = if any_unreadable {
         Err("読めないファイルがある")
     } else {
@@ -436,7 +436,7 @@ const COUNT_AGO: &str = "14d-ago";
 const COUNT_BEFORE: &str = "--before=14.days.ago";
 
 /// HEAD の第 1 親の履歴で 14 日より前の最も新しいコミットの、dir の下の status: open の issue の数。dir が無ければ 0。
-/// 作業ツリーでなくコミットの中身を数えるので、ファイルは `git cat-file --batch` でまとめて読む（1 件ずつ git を
+/// 作業ツリーでなくコミットの内容を数えるので、ファイルは `git cat-file --batch` でまとめて読む（1 件ずつ git を
 /// 起動すると、数百件の issue で再開が遅れる）
 fn open_count_before(root: &Path, dir: &str) -> Result<usize, String> {
     let rev = crate::git::git(

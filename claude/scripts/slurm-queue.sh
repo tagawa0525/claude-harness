@@ -1,5 +1,5 @@
 #!/bin/sh
-# slurm-queue.sh — Slurm の待ち行列を、slurm-run.sh がコメントに入れた区分と目的つきで、走る順に並べる。中身は
+# slurm-queue.sh — Slurm の待ち行列を、slurm-run.sh がコメントに入れた区分と目的つきで、走る順に並べる。実装は
 # claude-hooks script slurm-queue（並べ方を、起動せずに Rust の単体のテストで確かめるため）。スキルの文と slurm-run.sh は
 # このスクリプトの名前とパスで呼ぶので、ファイルは残して呼ぶ
 #

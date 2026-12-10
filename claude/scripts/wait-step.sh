@@ -1,5 +1,5 @@
 #!/bin/sh
-# wait-step.sh — /delegate の担当が、ターンを終えずに待つ 1 ステップ。中身は claude-hooks script wait-step（Rust にして
+# wait-step.sh — /delegate の担当が、ターンを終えずに待つ 1 ステップ。実装は claude-hooks script wait-step（Rust にして
 # Windows でも coreutils なしで動かす）
 #
 # Usage: wait-step.sh <自分の worktree のパス> [<background の出力のファイル>...]

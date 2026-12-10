@@ -25,7 +25,7 @@ pub fn find(text: &str, from: usize, until: usize, limit: usize) -> Vec<Range<us
     let mut no_email_until = 0;
     while i < chars.len() && chars[i].0 < until {
         let previous = match i {
-            // textlint は先頭の BOM を外して読むので、BOM の後は文の始め
+            // textlint は先頭の BOM を取り除いて読むので、BOM の後は文の始め
             0 => text[..from]
                 .trim_start_matches('\u{feff}')
                 .chars()

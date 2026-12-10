@@ -1,7 +1,7 @@
-//! `claude-hooks git-hook staged-checks [言語]...` が、ステージした版（コミットに入る中身）の Nix、Python、Markdown、
-//! Rust を、PATH のツールで検査することを確かめる（ADR-0028、ADR-0086。グローバルの pre-commit と run-checks.sh の
-//! Markdown のチェックが呼ぶ）。ツールは偽のコマンド（examples/fake_tool.rs）を名前を変えて置く。本物のツールでの
-//! Markdown の自動修正の書き戻しと Rust の edition は、nix/tests/ の pre-commit-partial-stage.sh、
+//! `claude-hooks git-hook staged-checks [言語]...` が、ステージしたバージョン（コミットに入る内容）の Nix、Python、
+//! Markdown、Rust を、PATH のツールで検査することを確かめる（ADR-0028、ADR-0086。グローバルの pre-commit と
+//! run-checks.sh の Markdown のチェックが呼ぶ）。ツールは偽のコマンド（examples/fake_tool.rs）を名前を変えて置く。
+//! 本物のツールでの Markdown の自動修正の書き戻しと Rust の edition は、nix/tests/ の pre-commit-partial-stage.sh、
 //! pre-commit-rust-format.sh、pre-commit-renamed-files.sh
 
 mod common;
@@ -21,8 +21,8 @@ impl Drop for Repo {
     }
 }
 
-/// 呼ぶ git（PATH に本物のツールを混ぜないよう、git だけを偽のツールの置き場から見せる）。which は Nix の sandbox に
-/// 無いので、PATH を自分で探す
+/// 呼ぶ git（PATH に本物のツールを混ぜないよう、git だけを偽のツールのディレクトリから見せる）。which は Nix の
+/// sandbox に無いので、PATH を自分で探す
 fn git_path() -> PathBuf {
     let name = format!("git{}", std::env::consts::EXE_SUFFIX);
     let path = std::env::var_os("PATH").expect("PATH がある");
@@ -51,7 +51,8 @@ impl Repo {
         std::fs::create_dir_all(root.join("bin")).unwrap();
         std::fs::create_dir_all(root.join("home")).unwrap();
         let repo = Repo { root };
-        // Unix は git だけを置き場に symlink で置く。Windows の git の置き場（Git\cmd）には git しか無いので、そのまま足す
+        // Unix は git だけをディレクトリに symlink で置く。Windows の git の
+        // ディレクトリ（Git\cmd）には git しか無いので、そのまま追加する
         #[cfg(unix)]
         std::os::unix::fs::symlink(git_path(), repo.root.join("bin/git")).unwrap();
         repo.git(&["init", "-q", "-b", "feat/x"]);
@@ -178,7 +179,7 @@ fn nixfmt_checks_the_staged_blob_on_stdin() {
     let repo = Repo::new();
     repo.tool("nixfmt");
     repo.stage("a.nix", "{ }\n");
-    // 作業ツリーはステージした版と違ってよい（ステージした版を見る）
+    // 作業ツリーはステージしたバージョンと違ってよい（ステージしたバージョンを見る）
     std::fs::write(repo.work().join("a.nix"), "{a=1;}\n").unwrap();
     let stdin = repo.root.join("nixfmt.stdin");
     let out = repo.checks(
@@ -235,7 +236,7 @@ fn markdownlint_fixes_then_checks_a_copy_of_the_staged_files() {
             "markdownlint -- docs/a.md"
         ]
     );
-    // 作業ツリーでなく、ステージした版を書き出した場所で実行する
+    // 作業ツリーでなく、ステージしたバージョンを書き出した場所で実行する
     for dir in std::fs::read_to_string(&cwd).unwrap().lines() {
         assert_ne!(
             std::fs::canonicalize(dir).ok(),
@@ -396,11 +397,11 @@ fn an_unknown_language_is_a_usage_error() {
     assert_eq!(out.status.code(), Some(2));
 }
 
-// Windows の一時の場所は利用者ごとにある
+// Windows の一時の場所はユーザーごとにある
 #[cfg(unix)]
 #[test]
 fn the_copies_of_staged_files_are_readable_only_by_the_owner() {
-    // ステージした中身を一時の場所に書き出すので、同じ機械のほかの利用者に見せない（mktemp -d と同じ 0700）
+    // ステージした内容を一時の場所に書き出すので、同じ機械のほかのユーザーに見せない（mktemp -d と同じ 0700）
     let repo = Repo::new();
     repo.tool("markdownlint");
     repo.stage("a.md", "# a\n");
@@ -430,7 +431,7 @@ fn a_tool_without_the_executable_bit_is_skipped() {
 #[test]
 fn a_tool_that_cannot_start_says_why() {
     let repo = Repo::new();
-    // 起動できない実行ファイル（中身が実行の形式でない）
+    // 起動できない実行ファイル（内容が実行の形式でない）
     let rustfmt = repo
         .root
         .join(format!("bin/rustfmt{}", std::env::consts::EXE_SUFFIX));

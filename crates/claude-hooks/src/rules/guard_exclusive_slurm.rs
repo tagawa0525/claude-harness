@@ -93,7 +93,7 @@ fn is_nix_build(cmd: &Cmd) -> bool {
     }
 }
 
-/// `--builders ''` か `--option builders ''` で、リモートのビルダーを使わないか。nix-daemon は trusted でない利用者の
+/// `--builders ''` か `--option builders ''` で、リモートのビルダーを使わないか。nix-daemon は trusted でないユーザーの
 /// builders を空の値のときだけ受けるので、`@/dev/null` などは数えない
 fn without_remote_builders(cmd: &Cmd) -> bool {
     let args: Vec<&str> = cmd.args.iter().map(|a| a.text.as_str()).collect();
@@ -140,8 +140,8 @@ fn is_rebuild(cmd: &Cmd) -> bool {
 }
 
 /// 手元でビルドする rebuild（`nix-rebuild rebuild|update ... --local`。nix-rebuild.sh は `--local` をサブコマンドの後で
-/// だけ受ける）か。shell の関数 `rebuild --local` は数えない（前の版の関数は引数を捨て、それを定義したまま走っている
-/// シェルでは --local が落ちて r995 に投げる）
+/// だけ受ける）か。shell の関数 `rebuild --local` は数えない（前のバージョンの関数は引数を捨て、それを定義したまま
+/// 走っているシェルでは --local が落ちて r995 に投げる）
 fn is_local_rebuild(cmd: &Cmd) -> bool {
     matches!(basename(cmd.program()), "nix-rebuild" | "nix-rebuild.sh")
         && cmd.args.iter().skip(1).any(|a| a.text == "--local")
@@ -270,13 +270,13 @@ impl ExclusiveJob {
 
 /// 時間を記録するジョブのパーティション（slurm-run.sh の `--timed`）。`main` のジョブは割り込まれうる（SUSPEND）ので
 /// 時間を記録に使わず、守る対象にしない（ADR-0041 の「## 変更」）。既定のパーティションに印の `*` が付く表示（sinfo の
-/// `main*`）に備え、比べる前に外す
+/// `main*`）に備え、比べる前に取り除く
 const TIMED_PARTITION: &str = "timed";
 
 /// squeue の応答を待つ上限。slurmctld が応答しないホストで、対象のコマンドを何十秒も止めないため
 const SQUEUE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// squeue を判定の材料に使えなかった理由を利用者に見せる（ADR-0033）。黙って許可にしない
+/// squeue を判定の材料に使えなかった理由をユーザーに見せる（ADR-0033）。黙って許可にしない
 fn squeue_unavailable(reason: &str) -> Vec<ExclusiveJob> {
     crate::output::notice(format!(
         "claude-hooks: squeue の結果を使えず、排他の Slurm のジョブの有無を確かめられませんでした（{reason}）"

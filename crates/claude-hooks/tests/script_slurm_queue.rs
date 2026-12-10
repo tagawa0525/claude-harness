@@ -88,7 +88,7 @@ impl FakeSqueue {
     }
 
     /// 偽の squeue が squeue_out を標準出力に書いて squeue_exit で終わるとき、`claude-hooks script slurm-queue <args>` を
-    /// 起動する。PATH は偽の squeue の置き場だけにする（手元の本物の squeue を読まない）
+    /// 起動する。PATH は偽の squeue のディレクトリだけにする（手元の本物の squeue を読まない）
     fn run(&self, args: &[&str], squeue_out: &str, squeue_exit: i32) -> Output {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_claude-hooks"));
         if let Some(value) = self.no_ssh {
@@ -268,7 +268,7 @@ fn over_ssh_order_prints_only_the_numbers_from_r995() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(stdout(&out), "21,20\n");
     assert_eq!(fake.ssh_log(), format!("{SSH} --order --first 20\n"));
-    // 番号は r995 の待ち行列のもので、scontrol top も r995 で実行することを、標準エラーで知らせる
+    // 番号は r995 の待ち行列のもので、scontrol top も r995 で実行することを、標準エラーで伝える
     assert!(stderr(&out).contains("ssh r995"), "{}", stderr(&out));
 }
 

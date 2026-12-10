@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/wait-step.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script wait-step。判定の場合分けは crates/claude-hooks/tests/script_wait_step.rs が確かめ、ここでは
+# 実装は claude-hooks script wait-step。判定の場合分けは crates/claude-hooks/tests/script_wait_step.rs が確かめ、ここでは
 # sh からブランチでビルドしたバイナリを呼べることと、出力の行の形を確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"

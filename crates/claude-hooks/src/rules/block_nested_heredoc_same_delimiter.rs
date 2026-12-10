@@ -55,8 +55,8 @@ static OPENER: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid regex")
 });
 
-/// 行の中のヒアドキュメントの開き（`<<-` か、引用符と `\` を外した区切り）を順に。区切りは `Shell::heredoc` と同じに
-/// 読む（`<<E'OF'` は `EOF`、`<<'END MSG'` は `END MSG`）。here string（`<<<`）は除く
+/// 行の中のヒアドキュメントの開き（`<<-` か、引用符と `\` を取り除いた区切り）を順に。区切りは `Shell::heredoc` と
+/// 同じに読む（`<<E'OF'` は `EOF`、`<<'END MSG'` は `END MSG`）。here string（`<<<`）は除く
 fn openers(line: &str) -> Vec<(bool, String)> {
     OPENER
         .captures_iter(line)

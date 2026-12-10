@@ -1,5 +1,5 @@
 #!/bin/sh
-# post-merge-cleanup.sh — PR マージ後（または /git-merge の後）にブランチと worktree を片付ける。中身は claude-hooks script
+# post-merge-cleanup.sh — PR マージ後（または /git-merge の後）にブランチと worktree を片付ける。実装は claude-hooks script
 # post-merge-cleanup（Rust にして Windows でも動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは
 # 残して呼ぶ
 #
@@ -33,9 +33,9 @@
 #      fast-forward する（分岐しているか、ほかの worktree が取り出していれば ERROR で止まる）。4 は既定ブランチに入っていることを確かめ直して -D で消す
 #   2. 既定ブランチ（main / master）へ切り替え、fetch --prune、追跡ブランチへ merge --ff-only（既定ブランチの上流がリモートの追跡ブランチでなければ省く）
 #      （ローカルとリモートの履歴が分岐していれば ff できずに失敗し、気づける）
-#      merge で配置するものが変われば NOTE で知らせる（上流が無くても、第 2 引数があれば見る。判定の目印のファイルは、差の起点と HEAD のどちらかにあればよい）。ハーネス（同期のコマンドの claude-setup か claude-sync.sh を持つ）では、crates、nix、claude-settings.json か flake なら取り込む側の
-#      lock の更新と rebuild、配る元（claude、config、共通の辞書の crates/ja-terms/prh.yml。claude-sync.sh を持つ古い版は .claude）なら claude-sync。rebuild する構成のリポジトリ（nix-rebuild.sh を持つ）では、
-#      modules、hosts、secrets、flake なら rebuild。両方を持つリポジトリ（自分の配る元を配り、自分で rebuild する）では、
+#      merge で配置するものが変われば NOTE で通知する（上流が無くても、第 2 引数があれば見る。判定の目印のファイルは、差の起点と HEAD のどちらかにあればよい）。ハーネス（同期のコマンドの claude-setup か claude-sync.sh を持つ）では、crates、nix、claude-settings.json か flake なら取り込む側の
+#      lock の更新と rebuild、配布元（claude、config、共通の辞書の crates/ja-terms/prh.yml。claude-sync.sh を持つ古いバージョンは .claude）なら claude-sync。rebuild する構成のリポジトリ（nix-rebuild.sh を持つ）では、
+#      modules、hosts、secrets、flake なら rebuild。両方を持つリポジトリ（自分の配布元を配布し、自分で rebuild する）では、
 #      rebuild と claude-sync
 #   3. origin から予約のタグ（adr-NNNN、issue-NNNN。ほかの clone が push したものを含む）を取ってきて、あれば、
 #      既定ブランチの履歴に記録が入った番号のタグを、ローカルとリモートから消す（design-records prune）。

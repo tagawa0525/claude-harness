@@ -1,4 +1,4 @@
-//! 崩れた日本語の語の辞書（prh.yml）を読み、prh 5.4.4（textlint-rule-prh 6.0.0 が使う版）と同じ意味で文に当てる（ADR-0085）。
+//! 崩れた日本語の語の辞書（prh.yml）を読み、prh 5.4.4（textlint-rule-prh 6.0.0 が使うバージョン）と同じ意味で文に当てる（ADR-0085）。
 //!
 //! 一致の意味は prh の lib/engine.js、rule.js、changeset/changeset.js、changeset/diff.js に揃える:
 //!
@@ -114,7 +114,7 @@ impl Dictionary {
     }
 
     /// 崩れた日本語の語の、全リポジトリに共通の辞書。CLI と history-rewrite の既定の辞書で、リポジトリの辞書
-    /// （[`repo::REPO_DICTIONARY`]）があれば、その後ろに重ねる（ADR-0096）。ビルドに埋めず、`claude-setup sync` が配った
+    /// （[`repo::REPO_DICTIONARY`]）があれば、その後ろに重ねる（ADR-0096）。ビルドに埋めず、`claude-setup sync` が配布した
     /// ファイル（[`common::path`]）を読む（ADR-0097）
     pub fn common() -> Result<Self, DictionaryError> {
         let (path, text) = common::read()?;
@@ -140,14 +140,14 @@ impl Dictionary {
         Self::layered(repo)
     }
 
-    /// other の規則を、この辞書の規則の後ろに並べる。prh の Engine.merge と違い、同じ expected の規則を外さない
+    /// other の規則を、この辞書の規則の後ろに並べる。prh の Engine.merge と違い、同じ expected の規則を除外しない
     /// （history-rewrite が --dictionary と --extra-rules を渡した順に並べる。ADR-0045）
     pub fn append(&mut self, other: Dictionary) {
         self.rules.extend(other.rules);
     }
 
     /// other の規則のうち、この辞書に同じ expected の規則が無いものを後ろに並べる（prh の Engine.merge。prh の imports と
-    /// textlint-rule-prh の rulePaths が辞書をつなぐ意味）。other の中の同じ expected の規則どうしは外さない
+    /// textlint-rule-prh の rulePaths が辞書をつなぐ意味）。other の中の同じ expected の規則どうしは除外しない
     pub fn merge(&mut self, other: Dictionary) {
         let kept: Vec<Rule> = other
             .rules
@@ -157,7 +157,7 @@ impl Dictionary {
         self.rules.extend(kept);
     }
 
-    /// expected の規則があるか。[`Dictionary::merge`] が後の辞書の規則を外す条件で、外れる規則の一覧
+    /// expected の規則があるか。[`Dictionary::merge`] が後の辞書の規則を除外する条件で、除外される規則の一覧
     /// （[`overrides::overridden`]）も同じ条件で数える
     fn has_expected(&self, expected: &str) -> bool {
         self.rules.iter().any(|r| r.expected == expected)
@@ -171,8 +171,8 @@ impl Dictionary {
         self.rules.is_empty()
     }
 
-    /// text を段落に分けて規則を当て、重なりを外した修正を先頭から並べる（prh の makeChangeSet の diffs から、
-    /// prh:disable の指示で外す前のもの）。textlint-rule-prh と同じ報告は [`Dictionary::check`] が作る
+    /// text を段落に分けて規則を当て、重なりを取り除いた修正を先頭から並べる（prh の makeChangeSet の diffs から、
+    /// prh:disable の指示で除外する前のもの）。textlint-rule-prh と同じ報告は [`Dictionary::check`] が作る
     pub fn diffs(&self, text: &str) -> Result<Vec<Diff>, TextError> {
         let mut found = Vec::new();
         for (offset, paragraph) in paragraphs(text) {
@@ -182,7 +182,7 @@ impl Dictionary {
     }
 
     /// textlint-rule-prh が 1 つの Str の原文 text に出す報告を、出す順に並べる。段落ごとに prh:disable の指示で
-    /// 一致を外してから重なりを外し（prh の makeChangeSet）、forEachChange のとおり報告する
+    /// 一致を除外してから重なりを取り除き（prh の makeChangeSet）、forEachChange のとおり報告する
     pub fn check(&self, text: &str) -> Result<Vec<Finding>, TextError> {
         let mut found = Vec::new();
         for (offset, paragraph) in paragraphs(text) {
@@ -194,14 +194,14 @@ impl Dictionary {
 
     /// text に規則を当てた結果
     pub fn apply(&self, text: &str) -> Result<String, TextError> {
-        // prh の applyChangeSets は、当てる前にもう 1 度重なりを外す
+        // prh の applyChangeSets は、当てる前にもう 1 度重なりを取り除く
         Ok(splice(text, &prepare(self.diffs(text)?)))
     }
 }
 
 fn parse_rules(yaml: &str, name: &str) -> Result<Vec<Rule>, DictionaryError> {
     let fail = |reason: String| DictionaryError(format!("{name}: {reason}"));
-    // js-yaml と同じく、先頭の BOM を外す
+    // js-yaml と同じく、先頭の BOM を取り除く
     let yaml = yaml.strip_prefix('\u{feff}').unwrap_or(yaml);
     let docs = YamlLoader::load_from_str(yaml).map_err(|e| fail(format!("読めない: {e}")))?;
     if docs.len() > 1 {
@@ -330,7 +330,7 @@ fn pattern_source(pattern: &Yaml, origin: &str) -> Result<String, DictionaryErro
         if let Some(flag) = repeated_flag(flags) {
             return Err(fail(format!("{flag} フラグが 2 度ある")));
         }
-        // g と m は prh が必ず付け、y は外すので、意味を変えない。i は辞書に無く、regress と V8 で大文字と小文字の
+        // g と m は prh が必ず付け、y は取り除くので、意味を変えない。i は辞書に無く、regress と V8 で大文字と小文字の
         // 畳み方が揃うかを確かめていないので止める（prh は並びの pattern のフラグが違えば辞書を読まない）
         if flags.contains('i') {
             return Err(fail("i フラグは扱わない".into()));
@@ -350,7 +350,7 @@ fn pattern_source(pattern: &Yaml, origin: &str) -> Result<String, DictionaryErro
 
 /// 正規表現の source の、一番上の階層（括弧の外）にある固定の文字の並びのうち最も長いもの。一致はすべてこの並びを
 /// 含むので、文に無ければ regex を当てなくてよい（regress は 104 の規則を全文に当てると遅い。#198）。一番上に `|` が
-/// あれば、一致が含む並びは決まらないので None。量指定子の付いた文字（`?` `*` `{` の前）は必須でないので外し、
+/// あれば、一致が含む並びは決まらないので None。量指定子の付いた文字（`?` `*` `{` の前）は必須でないので除外し、
 /// `+` の前の文字は 1 つ以上あるので含めて、そこで並びを切る。括弧の中（先読みと後読みを含む）、文字クラス、
 /// 記号の `.` `^` `$` とエスケープ（記号の前の `\` を除く）は並びを切る
 fn required_literal(source: &str) -> Option<String> {
@@ -514,7 +514,7 @@ fn check_specs(
     Ok(checked)
 }
 
-/// 段落 piece（文の中の位置 offset）にすべての規則を当てた一致（prh の Paragraph の、指示で外す前の diffs）
+/// 段落 piece（文の中の位置 offset）にすべての規則を当てた一致（prh の Paragraph の、指示で除外する前の diffs）
 fn matches(rules: &[Rule], offset: usize, piece: &str) -> Result<Vec<Diff>, TextError> {
     let mut found = Vec::new();
     for rule in rules {
@@ -549,7 +549,7 @@ fn matches(rules: &[Rule], offset: usize, piece: &str) -> Result<Vec<Diff>, Text
 }
 
 /// textlint-rule-prh の forEachChange。修正を先頭から当てながら、誤りを当てた後の文から切る。重なりは 1 度しか
-/// 外していないので、前の修正と重なる一致の誤りは、前の修正の一部になる。JavaScript と同じく UTF-16 の位置で
+/// 取り除いていないので、前の修正と重なる一致の誤りは、前の修正の一部になる。JavaScript と同じく UTF-16 の位置で
 /// 切る（UTF-8 のバイトで切ると、前の修正の中で切る位置が変わる）
 fn report_changes(text: &str, diffs: &[Diff]) -> Vec<Finding> {
     // ほとんどの Str に修正は無い
@@ -638,7 +638,7 @@ fn expand(expected: &str, groups: &[Option<&str>]) -> String {
     out
 }
 
-/// changeset.js の _prepare。並べ、同じ開始なら長い方を、違う開始なら先の方を残す。前の要素を外す前の並びで
+/// changeset.js の _prepare。並べ、同じ開始なら長い方を、違う開始なら先の方を残す。前の要素を除外する前の並びで
 /// 比べるので、2 度当てると外れるものが増えうる
 fn prepare(mut diffs: Vec<Diff>) -> Vec<Diff> {
     diffs.sort_by_key(|d| (d.start, d.end));
@@ -652,7 +652,7 @@ fn prepare(mut diffs: Vec<Diff>) -> Vec<Diff> {
         })
         .map(|(_, d)| d)
         .collect();
-    // 前の要素は、この処理で外す前の並び（JavaScript の filter は元の配列を見る）
+    // 前の要素は、この処理で除外する前の並び（JavaScript の filter は元の配列を見る）
     kept.iter()
         .enumerate()
         .filter(|&(k, d)| !(k > 0 && d.start < kept[k - 1].end))

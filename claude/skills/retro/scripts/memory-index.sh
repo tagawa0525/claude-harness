@@ -1,6 +1,6 @@
 #!/bin/sh
 # memory-index.sh — メモリの索引（MEMORY.md）と実ファイル、本文の [[名前]] の参照先を突き合わせ、本文の崩れた日本語の語を
-# 辞書で検査する。中身は claude-hooks script memory-index（Rust にして Windows でも動かす）
+# 辞書で検査する。実装は claude-hooks script memory-index（Rust にして Windows でも動かす）
 #
 # Usage: memory-index.sh MEMORY_DIR
 #   MEMORY_DIR  MEMORY.md のあるディレクトリ

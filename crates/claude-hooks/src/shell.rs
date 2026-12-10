@@ -40,8 +40,8 @@ pub enum Escape {
 }
 
 /// 理由の幅。空白（Unicode の White_Space。全角空白、NBSP を含む）とバックスラッシュを除き、ASCII は 1、それ以外
-/// （日本語など）は 2 と数える。表示幅に近いが、`unicode-width` のような依存は足さず ASCII か否かだけで決める。
-/// `force` / `allow`（5）は弾き、日本語 3 文字（6）から通す。中身は検査しない（品質のゲートではなく、boolean 的な
+/// （日本語など）は 2 と数える。表示幅に近いが、`unicode-width` のような依存は追加せず ASCII か否かだけで決める。
+/// `force` / `allow`（5）は弾き、日本語 3 文字（6）から通す。内容は検査しない（品質のゲートではなく、boolean 的な
 /// 値を弾くため。ADR-0023）。git hook の scan-secrets（crate::git_hook）も同じ幅で数える
 pub(crate) fn reason_width(value: &str) -> usize {
     value
@@ -101,7 +101,7 @@ pub struct Shell {
     /// 全コマンド（文書順）。parse のときに一度だけ読む。`bash -c` などの文字列の中のコマンドも、その位置に含む
     cmds: Vec<Cmd>,
     /// 単純コマンドに掛からない出力と入力のリダイレクト（[`Shell::compound_redirect`]）。文字列の中のものも含む。
-    /// 文字列の中のものはその文字列のコマンドを読むときに足すので、文書順ではない（[`Shell::writers`] が並べる）
+    /// 文字列の中のものはその文字列のコマンドを読むときに追加するので、文書順ではない（[`Shell::writers`] が並べる）
     compound_writes: Vec<Cmd>,
     /// `bash -c` などの文字列を解析した内側のシェル。コマンドは `cmds` に移してある。代入・unset・エスケープの
     /// 走査に使い、スコープにノード ID を使うので木を生かしておく
@@ -111,7 +111,7 @@ pub struct Shell {
 /// コマンドの引数 1 つ
 #[derive(Debug, Clone)]
 pub struct Arg {
-    /// クォートを外した値（展開はしない）
+    /// クォートを取り除いた値（展開はしない）
     pub text: String,
     /// ノードの原文。`"$(cat <<EOF …)"` のように入れ子のヒアドキュメント本文も含む
     pub raw: String,
@@ -122,7 +122,7 @@ pub struct Arg {
 /// 引数の値の一部
 #[derive(Debug, Clone, PartialEq)]
 pub enum Piece {
-    /// 字面（クォートとエスケープを外したもの）
+    /// 字面（クォートとエスケープを取り除いたもの）
     Lit(String),
     /// `$NAME` か `${NAME}`（演算子の無い名前の展開）
     Var(String),
@@ -188,7 +188,7 @@ pub struct Cmd {
     pub wrappers: Vec<String>,
     /// 包んだ `env -C <dir>` の行き先（順に、前のものからの相対）
     pub dirs: Vec<String>,
-    /// 包んだ `sudo -i` の対象の利用者のホームの書き方（unwrap.rs）
+    /// 包んだ `sudo -i` の対象のユーザーのホームの書き方（unwrap.rs）
     pub login_home: Option<String>,
     /// 包んだ `ssh` の接続先の書き方（unwrap.rs）
     pub remote: Option<String>,
@@ -219,11 +219,11 @@ pub enum Literal {
 /// ヒアドキュメント 1 つ
 #[derive(Debug, Clone, PartialEq)]
 pub struct Heredoc {
-    /// 本文（各行の末尾の改行を含む。`<<-` は行の先頭のタブを外す）
+    /// 本文（各行の末尾の改行を含む。`<<-` は行の先頭のタブを取り除く）
     pub body: String,
     /// 区切りをクォートしたか（`'EOF'`、`"EOF"`、`\EOF`。本文を展開しない）
     pub quoted: bool,
-    /// 区切り（クォートを外したもの）
+    /// 区切り（クォートを取り除いたもの）
     pub delim: String,
 }
 
@@ -385,7 +385,7 @@ impl Shell {
         found
     }
 
-    /// 原文の `from..to` から、その中にあるリダイレクトのノードの原文を除き、前後の空白を外したもの
+    /// 原文の `from..to` から、その中にあるリダイレクトのノードの原文を除き、前後の空白を取り除いたもの
     fn gap_without(&self, from: usize, to: usize, redirects: &[Node]) -> String {
         let mut out = String::new();
         let mut at = from;
@@ -825,7 +825,7 @@ impl Shell {
         names
     }
 
-    /// ノードを引数として読む。クォートとバックスラッシュのエスケープを外し、展開は原文のまま残す
+    /// ノードを引数として読む。クォートとバックスラッシュのエスケープを取り除き、展開は原文のまま残す
     pub fn unquote(&self, node: Node) -> Arg {
         let mut text = String::new();
         let mut pieces = Vec::new();
@@ -837,7 +837,7 @@ impl Shell {
         }
     }
 
-    /// [`Shell::unquote`] の本体。値の字面を `text` に、字面と展開の並びを `pieces` に足す
+    /// [`Shell::unquote`] の本体。値の字面を `text` に、字面と展開の並びを `pieces` に追加する
     fn read_value(&self, node: Node, text: &mut String, pieces: &mut Vec<Piece>) {
         let raw = self.text(node);
         match node.kind() {
@@ -918,7 +918,7 @@ impl Shell {
             || (self.cmds.iter().any(|c| c.opaque) && self.mentions(word))
     }
 
-    /// コマンド文字列か、ほどいた文字列（エスケープを外した後の字面）のどこかに `word` が現れるか
+    /// コマンド文字列か、ほどいた文字列（エスケープを取り除いた後の字面）のどこかに `word` が現れるか
     fn mentions(&self, word: &str) -> bool {
         self.src.contains(word) || self.inner.iter().any(|s| s.mentions(word))
     }
@@ -960,7 +960,7 @@ impl Shell {
     /// `0` と空は付けていないものとして扱う。代入が複数あれば、短い値が 1 つでもあれば Short
     /// （後ろの代入で上書きして通せない）
     /// 値の字面のうち、展開と ANSI-C 文字列を除いた部分。記録にそのまま残る理由で、幅はこれで数える
-    /// （PR 番号などは展開で足せる）
+    /// （PR 番号などは展開で追加できる）
     fn literal(&self, node: Node) -> String {
         if is_expansion(node) {
             return String::new();
@@ -1016,7 +1016,7 @@ impl Shell {
     /// `cd <dir>` を順に畳み込み、包んだ `env -C <dir>` と `git -C <dir>` を順に当てる
     /// （`$(cd x && …)` や `(cd x)` の cd は親のディレクトリを変えないので見ない）
     ///
-    /// `sudo -i` の中は、対象の利用者のホームの書き方（`~root`）から始まり、sudo -i が実行する文字列の中の `~`
+    /// `sudo -i` の中は、対象のユーザーのホームの書き方（`~root`）から始まり、sudo -i が実行する文字列の中の `~`
     /// もそれを指す。`ssh` の中の
     /// コマンドは、接続先の書き方（`host:`）を返し、中の `cd` と `git -C` は当てない（接続先の `/x` や `~` は
     /// 手元のものではない）。どちらの書き方も、展開しない `cd "$VAR"` の行き先と同じく手元に実在しないパスで、
@@ -1042,7 +1042,7 @@ impl Shell {
                     return PathBuf::from(remote);
                 }
                 enter(c, &home, &mut dir);
-                // 文字列の中の `~` は、sudo -i が対象の利用者として実行するシェルが展開する
+                // 文字列の中の `~` は、sudo -i が対象のユーザーとして実行するシェルが展開する
                 if let Some(login_home) = &c.login_home {
                     home = PathBuf::from(login_home);
                 }
@@ -1203,7 +1203,7 @@ fn name_has_expanded_basename(name: &str) -> bool {
     base.contains(['$', '`'])
 }
 
-/// クォートの外のバックスラッシュを外す（`\x` は x。`\<改行>` は行の継続で、消える）。tree-sitter-bash は
+/// クォートの外のバックスラッシュを取り除く（`\x` は x。`\<改行>` は行の継続で、消える）。tree-sitter-bash は
 /// `a\ b` を 1 つの `word` にし、文字はそのまま持つ
 fn unescape_word(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -1222,7 +1222,7 @@ fn unescape_word(s: &str) -> String {
     out
 }
 
-/// 二重引用符の中のバックスラッシュを外す。bash が特別に扱うのは `$`、`` ` ``、`"`、`\`、改行の前だけで、
+/// 二重引用符の中のバックスラッシュを取り除く。bash が特別に扱うのは `$`、`` ` ``、`"`、`\`、改行の前だけで、
 /// ほかの `\x` はそのまま残る
 fn unescape_double(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -1267,7 +1267,7 @@ fn home_from(
 }
 
 /// Git Bash（MSYS）のドライブのパス `/c/x` を `C:/x` にする。ドライブの 1 文字の後が `/` か終わりのものだけを
-/// 変える。`/tmp` などの mount の下は Git for Windows の置き場で決まるので扱わない
+/// 変える。`/tmp` などの mount の下は Git for Windows の配置先で決まるので扱わない
 fn msys_drive(p: &str) -> Option<String> {
     let rest = p.strip_prefix('/')?;
     let mut chars = rest.chars();
@@ -1310,14 +1310,14 @@ pub(crate) fn resolve(home: &Path, base: &Path, p: &str) -> PathBuf {
     base.join(native(p).as_ref())
 }
 
-/// 字面を値と並びに足す（[`Shell::unquote`]）
+/// 字面を値と並びに追加する（[`Shell::unquote`]）
 fn literal(text: &mut String, pieces: &mut Vec<Piece>, s: String) {
     text.push_str(&s);
     pieces.push(Piece::Lit(s));
 }
 
 /// ラッパー（`sudo -i`、`env -C`、`sudo -D`）が中のコマンドを実行するディレクトリへ移る。`sudo -i` は対象の
-/// 利用者のホームから始める（その前のラッパーの -C は unwrap.rs が除いてある）。ラッパーの引数の `~` は外側の
+/// ユーザーのホームから始める（その前のラッパーの -C は unwrap.rs が除いてある）。ラッパーの引数の `~` は外側の
 /// シェルが展開してから渡すので、`home` は外側のもの
 fn enter(wrapped: &Cmd, home: &Path, dir: &mut PathBuf) {
     if let Some(login_home) = &wrapped.login_home {
@@ -1398,7 +1398,7 @@ pub fn asks_help(args: &[Arg]) -> bool {
 }
 
 /// ほかの引数と並ぶ `--help` / `-h` を拒否するときに、拒否の理由に添える 1 行（無ければ None）。
-/// 理由が挙げる不足のフラグを足すと実行の試みになるので、ヘルプを見る形を示す
+/// 理由が挙げる不足のフラグを追加すると実行の試みになるので、ヘルプを見る形を示す
 pub fn help_hint(args: &[Arg], subcommand: &str) -> Option<String> {
     args.iter()
         .any(|a| a.text == "--help" || a.text == "-h")
@@ -2073,8 +2073,8 @@ mod tests {
 
     #[test]
     fn commands_under_sudo_login_or_ssh_do_not_run_in_a_local_directory() {
-        // sudo -i は対象の利用者のホームで、ssh は接続先で走る。どちらも手元に実在しない場所から始まる。ssh の
-        // 中の cd と git -C は手元のパスに解決しない。sudo -i の中の ~ は対象の利用者のホーム
+        // sudo -i は対象のユーザーのホームで、ssh は接続先で走る。どちらも手元に実在しない場所から始まる。ssh の
+        // 中の cd と git -C は手元のパスに解決しない。sudo -i の中の ~ は対象のユーザーのホーム
         let base = Path::new("/base");
         let dir_of_git = |src: &str| {
             let sh = Shell::parse(src);
@@ -2112,7 +2112,7 @@ mod tests {
         // sudo -i の前の env -C は、sudo -i が移る前に効く
         let dir = dir_of_git("env -C /aa sudo -i git commit");
         assert!(!dir.starts_with("/aa") && dir != Path::new("/base"));
-        // 包んだコマンドの引数の ~ は外側のシェルが展開するので、手元の利用者のホーム
+        // 包んだコマンドの引数の ~ は外側のシェルが展開するので、手元のユーザーのホーム
         assert_eq!(
             dir_of_git("sudo -i git -C ~/repo commit"),
             home().join("repo")

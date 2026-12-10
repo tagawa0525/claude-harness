@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/slurm-queue.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script slurm-queue（ADR-0101）。並べ方の場合分けは crates/claude-hooks/src/script/slurm_queue.rs の
+# 実装は claude-hooks script slurm-queue（ADR-0101）。並べ方の場合分けは crates/claude-hooks/src/script/slurm_queue.rs の
 # 単体のテストが、squeue の読み方と終了コードは crates/claude-hooks/tests/script_slurm_queue.rs が確かめ、ここでは sh から
 # ブランチでビルドしたバイナリを呼べることと、一覧、--order、squeue の失敗の終了コードを確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"

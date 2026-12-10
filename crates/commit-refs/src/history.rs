@@ -28,7 +28,7 @@ const ORIGINAL_NS: &str = "refs/commit-refs/original/";
 const FIRST_FEW_BYTES: usize = 8000;
 
 /// filter-repo 2.47.0 の fep_cmd と同じ設定に、ブロブを流さない設定、署名つきのコミットの扱い、本文を元の
-/// 符号化のまま渡す設定を足す（番号を置き換えると中身が変わり、元の署名は合わない）。タグは流れから読まずに
+/// 符号化のまま渡す設定を追加する（番号を置き換えると内容が変わり、元の署名は合わない）。タグは流れから読まずに
 /// オブジェクトから作り直すが、fast-export はタグを流れに出すので、タグを指すタグでも止まらないよう、タグの設定も
 /// 残す
 const FAST_EXPORT: &[&str] = &[
@@ -118,8 +118,8 @@ pub fn run(map_path: &Path) -> Result<(), Errors> {
             "ブランチとタグは移した。元の ref は refs/commit-refs/original/ にある".to_string(),
         ]
     })?;
-    // 始める前に、作業ツリーに追跡しているファイルの変更が無いことを確かめた。書き換えはファイルの中身だけを
-    // 変え、パスを足さないので、追跡していないファイルを上書きすることも無い
+    // 始める前に、作業ツリーに追跡しているファイルの変更が無いことを確かめた。書き換えはファイルの内容だけを
+    // 変え、パスを追加しないので、追跡していないファイルを上書きすることも無い
     git::git(&top, &["reset", "-q", "--hard"]).map_err(|e| {
         vec![
             e,
@@ -164,13 +164,13 @@ fn io_error(e: std::io::Error) -> Errors {
     vec![format!("git とのやりとりに失敗した: {e}")]
 }
 
-/// 書き換えた後の対応表の置き場所（linked worktree でも共通の .git の下）
+/// 書き換えた後の対応表の保存先（linked worktree でも共通の .git の下）
 fn map_file(top: &Path) -> Result<PathBuf, String> {
     let dir = git::git(
         top,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?;
-    // git が足す改行だけを外し、パスはバイト列のまま扱う（UTF-8 とは限らない）
+    // git が追加する改行だけを取り除き、パスはバイト列のまま扱う（UTF-8 とは限らない）
     let dir = git::path_from_bytes(dir.strip_suffix(b"\n").unwrap_or(&dir));
     Ok(dir.join("commit-refs").join("commit-map"))
 }
@@ -328,8 +328,8 @@ fn check_new_commits(top: &Path, map: &Map, current: &HashSet<String>) -> Result
     }
 }
 
-/// rev-list と fast-export に標準入力で渡す版の指定。引数で渡すと、ref の数が多いと引数の上限を超え、ref と同じ
-/// 名前のパスがあると版かパスかが曖昧になる
+/// rev-list と fast-export に標準入力で渡すリビジョンの指定。引数で渡すと、ref の数が多いと引数の上限を超え、ref と同じ
+/// 名前のパスがあるとリビジョンかパスかが曖昧になる
 fn revisions(refs: &[Ref]) -> Vec<u8> {
     refs.iter()
         .flat_map(|r| format!("{}\n", r.name).into_bytes())
@@ -451,7 +451,7 @@ impl Rewrite<'_> {
             })
     }
 
-    /// ブロブの中身を、モードに応じて置き換える（symlink の行き先とバイナリはそのまま）
+    /// ブロブの内容を、モードに応じて置き換える（symlink の行き先とバイナリはそのまま）
     fn transform_blob(
         &self,
         label: &str,
@@ -796,7 +796,8 @@ impl Rewrite<'_> {
         body.push(b'\n');
         body.extend_from_slice(&message);
         // mktag の fsck は tagger の行を要するので、tagger の無い古いタグは、元と同じ形のまま --literally で書く
-        // （元から変えるのは指すものと本文の番号だけで、形は元のタグのまま）。偽の tagger を足すと、元に無い行が増える
+        // （元から変えるのは指すものと本文の番号だけで、形は元のタグのまま）。偽の tagger を追加すると、
+        // 元に無い行が増える
         let args: &[&str] = if taggers.is_empty() {
             &["hash-object", "-t", "tag", "-w", "--stdin", "--literally"]
         } else {
@@ -985,7 +986,7 @@ fn read_commits(top: &Path, refs: &[Ref]) -> Result<Vec<CommitRecord>, Errors> {
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| one(format!("git fast-export を起動できない: {e}")))?;
-    // fast-export は版の指定を読み終えてから流しはじめる
+    // fast-export はリビジョンの指定を読み終えてから流しはじめる
     export
         .stdin
         .take()
@@ -1176,7 +1177,7 @@ fn write_map(path: &Path, map: &Map, finals: &HashMap<String, String>) -> Result
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// 1 行ずつ読み、次の行を覗ける読み手。`data` の中身はバイト数で読む
+/// 1 行ずつ読み、次の行を覗ける読み手。`data` の内容はバイト数で読む
 struct Lines<R> {
     reader: R,
     peeked: Option<Vec<u8>>,
@@ -1238,7 +1239,7 @@ struct TreeEntry {
     oid: String,
 }
 
-/// ツリーのオブジェクトの中身（`<mode> <name>\0<番号のバイト列>` の並び）を読む。`width` は番号のバイト数
+/// ツリーのオブジェクトの内容（`<mode> <name>\0<番号のバイト列>` の並び）を読む。`width` は番号のバイト数
 fn parse_tree(data: &[u8], width: usize) -> Vec<TreeEntry> {
     let mut entries = Vec::new();
     let mut i = 0;

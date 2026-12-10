@@ -1,6 +1,6 @@
-//! `claude-hooks script kept-sentences --old <元の版>... --new <今の版>...` が、縮めた規則の文書の文のうち、元の版に
-//! 同じ文が無いものを出すことを確かめる（ADR-0088。`~/.claude/scripts/kept-sentences.sh` が呼ぶ）。sh から呼ぶ
-//! 配備の確認は `claude/tests/scripts/kept-sentences.sh`
+//! `claude-hooks script kept-sentences --old <元のバージョン>... --new <今のバージョン>...` が、
+//! 縮めた規則の文書の文のうち、元のバージョンに同じ文が無いものを出すことを確かめる（ADR-0088。
+//! `~/.claude/scripts/kept-sentences.sh` が呼ぶ）。sh から呼ぶ配備の確認は `claude/tests/scripts/kept-sentences.sh`
 
 mod common;
 
@@ -257,7 +257,7 @@ fn a_file_that_is_not_utf8_exits_2() {
     );
 }
 
-/// git の版を比べる元にするテストのリポジトリ（main に 1 つのコミット）
+/// git のリビジョンを比べる元にするテストのリポジトリ（main に 1 つのコミット）
 fn repo(files: &[(&str, &str)]) -> Dir {
     let d = Dir::new();
     for (name, text) in files {
@@ -272,7 +272,7 @@ fn repo(files: &[(&str, &str)]) -> Dir {
             .args(["-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(&d.root)
-            // 利用者のグローバルの設定（core.hooksPath のグローバルの git hook など）を読まない
+            // ユーザーのグローバルの設定（core.hooksPath のグローバルの git hook など）を読まない
             .env("GIT_CONFIG_GLOBAL", d.root.join("no-global-config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .output()
@@ -336,7 +336,7 @@ fn base_reads_paths_relative_to_the_cwd_and_absolute_paths() {
 
 #[test]
 fn base_takes_a_new_file_as_a_destination_and_a_deleted_file_as_a_source() {
-    // 文を移した先の新しいファイルは今の版だけ、移した元の消したファイルは元の版だけを比べる
+    // 文を移した先の新しいファイルは今のバージョンだけ、移した元の消したファイルは元のバージョンだけを比べる
     let d = repo(&[
         ("a.md", "- 一つ目の文。\n- 二つ目の文。\n"),
         ("c.md", "三つ目の文。\n"),
@@ -353,7 +353,7 @@ fn base_takes_a_new_file_as_a_destination_and_a_deleted_file_as_a_source() {
 #[test]
 fn base_errors_exit_2() {
     let d = repo(&[("a.md", "文。\n")]);
-    // 解けない base、どちらの版にも無いパス、--old と --new との併用
+    // 解けない base、どちらのバージョンにも無いパス、--old と --new との併用
     assert_eq!(kept_in(&d.root, &["--base", "no-such", "a.md"]).0, 2);
     assert_eq!(kept_in(&d.root, &["--base", "main", "none.md"]).0, 2);
     assert_eq!(kept_in(&d.root, &["--base", "main"]).0, 2);
@@ -389,7 +389,7 @@ fn base_takes_a_file_whose_directory_was_deleted_as_a_source() {
 #[test]
 fn base_rejects_a_directory_and_a_file_that_is_not_utf8_at_the_base() {
     let d = repo(&[("skills/foo/SKILL.md", "文。\n")]);
-    // ディレクトリを渡すと、木の一覧を元の版として読まずに 2 で終わる
+    // ディレクトリを渡すと、木の一覧を元のバージョンとして読まずに 2 で終わる
     assert_eq!(kept_in(&d.root, &["--base", "main", "skills/foo"]).0, 2);
     std::fs::write(d.root.join("bad.md"), b"\xff\xfe\n").unwrap();
     let git = |args: &[&str]| {

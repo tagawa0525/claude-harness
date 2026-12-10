@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 pub struct PreGitMergeCheck;
 
 /// 新しい ADR が 2 件以上なら deny の理由。2 件以上でも、全部がフロントマターの `requires` で 1 つにつながっていれば
-/// 1 つの決定を分けて書いたものなので通す。`read` は ADR のパスから中身を読む（読めない ADR はつなげない）
+/// 1 つの決定を分けて書いたものなので通す。`read` は ADR のパスから内容を読む（読めない ADR はつなげない）
 pub(super) fn multi_topic_reason(
     new_adrs: &[String],
     read: impl Fn(&str) -> Option<String>,
@@ -92,7 +92,7 @@ fn linked_by_requires(new_adrs: &[String], read: &impl Fn(&str) -> Option<String
     group.iter().all(|g| *g == group[0])
 }
 
-/// `rev` 時点のファイルの中身を読む（`multi_topic_reason` の `read`）
+/// `rev` 時点のファイルの内容を読む（`multi_topic_reason` の `read`）
 pub(super) fn read_at<'a>(dir: &'a Path, rev: &'a str) -> impl Fn(&str) -> Option<String> + 'a {
     move |path| git::git(dir, &["show", &format!("{rev}:{path}")])
 }
