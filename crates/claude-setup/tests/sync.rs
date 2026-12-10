@@ -1295,3 +1295,27 @@ fn a_recorded_layer_whose_git_fails_stops_instead_of_delivering_its_working_tree
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
+
+#[test]
+fn an_unreadable_site_record_stops_instead_of_dropping_the_layer() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    // 記録をディレクトリにして、NotFound でない理由で読めなくする
+    std::fs::remove_file(home.dest(".claude-sync-site")).unwrap();
+    std::fs::create_dir_all(home.dest(".claude-sync-site")).unwrap();
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "site script");
+}
+
+#[test]
+fn a_site_skill_whose_name_differs_only_in_case_from_an_unowned_one_stops() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&home.dest("skills/RUN/SKILL.md"), "user skill");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/RUN/SKILL.md")), "user skill");
+}
