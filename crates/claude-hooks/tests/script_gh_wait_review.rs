@@ -116,6 +116,38 @@ fn no_review_after_since_times_out() {
     );
 }
 
+#[test]
+fn a_ghe_pr_is_waited_for_on_its_host_and_shown_with_its_url() {
+    let ghe = "https://ghe.example.com/octo/repo/pull/42";
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-wait-review",
+        &[ghe, "--since", "2026-09-08T06:00:00Z"],
+        &[
+            ("", 0),
+            ("{\"number\":42}", 0),
+            (REVIEWS, 0),
+            ("abc\n", 0),
+            ("", 0),
+            (REVIEWS, 0),
+        ],
+        NO_WAIT,
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stdout(&out).contains(&format!("/gh-actions-check {ghe} ")),
+        "{}",
+        stdout(&out)
+    );
+    assert!(
+        fake.env()
+            .lines()
+            .all(|l| l == "GH_REPO=octo/repo" || l == "GH_HOST=ghe.example.com"),
+        "{}",
+        fake.env()
+    );
+}
+
 /// 時間切れの後に読む値: 起動の確認、待つ間の 1 回（レビューの一覧、head、失敗したチェック）、最後のレビューの一覧の後に、
 /// head、head の Copilot のチェック、未解決スレッド
 fn timeout_calls<'a>(

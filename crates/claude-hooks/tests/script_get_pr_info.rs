@@ -37,6 +37,19 @@ fn reads_the_pr_in_the_repository_of_the_url() {
 }
 
 #[test]
+fn reads_a_ghe_pr_on_the_host_of_the_url() {
+    let fake = FakeGh::new();
+    let out = fake.run(
+        "get-pr-info",
+        &["https://ghe.example.com/octo/repo/pull/42"],
+        PR_JSON,
+        0,
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=ghe.example.com\n");
+}
+
+#[test]
 fn a_pr_url_adds_a_null_comment_id_to_the_pr() {
     let fake = FakeGh::new();
     let out = fake.run(

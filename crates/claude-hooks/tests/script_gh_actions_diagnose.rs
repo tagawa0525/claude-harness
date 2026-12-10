@@ -51,6 +51,36 @@ fn a_transient_api_failure_of_a_pr_url_suggests_one_rerun_in_that_repository() {
 }
 
 #[test]
+fn a_ghe_pr_url_is_diagnosed_and_rerun_on_its_host() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls(
+        "gh-actions-diagnose",
+        &["https://ghe.example.com/octo/repo/pull/7"],
+        &[
+            (PR, 0),
+            (RUN_FAIL, 0),
+            (JOBS_FAIL, 0),
+            ("##[error]Request failed: HTTP 502\n", 0),
+            ("", 0),
+            ("[]", 0),
+        ],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(
+        text.contains("gh run rerun 100 -R ghe.example.com/octo/repo"),
+        "{text}"
+    );
+    assert!(
+        fake.env()
+            .lines()
+            .all(|l| l == "GH_REPO=octo/repo" || l == "GH_HOST=ghe.example.com"),
+        "{}",
+        fake.env()
+    );
+}
+
+#[test]
 fn no_run_is_none_and_unreachable_checks_are_unavailable() {
     let fake = FakeGh::new();
     let out = fake.run_calls("gh-actions-diagnose", &["feat/x"], &[("[]", 0), ("", 1)]);

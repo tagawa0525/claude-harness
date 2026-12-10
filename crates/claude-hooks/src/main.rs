@@ -30,6 +30,7 @@ mod gh;
 mod git;
 mod git_args;
 mod git_hook;
+mod github;
 mod gitleaks;
 mod input;
 mod interrupt;

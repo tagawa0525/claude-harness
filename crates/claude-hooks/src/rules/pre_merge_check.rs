@@ -1261,10 +1261,13 @@ mod tests {
             ("octo", "repo")
         );
         assert_eq!(split_repo("repo"), ("", ""));
-        // 読めない形と github.com 以外のホストは対象にしない
         assert_eq!(split_repo("https://foo"), ("", ""));
-        assert_eq!(split_repo("ghe.example.com/octo/repo"), ("", ""));
-        assert_eq!(split_repo("https://ghe.example.com/octo/repo"), ("", ""));
+        // GHE のホストも、github.com と同じく検査の対象にする（素通りさせない）
+        assert_eq!(split_repo("ghe.example.com/octo/repo"), ("octo", "repo"));
+        assert_eq!(
+            split_repo("https://ghe.example.com/octo/repo"),
+            ("octo", "repo")
+        );
     }
 
     use super::*;
