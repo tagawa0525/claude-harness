@@ -381,7 +381,7 @@ fn markdown(files: &[Staged], work: &Path) -> bool {
         .stderr(Stdio::null())
         .status();
     // markdownlint --fix が直せない MD040（言語指定なし）/ MD060（CJK テーブル整列）を補完する
-    // （fix-markdown-lint.sh と同じ内容を、子のプロセスにせず呼ぶ）
+    // （fix-markdown-lint.sh と同じ実装を、子のプロセスにせず呼ぶ）
     for f in files {
         match fix_markdown_lint::fix_file(&md.join(&f.path)) {
             Ok(Some(true)) => println!("Fixed: {}", f.path.display()),

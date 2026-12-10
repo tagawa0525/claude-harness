@@ -1,4 +1,4 @@
-# claude-setup: ハーネスを Claude Code の設定に配る設置のコマンド（ADR-0084）。claude-code.nix から callPackage され、
+# claude-setup: ハーネスを Claude Code の設定に配布する設置のコマンド（ADR-0084）。claude-code.nix から callPackage され、
 # claude-sync と home-manager の activation が呼ぶ。flake.nix の packages 出力（nix build .#claude-setup）と checks も
 # ここを参照する
 {

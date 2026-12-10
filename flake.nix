@@ -2,8 +2,8 @@
 # Claude Code のハーネス
 # =============================================================================
 # グローバルの指示、スキル、スクリプト（claude/）、PreToolUse hook と git の hook、それらが使う CLI。
-# 利用する側（NixOS と home-manager の構成）は、input に足して homeManagerModules.default を import する。
-# input の nixpkgs と home-manager は、利用する側で follows にして版を揃える。
+# 利用する側（NixOS と home-manager の構成）は、input に追加して homeManagerModules.default を import する。
+# input の nixpkgs と home-manager は、利用する側で follows にしてバージョンを揃える。
 # =============================================================================
 {
   description = "Claude Code harness: global instructions, skills, hooks and their CLIs";
@@ -46,8 +46,8 @@
       pkgs = nixpkgs.legacyPackages.${system};
     in
     {
-      # ~/.claude の中身と settings.json、PreToolUse hook、git のグローバルの hook と attributes。
-      # Claude Code の本体は入れない（版は利用する側の構成が決める）
+      # ~/.claude の内容と settings.json、PreToolUse hook、git のグローバルの hook と attributes。
+      # Claude Code の本体は入れない（バージョンは利用する側の構成が決める）
       homeManagerModules.default = {
         _file = ./flake.nix;
         key = "claude-harness#homeManagerModules.default"; # 2 か所から import されても 1 つにまとまる
@@ -78,7 +78,7 @@
         # Claude Code の PreToolUse hook（nix/claude-code.nix が home に配置する）。
         # nix build .#claude-hooks で単体ビルドし、テストから CLAUDE_HOOKS_BIN で参照する
         claude-hooks = pkgs.callPackage ./crates/claude-hooks/package.nix { };
-        # 文書の中のコミットの番号の付け直しの CLI（post-rewrite の git hook の中身、claude-hooks の src/git_hook.rs が呼ぶ）
+        # 文書の中のコミットの番号の付け直しの CLI（post-rewrite の git hook の実装、claude-hooks の src/git_hook.rs が呼ぶ）
         commit-refs = pkgs.callPackage ./crates/commit-refs/package.nix { };
         # 履歴の中の崩れた語を直し、番号を付け直す CLI（nix/git-hooks.nix が PATH に入れる）
         history-rewrite = pkgs.callPackage ./crates/history-rewrite/package.nix {
@@ -88,7 +88,7 @@
         design-records = pkgs.callPackage ./crates/design-records/package.nix { };
         # 崩れた日本語の語の検査の crate と CLI（ADR-0085。pre-commit、commit-msg、claude-hooks、/retro が呼ぶ）
         ja-terms = pkgs.callPackage ./crates/ja-terms/package.nix { };
-        # ハーネスを Claude Code の設定に配る設置のコマンド（ADR-0084。claude-sync と activation が呼ぶ）
+        # ハーネスを Claude Code の設定に配布する設置のコマンド（ADR-0084。claude-sync と activation が呼ぶ）
         claude-setup = pkgs.callPackage ./crates/claude-setup/package.nix { };
       };
 

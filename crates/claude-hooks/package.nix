@@ -57,8 +57,8 @@ let
 in
 # ja-terms の store のパスは、包む側で環境変数として固定する（ルールが実行時に読む）。claude-hooks の Rust のビルドに
 # 埋めると、辞書（prh.yml）や commit-msg の規則を変えるたびに claude-hooks の作り直しとテストが走る。hook は Claude Code が
-# 起動するので、利用者の環境変数や PATH には頼らない。makeBinaryWrapper はシェルを挟まない
-# git は PATH の後ろに足す（利用者の git を先に使い、PATH に git の無い環境から起動した Claude Code でも、Stop の hook の
+# 起動するので、ユーザーの環境変数や PATH には頼らない。makeBinaryWrapper はシェルを挟まない
+# git は PATH の後ろに追加する（ユーザーの git を先に使い、PATH に git の無い環境から起動した Claude Code でも、Stop の hook の
 # 退避と PreToolUse のルールが git を起動できる）
 stdenvNoCC.mkDerivation {
   pname = "claude-hooks";

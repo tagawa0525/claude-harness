@@ -571,7 +571,7 @@ fn merge_commit_of(branch: &str, default: &str, before: &str) -> Result<(), i32>
 /// 期限で消え、どのエントリが今回のマージの前かを決められないため。#4）
 ///
 /// `sync_root` は、`Ok` なら既定のブランチへ切り替える worktree（今いる worktree。claude-sync の NOTE に示す）。`Err` なら
-/// 既定のブランチはどの worktree にも無く、メインの worktree（内容）は別のブランチなので、切り替えずに ref を進める
+/// 既定のブランチはどの worktree にも無く、メインの worktree（`Err` の値）は別のブランチなので、切り替えずに ref を進める
 fn update_default(
     default: &str,
     base: Option<&str>,

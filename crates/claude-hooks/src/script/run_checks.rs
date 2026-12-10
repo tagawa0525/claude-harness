@@ -422,7 +422,7 @@ impl Checks {
         Ok(!self.changed_files(&[pattern])?.is_empty())
     }
 
-    /// チェックを 1 つ実行する。tool が PATH に無ければ SKIP。display は RUN と FAILED の行に出すコマンド、run が内容
+    /// チェックを 1 つ実行する。tool が PATH に無ければ SKIP。display は RUN と FAILED の行に出すコマンド、run が実際に実行するコマンド
     fn stage(
         &self,
         lang: &str,

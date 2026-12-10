@@ -1,5 +1,5 @@
 # =============================================================================
-# claude-setup: ハーネスを Claude Code の設定に配る設置のコマンド（ADR-0084）
+# claude-setup: ハーネスを Claude Code の設定に配布する設置のコマンド（ADR-0084）
 # =============================================================================
 # sync はハーネスの .claude を ~/.claude に同期し、settings は ~/.claude/settings.json に静的な設定とハーネスの hook の
 # 登録を書く。Linux の claude-sync と home-manager の activation が呼び、Windows では cargo install して直接呼ぶ。
@@ -11,5 +11,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# settings.json を読み書きする（jq の代わり。ADR-0082）。preserve_order で、利用者のファイルのキーの順を保つ
+# settings.json を読み書きする（jq の代わり。ADR-0082）。preserve_order で、ユーザーのファイルのキーの順を保つ
 serde_json = { version = "1", features = ["preserve_order"] }
