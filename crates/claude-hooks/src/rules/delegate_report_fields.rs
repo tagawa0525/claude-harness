@@ -264,7 +264,9 @@ mod tests {
         let reason = deny_reason(&findings);
         assert!(reason.contains("直後"), "{reason}");
         assert!(
-            reason.contains("外したもの、後回しにしたもの` も受け付け"),
+            reason.contains(
+                "「外したもの、後回しにしたもの」の節が「親が先に読む要点」の直後にありません"
+            ),
             "{reason}"
         );
     }
