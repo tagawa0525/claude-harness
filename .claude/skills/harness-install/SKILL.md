@@ -21,11 +21,18 @@ description: claude-harness を新しい機械に入れるとき、入れた機�
 
 - 入れる、更新する: `docs/windows.md` を上から実行する（clone から入れる部分は `scripts/install-windows.sh`）。更新は、clone を pull してスクリプトを再実行する
 
+## 環境の層
+
+この機械に固有の文、スキル、スクリプト（個人の環境では r995 の Slurm）は、環境の層（tagawa0525/claude-harness-home）にある。
+入れた後に 1 度、`claude-setup sync --site <層の clone>`（NixOS では `claude-sync --site ~/nix/claude-harness-home`）で
+記録し、`claude-setup settings` を再実行する（README の「環境の層を重ねる」）。
+
 ## 入れた後の確認
 
 ```bash
 ls ~/.claude/bin                                    # claude-hooks と ja-terms（Windows は claude-setup などの 6 つ）
 ls ~/.claude/CLAUDE.md ~/.claude/skills ~/.claude/scripts
+cat ~/.claude/.claude-sync-site                     # 記録した環境の層
 ls ~/.config/ja-terms/prh.yml ~/.config/markdownlint/config
 git config --global core.hooksPath                  # ~/.config/git/hooks
 ```

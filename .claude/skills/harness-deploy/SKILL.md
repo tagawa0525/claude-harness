@@ -22,7 +22,11 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    ```bash
    git -C ~/nix/claude-harness fetch -q && git -C ~/nix/claude-harness status -sb
    git -C ~/nix/nixfiles fetch -q && git -C ~/nix/nixfiles status -sb
+   cat ~/.claude/.claude-sync-site   # 環境の層（~/nix/claude-harness-home）を記録していること
    ```
+
+   層の記録が無ければ、配備の前に `claude-sync --site ~/nix/claude-harness-home` で記録する（無いまま配備すると、層に移した
+   /slurm-run と slurm-*.sh が ~/.claude から消え、共通の CLAUDE.md の「計算」の項が無い機械として、重い計算を手元で実行する）
 
 2. 配備する。`run_in_background=true` の Bash で 1 本にし、終わりの通知を待つ（数分のビルドがある）
 

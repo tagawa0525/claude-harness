@@ -122,8 +122,10 @@ CLAUDE.md の重ね方:
 - 個人の層は tagawa0525/claude-harness-home（public。ユーザー 2026-12-10）。`/slurm-run`、`slurm-*.sh`、その許可を
   そこへ移し、共通の CLAUDE.md、/delegate、/handoff、/history-rewrite は、計算の手順を「環境の層の CLAUDE.md の「計算」の
   項」と指すスケジューラによらない書き方にした（ユーザー 2026-12-10）。層の CLAUDE.md の「計算」の項が、計算のスキルと、
-  投げる、待つ、待ち行列を見るコマンドを示す。`.claude/skills/harness-deploy` は、このリポジトリの開発の手順で配布しない
-  ので残す
+  投げる、待つ、待ち行列を見るコマンドと、出力の行を示す。`.claude/skills/harness-deploy` は、このリポジトリの開発の手順で
+  配布しないので残し、配備の前に層の記録を確かめる手順を加えた。マージの順序は、層の PR（Slurm の内容を層の main に
+  置く）が先で、共通から除く PR が後（逆にすると、層を記録した機械の同期が、同じ名前の重なりで止まるか、Slurm の
+  スキルを失う）
 - nixfiles は、個人の層を flake の input にせず、各機械で層の clone を 1 度 `--site` で記録する（activation は記録した
   clone を重ねる）
 - 重なりの検査は、Nix の activation が `~/.claude/skills/` に置く外部のスキル（flake の input。`nix/claude-code.nix`）を
@@ -139,4 +141,6 @@ CLAUDE.md の重ね方:
   `crates/claude-setup/tests/settings.rs` のテストで確かめる。層を指定しない sync の結果は、前からのテストがそのまま通る
 - 共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること。2026-12-10 の
   個人の層に移した PR の時点で、残るのは `claude/README.md` の nixfiles の 2 か所（Nix で取り込む経路の説明。README は
-  `~/.claude` に配布しない）と、テストの例の文字列
+  `~/.claude` に配布しない）、`claude/tests/skills.sh` のコメントの nixfiles の 2 か所（ADR の番号の検査の経緯）と、テストの
+  例の文字列。claude-hooks の Slurm の実装と hook（guard-sbatch のテストのパスの例外を含む）は、値の設定ファイル（ADR-0112）
+  で切り替えるときに扱う
