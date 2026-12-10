@@ -1113,12 +1113,13 @@ fn push_repos(remote: &str) -> Result<Vec<String>, String> {
     .unwrap_or_default();
     let rewritten = git(&["remote", "get-url", "--push", "--all", remote]).unwrap_or_default();
     let mut repos: Vec<String> = Vec::new();
+    let hosts = crate::github::Hosts::from_env();
     for url in configured.lines().chain(rewritten.lines()) {
-        match github_repo(url) {
+        match github_repo(url, &hosts) {
             // GitHub の owner と name は大文字と小文字を区別しない
             Some(repo) if !repos.iter().any(|r| r.eq_ignore_ascii_case(&repo)) => repos.push(repo),
             Some(_) => {}
-            None if on_github(url) => {
+            None if on_github(url, &hosts) => {
                 return Err(format!(
                     "{remote} の URL（{}）から GitHub のリポジトリを読めない",
                     shown_url(url)
@@ -1265,40 +1266,18 @@ fn commands(found: &[(String, Vec<String>)], branch: &str, remote: &str, default
     lines.join("\n")
 }
 
-/// URL のホストとパス（`<scheme>://[<user>@]<host>[:<port>]/<path>` の形と、git の scp の形 `[<user>@]<host>:<path>`）
-fn host_and_path(url: &str) -> Option<(&str, &str)> {
-    match url.split_once("://") {
-        Some((_, rest)) => {
-            let (authority, path) = rest.split_once('/')?;
-            let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-            Some((host.split_once(':').map_or(host, |(h, _)| h), path))
-        }
-        None => {
-            // git は、最初の / より前に : があるものを scp の形と読む（無ければローカルのパス）
-            let (authority, path) = url.split_once(':')?;
-            if authority.contains('/') {
-                return None;
-            }
-            Some((
-                authority.rsplit_once('@').map_or(authority, |(_, h)| h),
-                path,
-            ))
-        }
-    }
-}
-
-/// リモートの URL のホストが GitHub（github.com か GH_HOST のホスト。[`crate::github::is_host`]）か
-fn on_github(url: &str) -> bool {
-    host_and_path(url).is_some_and(|(host, _)| crate::github::is_host(host))
+/// リモートの URL のホストが GitHub（github.com か一覧のホスト。[`crate::github::Hosts`]）か
+fn on_github(url: &str, hosts: &crate::github::Hosts) -> bool {
+    crate::github::host_and_path(url).is_some_and(|(host, _)| hosts.is_host(host))
 }
 
 /// リモートの URL が GitHub のリポジトリを指すなら、gh の `-R` の形（github.com なら owner/name、ほかのホストなら
 /// host/owner/name）
-fn github_repo(url: &str) -> Option<String> {
-    if !on_github(url) {
+fn github_repo(url: &str, hosts: &crate::github::Hosts) -> Option<String> {
+    if !on_github(url, hosts) {
         return None;
     }
-    let (host, path) = host_and_path(url)?;
+    let (host, path) = crate::github::host_and_path(url)?;
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     match path.split('/').collect::<Vec<_>>().as_slice() {

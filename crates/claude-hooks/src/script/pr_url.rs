@@ -7,7 +7,7 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// ホストは GitHub のホスト（github.com か GH_HOST の GitHub Enterprise のホスト。[`crate::github::is_host`]）だけを、
+/// ホストは GitHub のホスト（github.com か一覧の GitHub Enterprise のホスト。[`crate::github::Hosts`]）だけを、
 /// 解析の後に受ける（GitHub でないホストの URL を、GH_HOST に入れて gh に渡さない）。owner と repo は GitHub の名前に
 /// 使える文字だけを受ける。案内のコマンド
 /// （`-R` など）にそのまま書くので、`;` や空白を通さない。PR の下のページ（`/files`）と通知のクエリの付いた URL も、
@@ -72,15 +72,36 @@ pub fn parse(url: &str) -> Result<Pr, String> {
 /// [`parse`] と同じだが、`#` 以降の付いた URL（コメントの URL）も受け、`#` 以降を [`Pr::fragment`] に入れる
 ///
 pub fn parse_allowing_fragment(url: &str) -> Result<Pr, String> {
+    read(url, Some(&crate::github::Hosts::from_env()))
+}
+
+/// [`parse`] と同じだが、ホストを hosts で確かめる
+#[cfg(test)]
+fn parse_with(url: &str, hosts: &crate::github::Hosts) -> Result<Pr, String> {
+    read(url, Some(hosts)).and_then(|pr| match pr.fragment {
+        Some(_) => Err(format!("ERROR: # 以降の付いた URL: '{url}'")),
+        None => Ok(pr),
+    })
+}
+
+/// gh が返した PR の url（`gh pr view --json url`）を、ホストを確かめずに解析する。gh が解いてつないだホストなので、
+/// 一覧に無い GitHub Enterprise のホストでも、そのホストに問い合わせる
+pub fn parse_resolved(url: &str) -> Result<Pr, String> {
+    read(url, None)
+}
+
+/// URL を解析する。hosts があれば、ホストがそこに無い URL を拒む
+fn read(url: &str, hosts: Option<&crate::github::Hosts>) -> Result<Pr, String> {
     let not_a_pr_url = || {
         format!(
-            "ERROR: 対象は PR の URL（https://<ホスト>/<owner>/<repo>/pull/<番号>。ホストは github.com か GH_HOST のホスト）で渡してください: '{url}'"
+            "ERROR: 対象は PR の URL（https://<ホスト>/<owner>/<repo>/pull/<番号>。ホストは github.com か {} のホスト）で渡してください: '{url}'",
+            crate::github::HOSTS_VAR
         )
     };
     let Some(caps) = PR_URL.captures(url) else {
         return Err(not_a_pr_url());
     };
-    if !crate::github::is_host(&caps[1]) {
+    if hosts.is_some_and(|hosts| !hosts.is_host(&caps[1])) {
         return Err(not_a_pr_url());
     }
     // `.` と `..` は gh api の {owner}/{repo} に入り、API のパスを上に辿る（# の検査より先に見る）

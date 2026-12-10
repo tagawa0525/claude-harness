@@ -1,37 +1,84 @@
-//! GitHub のホストの判定。github.com と、gh の環境変数 GH_HOST のホスト（GitHub Enterprise）を GitHub とみなす。
-//! gh がログインしたホストの一覧（hosts.yml）は読まない: トークンを持つ秘密のファイルで、設定の deny も読ませない
-//! （`Read(~/.config/gh/**)`）。GitHub Enterprise の機械では、GH_HOST にそのホストを設定する
+//! GitHub のホストの判定。github.com と、`CLAUDE_HOOKS_GITHUB_HOSTS`（カンマか空白で区切ったホストの一覧）の
+//! GitHub Enterprise のホストを GitHub とみなす（ADR-0113）
+//!
+//! gh の GH_HOST は読まない: 機械全体に設定すると、gh はそのホストに合わないリモートのリポジトリを解けなくなる
 
 /// gh の既定のホスト
 pub const DEFAULT_HOST: &str = "github.com";
 
-fn gh_host() -> Option<String> {
-    std::env::var("GH_HOST").ok()
+/// GitHub Enterprise のホストの一覧を受ける環境変数
+pub const HOSTS_VAR: &str = "CLAUDE_HOOKS_GITHUB_HOSTS";
+
+/// GitHub のホスト（github.com と一覧のホスト。小文字）
+pub struct Hosts(Vec<String>);
+
+impl Hosts {
+    /// 環境変数 [`HOSTS_VAR`] の一覧から
+    pub fn from_env() -> Hosts {
+        Hosts::with(&std::env::var(HOSTS_VAR).unwrap_or_default())
+    }
+
+    /// github.com と、listed（カンマか空白で区切ったホスト）
+    pub fn with(listed: &str) -> Hosts {
+        let mut hosts = vec![DEFAULT_HOST.to_string()];
+        hosts.extend(
+            listed
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|h| !h.is_empty())
+                .map(str::to_ascii_lowercase),
+        );
+        Hosts(hosts)
+    }
+
+    /// host が GitHub のホストか（大文字と小文字は区別しない）
+    pub fn is_host(&self, host: &str) -> bool {
+        self.0.iter().any(|h| h.eq_ignore_ascii_case(host))
+    }
+
+    /// 文字列（`git remote -v` の出力や、リモートの URL）が GitHub のリモートを含むか。github.com は含むかで見る
+    /// （ssh の設定の別名 github.com-work も gh が実のホストに解く）。一覧のホストは、語ごとの URL のホストが一致するか、
+    /// その別名（`<ホスト>-…`）のときだけ数える（短いホスト名を、別のホストやパスの一部で数えない）
+    pub fn mentions(&self, text: &str) -> bool {
+        text.to_ascii_lowercase().contains(DEFAULT_HOST)
+            || text.split_whitespace().any(|word| {
+                host_and_path(word).is_some_and(|(host, _)| {
+                    let host = host.to_ascii_lowercase();
+                    self.0.iter().skip(1).any(|h| {
+                        host == *h
+                            || host
+                                .strip_prefix(h.as_str())
+                                .is_some_and(|r| r.starts_with('-'))
+                    })
+                })
+            })
+    }
 }
 
-/// GitHub のホスト（github.com と、空でない GH_HOST）
-fn hosts(gh_host: Option<&str>) -> impl Iterator<Item = &str> {
-    std::iter::once(DEFAULT_HOST).chain(gh_host.filter(|h| !h.is_empty()))
-}
-
-/// host が GitHub のホストか（大文字と小文字は区別しない）
-pub fn is_host(host: &str) -> bool {
-    is_host_with(host, gh_host().as_deref())
-}
-
-fn is_host_with(host: &str, gh_host: Option<&str>) -> bool {
-    hosts(gh_host).any(|h| h.eq_ignore_ascii_case(host))
-}
-
-/// 文字列（`git remote -v` の出力や、リモートの URL）が GitHub のホストを含むか（大文字と小文字は区別しない）。
-/// ホストの一致でなく含むかで見るのは、ssh の設定の別名（github.com-work）も gh が実のホストに解くため
+/// 文字列が GitHub のリモートを含むか（[`Hosts::from_env`] の [`Hosts::mentions`]）
 pub fn mentions(text: &str) -> bool {
-    mentions_with(text, gh_host().as_deref())
+    Hosts::from_env().mentions(text)
 }
 
-fn mentions_with(text: &str, gh_host: Option<&str>) -> bool {
-    let text = text.to_ascii_lowercase();
-    hosts(gh_host).any(|h| text.contains(&h.to_ascii_lowercase()))
+/// URL のホストとパス（`<scheme>://[<user>@]<host>[:<port>]/<path>` の形と、git の scp の形 `[<user>@]<host>:<path>`）
+pub fn host_and_path(url: &str) -> Option<(&str, &str)> {
+    match url.split_once("://") {
+        Some((_, rest)) => {
+            let (authority, path) = rest.split_once('/')?;
+            let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+            Some((host.split_once(':').map_or(host, |(h, _)| h), path))
+        }
+        None => {
+            // git は、最初の / より前に : があるものを scp の形と読む（無ければローカルのパス）
+            let (authority, path) = url.split_once(':')?;
+            if authority.contains('/') {
+                return None;
+            }
+            Some((
+                authority.rsplit_once('@').map_or(authority, |(_, h)| h),
+                path,
+            ))
+        }
+    }
 }
 
 #[cfg(test)]

@@ -14,10 +14,16 @@ pub fn gh(dir: &Path, args: &[&str]) -> Result<String, ()> {
     gh_command(dir, Command::new("gh").args(args))
 }
 
-/// [`gh`] と同じだが、gh の呼び先のホストを host にする（GH_HOST）。gh api は cwd のリポジトリのホストでなく、GH_HOST
-/// （無ければ gh の既定のホスト）につなぐので、GitHub Enterprise の PR を API で読むときはホストを渡す
-pub fn gh_on(dir: &Path, host: &str, args: &[&str]) -> Result<String, ()> {
-    gh_command(dir, Command::new("gh").args(args).env("GH_HOST", host))
+/// [`gh`] と同じだが、host があれば gh の呼び先のホストを host にする（GH_HOST）。gh api は cwd のリポジトリのホストで
+/// なく、GH_HOST（無ければ gh の既定のホスト）につなぐので、GitHub Enterprise の PR を API で読むときはホストを渡す。
+/// None なら GH_HOST を触らず gh の既定に任せる
+pub fn gh_on(dir: &Path, host: Option<&str>, args: &[&str]) -> Result<String, ()> {
+    let mut cmd = Command::new("gh");
+    cmd.args(args);
+    if let Some(host) = host {
+        cmd.env("GH_HOST", host);
+    }
+    gh_command(dir, &mut cmd)
 }
 
 fn gh_command(dir: &Path, cmd: &mut Command) -> Result<String, ()> {

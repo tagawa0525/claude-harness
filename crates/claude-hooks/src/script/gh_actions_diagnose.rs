@@ -111,7 +111,7 @@ fn diagnose(target: &str) -> Result<(), i32> {
     // NEXT に書く gh の手順を、診断したのと同じリポジトリに向ける
     let mut repo_flag = String::new();
     // URL らしい引数は、解けなければブランチ名とみなさずに止める（cwd のリポジトリで空の結果を返さない）
-    if target.contains("://") || target.contains("github.com/") {
+    if target.contains("://") || target.contains("github.com/") || target.contains("/pull/") {
         let pr = pr_url::parse_allowing_fragment(&target).map_err(|why| {
             eprintln!("{why}");
             1

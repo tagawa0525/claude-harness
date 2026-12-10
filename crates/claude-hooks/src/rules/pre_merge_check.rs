@@ -130,7 +130,7 @@ const DOCS_DIR: &str = "docs/";
 /// PR の変更ファイル（移動は旧パスも）。取得できなければ None
 fn pr_files(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     number: &str,
@@ -173,7 +173,7 @@ fn is_docs_only(files: Option<&[String]>) -> bool {
 /// `claude-hooks local-review-covers` からこれを使う（記録の読み方を 1 か所に置く）
 fn local_review_covers(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     number: &str,
@@ -187,7 +187,7 @@ fn local_review_covers(
 /// 書き込める人のローカルレビューの記録の 1 行目を、古い順に改行でつないだもの。取得できなければ Err
 fn local_review_marks(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     number: &str,
@@ -266,7 +266,7 @@ fn is_hex_sha(s: &str) -> bool {
 /// origin から取る）、比べられなければ false。記録を取得できなければ Err
 pub fn local_review_covers_for_pr(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     repo: &str,
     number: &str,
     head_sha: &str,
@@ -345,7 +345,7 @@ fn contents_endpoint(owner: &str, name: &str, path: &str, git_ref: &str) -> Stri
 /// PR の base ブランチの今の先頭（GitHub の値）
 fn base_tip(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     base_ref: &str,
@@ -373,7 +373,7 @@ fn base_tip(
 /// 取得できなければ Err
 fn last_successful_review(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     number: &str,
@@ -550,7 +550,7 @@ enum Deletion {
 /// 積み重ねた PR の無いマージにも検査の問い合わせを追加する
 fn branch_deletion(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     args: &[Arg],
     owner: &str,
     name: &str,
@@ -595,7 +595,7 @@ fn branch_deletion(
 /// 探せなければ、確認できない理由（ほかの GitHub の読み取りと同じく止める）
 fn stacked_prs_reason(
     dir: &std::path::Path,
-    host: &str,
+    host: Option<&str>,
     owner: &str,
     name: &str,
     head_ref: &str,
@@ -603,10 +603,9 @@ fn stacked_prs_reason(
     deletion: &Deletion,
 ) -> Option<String> {
     // 案内の -R は、GH_HOST を付けずに打っても同じホストへつなぐよう、github.com のほかはホストを書く
-    let repo = if host == crate::github::DEFAULT_HOST {
-        format!("{owner}/{name}")
-    } else {
-        format!("{host}/{owner}/{name}")
+    let repo = match host {
+        Some(host) if host != crate::github::DEFAULT_HOST => format!("{host}/{owner}/{name}"),
+        _ => format!("{owner}/{name}"),
     };
     let Ok(out) = gh::gh_on(
         dir,
@@ -847,15 +846,17 @@ impl Rule for PreMergeCheck {
             let url_pr = pr_meta
                 .as_ref()
                 .and_then(|m| m["url"].as_str())
-                .and_then(|u| pr_url::parse(u).ok());
+                .and_then(|u| pr_url::parse_resolved(u).ok());
             let url_repo = url_pr.as_ref().map(|pr| pr.repo.clone());
             // API の呼び先のホスト。gh api は cwd のリポジトリのホストでなく GH_HOST（無ければ gh の既定のホスト）に
-            // つなぐので、PR のホストを渡す。url も -R も読めなければ、gh と同じく GH_HOST か github.com
-            let host = url_pr
+            // つなぐので、gh が解いた PR の url のホスト（一覧を問わない）か -R のホストを渡す。どちらも読めなければ
+            // None で、GH_HOST を触らず gh の既定に任せる（GitHub Enterprise だけにログインした機械ではそのホスト）
+            let host: Option<String> = url_pr
                 .map(|pr| pr.host)
-                .or_else(|| repo.as_deref().and_then(repo_host))
-                .or_else(|| std::env::var("GH_HOST").ok().filter(|h| !h.is_empty()))
-                .unwrap_or_else(|| crate::github::DEFAULT_HOST.to_string());
+                .or_else(|| repo.as_deref().and_then(repo_host));
+            let host = host.as_deref();
+            // 案内の URL のホスト
+            let url_host = host.unwrap_or(crate::github::DEFAULT_HOST);
             let (owner, name) = match url_repo.as_deref().or(repo.as_deref()) {
                 Some(r) => {
                     let (o, n) = split_repo(r);
@@ -881,7 +882,7 @@ impl Rule for PreMergeCheck {
                 head_sha = meta["headRefOid"].as_str().unwrap_or("").to_string();
                 let check_runs = gh::gh_on(
                     &dir,
-                    &host,
+                    host,
                     &[
                         "api",
                         "--paginate",
@@ -894,7 +895,7 @@ impl Rule for PreMergeCheck {
                 .and_then(|s| json_stream(&s));
                 let statuses = gh::gh_on(
                     &dir,
-                    &host,
+                    host,
                     &[
                         "api",
                         &format!("repos/{owner}/{name}/commits/{head_sha}/status"),
@@ -1001,7 +1002,7 @@ impl Rule for PreMergeCheck {
                 Some(number) => {
                     let unresolved = gh::gh_on(
                         &dir,
-                        &host,
+                        host,
                         &[
                             "api",
                             "graphql",
@@ -1059,7 +1060,7 @@ impl Rule for PreMergeCheck {
                 } else {
                     gh::gh_on(
                         &dir,
-                        &host,
+                        host,
                         &[
                             "api",
                             &format!(
@@ -1096,19 +1097,19 @@ impl Rule for PreMergeCheck {
                 let base_tip_cell = std::cell::OnceCell::new();
                 let tip = || {
                     base_tip_cell
-                        .get_or_init(|| base_tip(&dir, &host, &owner, &name, &base_ref))
+                        .get_or_init(|| base_tip(&dir, host, &owner, &name, &base_ref))
                         .clone()
                 };
                 // PR の変更ファイルは、文書だけかと、伝えるファイルの絞り込みのどちらにも使うので 1 回だけ取る
                 let files_cell = std::cell::OnceCell::new();
                 let files = || {
                     files_cell
-                        .get_or_init(|| pr_files(&dir, &host, &owner, &name, number))
+                        .get_or_init(|| pr_files(&dir, host, &owner, &name, number))
                         .as_deref()
                 };
                 let reviewed = gh::gh_on(
                     &dir,
-                    &host,
+                    host,
                     &[
                         "api",
                         "--paginate",
@@ -1127,11 +1128,11 @@ impl Rule for PreMergeCheck {
                         .unwrap_or("")
                         .to_string()
                 });
-                let url = format!("https://{host}/{owner}/{name}/pull/{number}");
+                let url = format!("https://{url_host}/{owner}/{name}/pull/{number}");
                 let successful_cell = std::cell::OnceCell::new();
                 let successful = || {
                     successful_cell
-                        .get_or_init(|| last_successful_review(&dir, &host, &owner, &name, number))
+                        .get_or_init(|| last_successful_review(&dir, host, &owner, &name, number))
                         .clone()
                 };
                 match reviewed {
@@ -1155,7 +1156,7 @@ impl Rule for PreMergeCheck {
                                 || tip().is_some_and(|b| same_pr_diff(&dir, &b, &s, &head_sha))
                         });
                         if !covered {
-                            match local_review_marks(&dir, &host, &owner, &name, number) {
+                            match local_review_marks(&dir, host, &owner, &name, number) {
                                 Err(()) => reasons.push(
                                     "ローカルレビューの記録を確認できませんでした（issues/comments API が失敗）"
                                         .to_string(),
@@ -1198,7 +1199,7 @@ impl Rule for PreMergeCheck {
             {
                 match gh::gh_on(
                     &dir,
-                    &host,
+                    host,
                     &[
                         "api",
                         "--paginate",
@@ -1229,7 +1230,7 @@ impl Rule for PreMergeCheck {
                                 // PR の head の内容を読む（ブランチを手元に持たないこともある）
                                 gh::gh_on(
                                     &dir,
-                                    &host,
+                                    host,
                                     &[
                                         "api",
                                         &contents_endpoint(&owner, &name, path, &head_sha),
@@ -1254,14 +1255,14 @@ impl Rule for PreMergeCheck {
                 && !name.is_empty()
                 && let Some(meta) = pr_meta.as_ref()
                 && meta["isCrossRepository"].as_bool() != Some(true)
-                && let Some(deletion) = branch_deletion(&dir, &host, args, &owner, &name)
+                && let Some(deletion) = branch_deletion(&dir, host, args, &owner, &name)
             {
                 let head_ref = meta["headRefName"].as_str().unwrap_or("");
                 if head_ref.is_empty() {
                     reasons.push("head のブランチ名を取得できず、それを base にした開いている PR を確認できません（gh pr view の headRefName が空）".to_string());
                 } else {
                     reasons.extend(stacked_prs_reason(
-                        &dir, &host, &owner, &name, head_ref, &base_ref, &deletion,
+                        &dir, host, &owner, &name, head_ref, &base_ref, &deletion,
                     ));
                 }
             }
@@ -1273,7 +1274,7 @@ impl Rule for PreMergeCheck {
                 // 診断は cwd のリポジトリで読むので、PR が分かれば URL で渡す（ADR-0032）
                 let target = match pr_number.as_deref() {
                     Some(number) if !owner.is_empty() && !name.is_empty() => {
-                        format!(" https://{host}/{owner}/{name}/pull/{number}")
+                        format!(" https://{url_host}/{owner}/{name}/pull/{number}")
                     }
                     _ => String::new(),
                 };

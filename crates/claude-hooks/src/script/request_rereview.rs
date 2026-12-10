@@ -61,7 +61,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     // 記録の後に rebase だけしたかは、pre-merge-check と同じく cwd の clone のコミットで比べる
     let covered = std::env::current_dir().map_err(|_| ()).and_then(|dir| {
-        crate::rules::local_review_covers_for_pr(&dir, &pr.host, &pr.repo, &pr.number, &head)
+        crate::rules::local_review_covers_for_pr(&dir, Some(&pr.host), &pr.repo, &pr.number, &head)
     });
     for notice in crate::output::take_notices() {
         eprintln!("{notice}");
