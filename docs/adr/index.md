@@ -82,7 +82,7 @@
 * [ADR-0095: Rust の crate は crates/ に、Nix のモジュールは nix/ に置き、modules/home/parts/ をやめる](0095-place-crates-and-nix-modules-at-top-level.md)
 * [ADR-0096: 崩れた語の辞書を、共通の辞書と、リポジトリの .ja-terms/prh.yml の 2 つに分けて重ねる](0096-layer-repository-dictionary-over-ja-terms-dictionary.md)
 * [ADR-0097: ja-terms の共通の辞書を、ビルドに埋めず、claude-setup sync がホームの下に配るファイルから読む](0097-deliver-common-ja-terms-dictionary-with-claude-setup-sync.md)
-* [ADR-0098: 担当の報告に外したもの、後回しにしたものの欄を置き、hook で確かめる](0098-keep-excluded-items-in-delegate-reports.md)
+* [ADR-0098: 担当の報告に除外したもの、後回しにしたものの欄を置き、hook で確かめる](0098-keep-excluded-items-in-delegate-reports.md)
 * [ADR-0099: 閉じた issue の resolution に、決まった語のほか、根拠（ADR、コミット）と理由を書く形も通す](0099-accept-evidence-in-issue-resolution.md)
 * [ADR-0100: セッションの引き継ぎを /handoff にまとめ、置き場の無いものだけを memory に書く](0100-write-session-handoff-to-memory-in-handoff-skill.md) - セッションの引き継ぎは /handoff の 1 本で渡して受け、issue、計画、PR に置き場の無いものだけを memory に書く
 * [ADR-0101: 残る sh のロジック（Slurm の 4 本と check-each-commit）を claude-hooks のサブコマンドに移し、中断の後片付けは ctrlc で受ける](0101-move-remaining-shell-logic-into-claude-hooks.md) - Slurm の 4 本と check-each-commit.sh の中身を claude-hooks のサブコマンドに移し、sh は呼ぶだけにする。中断の後片付けは ctrlc で受ける
