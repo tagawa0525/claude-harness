@@ -16,7 +16,7 @@ claude_hooks_script() {
     claude_hooks_bin="$claude_hooks_bin.exe"
   fi
   if [ ! -e "$claude_hooks_bin" ]; then
-    echo "ERROR: ${claude_hooks_bin} がありません。Linux は home-manager の rebuild、Windows は claude-harness の README の「Windows で使う」の cargo install で入れてください（claude-sync はバイナリを入れない）" >&2
+    echo "ERROR: ${claude_hooks_bin} がありません。home-manager の機械は rebuild、ほかの機械は claude-harness の README の「Nix を使わずに入れる」の scripts/install.sh で入れてください（claude-sync はバイナリを入れない）" >&2
     exit 127
   fi
   # 案内に書くスクリプトのパスを、呼んだ sh と同じツリーから引くため（デプロイ先の古いバージョンを案内しない）、sh の

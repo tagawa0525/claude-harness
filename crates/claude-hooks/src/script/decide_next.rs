@@ -340,7 +340,7 @@ fn local_review_covers(pr: &pr_url::Pr, head: &str) -> Option<bool> {
         .env("GH_REPO", &pr.repo)
         .env("GH_HOST", &pr.host)
         .status();
-    let install = "home-manager の rebuild（Windows は claude-harness の README の「Windows で使う」の cargo install）";
+    let install = "home-manager の rebuild（Nix を使わない機械は claude-harness の README の「Nix を使わずに入れる」の scripts/install.sh）";
     match status.map(crate::child::exit_code) {
         Ok(0) => Some(true),
         Ok(1) => Some(false),

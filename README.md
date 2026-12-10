@@ -34,12 +34,13 @@ inputs.claude-harness = {
 home-manager の構成で `claude-harness.homeManagerModules.default` を import する。Claude Code の本体は入れないので、
 取り込む側で入れる。
 
-## Windows で使う
+## Nix を使わずに入れる
 
-ネイティブの Windows（WSL を使わない）でも、Nix の代わりに `cargo install` と `claude-setup` で入れて使える（ADR-0084）。
-前もって入れるものと手順は [docs/windows.md](docs/windows.md) にある。
+ネイティブの Windows（WSL を使わない）と NixOS でない Linux では、Nix の代わりに `cargo install` と `claude-setup` で
+`scripts/install.sh` から入れて使える（ADR-0084、ADR-0114）。前もって入れるものと手順は
+[docs/install-with-cargo.md](docs/install-with-cargo.md) にある。
 
-前提:
+Windows の前提:
 
 - symlink を作れること（開発者モードか `SeCreateSymbolicLinkPrivilege`）。無いと `worktree-add` の `.worktreelink` が使えない
 - Git for Windows は新しい版にする。`commit-refs` の履歴の書き換えが使う `git fast-export --signed-commits` を、2.47.1 は知らない（2.56.1 では動いた。最小の版は確かめていない）

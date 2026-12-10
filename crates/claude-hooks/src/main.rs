@@ -52,8 +52,8 @@ use std::io::Read;
 // で始まる行が出ることで、渡されたバイナリが起動できるかを確かめる
 /// スクリプトの sh や git hook が、知らないサブコマンドや名前で呼んだときの案内。claude-sync は sh だけを入れ替え、
 /// ~/.claude/bin のバイナリは入れ直すまで前のバージョンのまま
-pub const OLDER_THAN_CALLER: &str = "呼んだ側が正しい名前で呼んでも無いなら、claude-hooks が呼んだ側より古い。Linux は \
-     home-manager の rebuild、Windows は claude-harness の README の「Windows で使う」の cargo install で入れ直す";
+pub const OLDER_THAN_CALLER: &str = "呼んだ側が正しい名前で呼んでも無いなら、claude-hooks が呼んだ側より古い。home-manager の機械は \
+     rebuild、ほかの機械は claude-harness の README の「Nix を使わずに入れる」の scripts/install.sh で入れ直す";
 
 fn usage() -> ! {
     eprintln!("Usage: claude-hooks pre-tool-use [--rule <name>]...");
