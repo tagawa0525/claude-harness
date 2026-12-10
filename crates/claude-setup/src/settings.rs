@@ -76,6 +76,15 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
     for (key, value) in statics {
         settings.insert(key, value);
     }
+    // 記録した環境の層（ADR-0111）の設定を、共通の静的な設定の上に重ねる
+    let site = crate::sync::recorded_site(&home.join(".claude"))
+        .map_err(|crate::sync::Stop(lines)| lines.join("\n"))?;
+    if let Some(site_settings) = site
+        .map(|dir| dir.join(SITE_SETTINGS))
+        .filter(|p| p.is_file())
+    {
+        layer_site(&mut settings, &read_json(&site_settings)?, &site_settings)?;
+    }
     let hooks = settings
         .entry("hooks")
         .or_insert_with(|| Value::Object(Map::new()));
@@ -119,6 +128,63 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
         })?;
     }
     write_json(&path, &Value::Object(settings))
+}
+
+/// 環境の層の設定のファイル（層の根。共通のハーネスの claude-settings.json と同じ置き場所）
+const SITE_SETTINGS: &str = "claude-settings.json";
+
+/// 層の設定を settings に重ねる。`permissions.allow` は共通の許可の後ろに、無いものだけを加え、`env` は鍵ごとに
+/// 置く。ほかの鍵は、層が共通の設定を黙って置き換えないよう、受けずに止める（重ね方を決めた鍵だけを受ける）
+fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> Result<(), String> {
+    let refuse = |key: &str| {
+        format!(
+            "❌ {} の {key} は重ねられません（環境の層の設定で重ねられるのは permissions.allow と env だけ）。書き換えずに止めます",
+            path.display()
+        )
+    };
+    let Value::Object(site) = site else {
+        return Err(format!(
+            "❌ {} はオブジェクトの JSON ではありません",
+            path.display()
+        ));
+    };
+    for (key, value) in site {
+        match (key.as_str(), value) {
+            ("permissions", Value::Object(permissions)) => {
+                for (name, allow) in permissions {
+                    let (true, Value::Array(allow)) = (name == "allow", allow) else {
+                        return Err(refuse(&format!("permissions.{name}")));
+                    };
+                    let list = settings
+                        .entry("permissions")
+                        .or_insert_with(|| Value::Object(Map::new()))
+                        .as_object_mut()
+                        .ok_or_else(|| refuse("permissions"))?
+                        .entry("allow")
+                        .or_insert_with(|| Value::Array(Vec::new()))
+                        .as_array_mut()
+                        .ok_or_else(|| refuse("permissions.allow"))?;
+                    for rule in allow {
+                        if !list.contains(rule) {
+                            list.push(rule.clone());
+                        }
+                    }
+                }
+            }
+            ("env", Value::Object(env)) => {
+                let target = settings
+                    .entry("env")
+                    .or_insert_with(|| Value::Object(Map::new()))
+                    .as_object_mut()
+                    .ok_or_else(|| refuse("env"))?;
+                for (name, value) in env {
+                    target.insert(name.clone(), value.clone());
+                }
+            }
+            _ => return Err(refuse(key)),
+        }
+    }
+    Ok(())
 }
 
 /// UserPromptSubmit の登録。bin があれば `date` の後に呼ぶ（sh と Git Bash の単一引用符で括り、`'` は閉じて書き直す）

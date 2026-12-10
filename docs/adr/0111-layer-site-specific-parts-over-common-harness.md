@@ -77,7 +77,10 @@ CLAUDE.md の重ね方:
   無くなれば、黙って層を外さずに止める
 - 引数なしの sync は、記録した層の clone も、共通のハーネスと同じ条件（既定のブランチで、未コミットの変更が無い）で
   `git pull --ff-only` してから重ねる
-- settings.json の許可の一覧（`permissions.allow`）は、層の分を共通の分に加える（例: `slurm-run.sh` の許可は層に移す）
+- `claude-setup settings` は、記録した層の根の `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
+  設定の上に重ねる。`permissions.allow` は共通の許可の後ろに無いものだけを加え（例: `slurm-run.sh` の許可は層に移す）、
+  `env` は鍵ごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。ほかの鍵は、層が共通の
+  設定を黙って置き換えないよう、受けずに止める
 
 案 B を採らないのは、このリポジトリが public で会社の層を置けず、個人の層だけが `sites/` に、会社の層が外にある、
 2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
@@ -92,7 +95,8 @@ CLAUDE.md の重ね方:
 ### 帰結
 
 - `claude-setup sync` の層（`--site`、`--no-site`、記録、重ねる処理、同じパスの検査、層の pull）は
-  `crates/claude-setup/src/sync.rs` にある。`claude-setup settings` に層の許可の一覧を加える処理は未着手
+  `crates/claude-setup/src/sync.rs`、settings に層の設定を重ねる処理は `crates/claude-setup/src/settings.rs` の
+  `layer_site` にある
 - 個人の層のリポジトリを作り、`claude/CLAUDE.md` のツールの節の Slurm の項、`claude/skills/slurm-run/`、
   `claude/scripts/slurm-*.sh`、`.claude/skills/harness-deploy` の nixfiles の手順のうち環境に固有の部分を移す。
   `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを

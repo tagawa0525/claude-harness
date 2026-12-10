@@ -224,6 +224,11 @@ fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
     }
 }
 
+/// 記録した環境の層のディレクトリ（settings も層の設定を重ねるのに読む）。記録が無ければ None、記録した層が無ければ止める
+pub fn recorded_site(to: &Path) -> Result<Option<PathBuf>, Stop> {
+    site_dir(to, &Site::Recorded)
+}
+
 /// --site と --no-site の指定を記録する（同期が済んでから。止めた同期は前の記録を残す）
 fn record_site(to: &Path, site: &Site) -> Result<(), Stop> {
     let record = to.join(SITE_RECORD);
