@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-# ネイティブの Windows の Git Bash で、このスクリプトのある clone から ~/.claude にハーネスを入れる（docs/windows.md）。
-# 前もって入れるもの（winget）と開発者モードは docs/windows.md の手順で済ませておく。何度流してもよく、更新は clone を
-# pull してからもう一度流す（crate のバージョンは変えないので --force で入れ直す）。
+# ネイティブの Windows の Git Bash と NixOS でない Linux で、このスクリプトのある clone から ~/.claude にハーネスを入れる
+# （docs/install-with-cargo.md）。前もって入れるものは docs/install-with-cargo.md の手順で済ませておく。何度流してもよく、
+# 更新は clone を pull してからもう一度流す（crate のバージョンは変えないので --force で入れ直す）。
 set -euo pipefail
+
+# home-manager の管理する機械では、入れたバイナリが activation の link と衝突し、settings.json の登録は次の activation が
+# 上書きする。何も変えずに止める
+if [ -e /etc/NIXOS ] || case $(readlink ~/.claude/bin/claude-hooks 2>/dev/null) in /nix/store/*) true ;; *) false ;; esac; then
+  echo "この機械の ~/.claude は home-manager が管理しています。claude-harness の homeManagerModules.default を import して rebuild してください（README の「取り込み方」）" >&2
+  exit 1
+fi
+
+# Git Bash では exe の名前に .exe が付き、hook の登録には Windows の形のパスを渡す
+case $(uname -s) in
+MINGW* | MSYS*) ext=.exe windows=1 ;;
+*) ext="" windows="" ;;
+esac
 
 # clone の場所はスクリプトの位置から決める（機械によって ~/nix/claude-harness でも ~/github/claude-harness でもよい）
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -11,7 +24,7 @@ cd "$repo"
 crates=(claude-hooks ja-terms commit-refs claude-setup history-rewrite design-records)
 
 # Windows は動いている exe の上へ置き換えるのを拒む（os error 5）が、リネームと、Git Bash の rm での削除は許す（動いている
-# プロセスはそのまま動く）。ほかのセッションの hook が動かしている間も入れ直せるよう、入っている exe を退けてから入れ、
+# プロセスはそのまま動く。Linux も同じで、OS によらず同じ手順にする）。ほかのセッションの hook が動かしている間も入れ直せるよう、入っている exe を退けてから入れ、
 # 入れた後に消す。settings.json が指す exe が無くなると、すべてのセッションの hook が動かなくなるので、入れるのに
 # 失敗したときも、途中で止められたとき（Git Bash は SIGINT、SIGTERM、SIGHUP でも EXIT の trap を実行する）も、退けた exe を戻す
 pending=""
@@ -36,7 +49,7 @@ remove_old() {
 
 # 前の回が戻す前に止まって残した退けた exe は、対の exe が無ければそれが唯一の exe なので戻し、あれば消す。
 # 同じ exe の残りが複数あれば、新しいもの（名前の時刻が大きく、glob の順で後のもの）を戻す
-olds=(~/.claude/bin/*.exe.old-*)
+olds=(~/.claude/bin/*"$ext".old-*)
 for ((i = ${#olds[@]} - 1; i >= 0; i--)); do
   old=${olds[i]}
   if ! [ -e "$old" ]; then
@@ -59,7 +72,7 @@ done
 
 # claude-hooks を Linux と同じ ~/.claude/bin に置くのは、スキルの sh のスクリプトがこのパスで呼ぶため
 for crate in "${crates[@]}"; do
-  exe=~/.claude/bin/$crate.exe
+  exe=~/.claude/bin/$crate$ext
   if [ -e "$exe" ]; then
     pending="$exe.old-$(date +%s)-$$"
     mv "$exe" "$pending"
@@ -72,7 +85,10 @@ for crate in "${crates[@]}"; do
   fi
 done
 
-hook=$(cygpath -w ~/.claude/bin/claude-hooks.exe)
+hook=~/.claude/bin/claude-hooks$ext
+if [ -n "$windows" ]; then
+  hook=$(cygpath -w "$hook")
+fi
 ~/.claude/bin/claude-setup sync "$repo"
 ~/.claude/bin/claude-setup settings --static claude-settings.json --pre-tool-use "$hook" --stop "$hook" --user-prompt-submit "$hook"
 
@@ -93,7 +109,7 @@ if [ -z "$top" ]; then
   git init -q -b main ~/.claude
 elif ! [ "$top" -ef ~/.claude ]; then
   # shellcheck disable=SC2088 # 通知の文の ~ は、ユーザーに見せるパスの表記で、展開しない
-  echo "~/.claude は $top のリポジトリの下にあるので、自動メモリの退避のリポジトリを作りません（docs/windows.md）" >&2
+  echo "~/.claude は $top のリポジトリの下にあるので、自動メモリの退避のリポジトリを作りません（docs/install-with-cargo.md）" >&2
 fi
 if [ -z "$top" ] || [ "$top" -ef ~/.claude ]; then
   [ -e ~/.claude/.gitignore ] || printf '%s\n' '/*' '!/.gitignore' '!/CLAUDE.md' '!/skills/' '!/scripts/' \

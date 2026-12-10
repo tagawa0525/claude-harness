@@ -1,6 +1,6 @@
 # ネイティブの Windows で Rust の crate のテストを流す（ADR-0083）。Linux のテストは linux.yml（cargo test と claude/tests の sh のテスト）と nix flake check が受け持つ。
 # matrix には Windows で通る crate だけを入れ、ほかの crate は Windows に移す PR で通してから足す（#101）。
-# setup のジョブは docs/windows.md（README の「Windows で使う」が指す）の手順の scripts/install-windows.sh を流し、入れた後を確かめる
+# setup のジョブは docs/install-with-cargo.md（README の「Windows で使う」が指す）の手順の scripts/install.sh を流し、入れた後を確かめる
 name: windows
 
 on:
@@ -45,7 +45,7 @@ jobs:
           bash tests/merge-ja-terms.sh target/debug/claude-hooks.exe
           bash tests/commit-message.sh target/debug/claude-hooks.exe
 
-  # scripts/install-windows.sh を流し、settings.json に登録した PreToolUse hook が、main への git commit を
+  # scripts/install.sh を流し、settings.json に登録した PreToolUse hook が、main への git commit を
   # 止め、feature branch の git commit を gitleaks に通して許すことを確かめる（ADR-0084 の確認）
   setup:
     runs-on: windows-latest
@@ -54,7 +54,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # docs/windows.md は winget で入れるが、runner には winget が無いので、リリースの zip を PATH に置く。SHA256 は
+      # docs/install-with-cargo.md は winget で入れるが、runner には winget が無いので、リリースの zip を PATH に置く。SHA256 は
       # リリースの gitleaks_8.30.1_checksums.txt の値（2026-11-13 に取得）
       - shell: pwsh
         run: |
@@ -64,8 +64,8 @@ jobs:
           if ($hash -ne 'D29144DEFF3A68AA93CED33DDDF84B7FDC26070ADD4AA0F4513094C8332AFC4E') { throw "gitleaks.zip の SHA256 が違います: $hash" }
           Expand-Archive $zip "$env:RUNNER_TEMP\gitleaks"
           Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\gitleaks"
-      - name: Follow docs/windows.md
-        run: bash scripts/install-windows.sh
+      - name: Follow docs/install-with-cargo.md
+        run: bash scripts/install.sh
       # ほかのセッションの hook が claude-hooks.exe を動かしている間も、更新（スクリプトの再実行）が終わりまで通り、退けた
       # exe と、前の回が止まって残した退けた exe を残さない（#414）。hook は、stdin を閉じるまで終わらない pre-tool-use で
       # 動かしたままにする。tasklist の出力は変数に受けてから調べる（grep -q が先に読むのをやめると、pipefail で
@@ -91,7 +91,7 @@ jobs:
             sleep 0.2
           done
           running
-          bash scripts/install-windows.sh
+          bash scripts/install.sh
           running
           # 空の入力に hook が返す終了コードは、ここで確かめることでないので見ない
           exec {HOLD[1]}>&-
@@ -114,7 +114,7 @@ jobs:
             'case " $* " in *" --root $FAIL_ROOT "*) exit 101 ;; esac' >"$fake/cargo"
           chmod +x "$fake/cargo"
           install_fails() {
-            if HOME="$1" FAIL_ROOT="$2" PATH="$fake:$PATH" bash scripts/install-windows.sh; then
+            if HOME="$1" FAIL_ROOT="$2" PATH="$fake:$PATH" bash scripts/install.sh; then
               echo "偽の cargo が失敗したのに、スクリプトが通りました"
               exit 1
             fi
@@ -142,7 +142,7 @@ jobs:
           rc=0
           "$HOME/.claude/bin/claude-hooks" local-review-covers || rc=$?
           test "$rc" -eq 2
-          # スキルと修正方法の文が名前で呼ぶコマンドは、scripts/install-windows.sh が ~/.bashrc で PATH に足す ~/.claude/bin のもの。CI の
+          # スキルと修正方法の文が名前で呼ぶコマンドは、scripts/install.sh が ~/.bashrc で PATH に追加する ~/.claude/bin のもの。CI の
           # step は ~/.bashrc を読まない（後の git hook の確認は、PATH に無い ja-terms を claude-hooks の隣で見つける）
           for name in claude-setup commit-refs ja-terms design-records; do
             found=$(bash -c 'source ~/.bashrc && command -v "$1"' _ "$name")
