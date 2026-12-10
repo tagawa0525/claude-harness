@@ -125,7 +125,7 @@ jobs:
           git -C "$repo" add b
           expect_deny '機密情報らしき内容'
       # スクリプトが置いたグローバルの git hook が、Nix のラッパー（CLAUDE_HOOKS_JA_TERMS など）の無いバイナリでも、
-      # 隣に入れた ja-terms と commit-refs、PATH の gitleaks で検査する（windows.yml の同じ step と同じ確認）
+      # 隣に入れた ja-terms と commit-refs、隣に scripts/install.sh が置いた gitleaks の link で検査する（windows.yml の同じ step と同じ確認）
       - name: Check the git hooks
         run: |
           set -euo pipefail
@@ -159,11 +159,13 @@ jobs:
           fi
           cat "$repo.err"
           grep -qF "機密情報らしき内容" "$repo.err"
-      # 2 回目（更新）も通り、退けたバイナリを残さない
+      # 2 回目（更新）も通り、退けたバイナリを残さない。更新は開き直したシェル（~/.claude/bin が PATH の先頭）で流すので、
+      # PATH で最初に見つかる gitleaks は前の回の link になる。link が自分を指さず、gitleaks を起動できる
       - name: Update
         run: |
           set -euo pipefail
-          bash scripts/install.sh
+          PATH="$HOME/.claude/bin:$PATH" bash scripts/install.sh
+          ~/.claude/bin/gitleaks version
           left=$(find ~/.claude/bin -name '*.old-*')
           if [ -n "$left" ]; then
             echo "退けたバイナリが残っています:"
