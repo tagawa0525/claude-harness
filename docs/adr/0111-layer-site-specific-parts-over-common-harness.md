@@ -1,0 +1,106 @@
+---
+type: ADR
+status: proposed
+date: 2026-12-10
+requires: [ADR-0084, ADR-0091, ADR-0094]
+supersedes: []
+superseded-by:
+issues: ["#353"]
+description: 環境に固有の文と値を、共通のハーネスの上に claude-setup sync が重ねる環境の層に置く
+---
+
+# ADR-0111: 環境に固有の文と値を、共通のハーネスの上に claude-setup sync が重ねる環境の層に置く
+
+## 背景
+
+このハーネスを会社の環境でも使いたい（ユーザー 2026-11-19、2026-12-10）。ところが、この環境だけで成り立つ前提が、
+コード、スクリプト、スキル、CLAUDE.md の文にまたがっている。#353 の一覧（2026-11-19 の main の `89642f34`）では、
+コードとスクリプトで振る舞いを決めるものが 37 行、スキルと CLAUDE.md の文に書いたものが 40 行あった。いちばん大きいのは
+r995 の Slurm を前提にしたもの（`claude/CLAUDE.md` のツールの節、`claude/skills/slurm-run/`、`claude/scripts/slurm-*.sh`、
+`/delegate` と `/handoff` の待ちの規則）と、nixfiles を前提にした配備の手順（`.claude/skills/harness-deploy`）である。
+
+会社の環境の事実（ユーザー 2026-12-10）:
+
+- スケジューラは Sun Grid Engine（Slurm に替わる可能性も少しある。#353 の 2026-11-19 の決定）
+- Git のホスティングは GitHub Enterprise（GHE）。Actions と Copilot のコードレビューが使える
+- 導入は Nix もあるが、`claude-setup` が主になる見込み
+- 会社の側ではハーネスを fork できない。public の GitHub は読める
+- 会社の環境の固有の情報は、層として分けて社内の GHE に置く（ユーザー 2026-12-10）
+
+このリポジトリは public（2026-12-10 に `gh repo view` で確認）なので、会社のホスト名、パス、キューの名前は置けない。
+
+今の配布の仕組み（`crates/claude-setup/src/sync.rs`。2026-12-10 の main の `0d2bd492`）: `claude-setup sync [<ソース>]`
+が、ソースのリポジトリの `claude/` から `~/.claude` に CLAUDE.md、commands、skills、scripts を置き、`HOME_FILES` の
+ファイルをホームの下に置く。引数が無ければ `~/nix/claude-harness` の clone を `git pull --ff-only` で最新にしてから置く。
+home-manager の activation は、flake のソース（store）を渡して同じ sync を呼ぶ（`nix/claude-code.nix`）。
+settings.json は `claude-setup settings --static <JSON>` が、静的な設定をいちばん上のキーごとに置き換えて重ねる。
+
+## 決定の要因
+
+- 会社の環境が、ハーネスを fork せずに、public のハーネスをそのまま clone して使えること
+- 会社の値と文を、このリポジトリ（public）に置かないこと
+- 会社の層は GHE、個人の層は GitHub と、置き場所のホスティングが違っても同じ仕組みで重ねられること
+- 個人の環境と会社の環境が、同じ仕組みで同じ形になること（共通のハーネスに特定の環境の記述を残さない）
+- Nix の activation と、`claude-setup` だけの導入（Windows と素の Linux）の両方で同じ結果になること（ADR-0084）
+- 共通のスキルを層が黙って上書きしないこと（同じ名前のスキルがあると、どちらが効いているか分からなくなる）
+
+## 検討した案
+
+層の置き場所:
+
+- 案 A: 環境ごとに別のリポジトリ（手元のディレクトリ）に置き、`claude-setup sync` が共通のハーネスの上に重ねる
+- 案 B: このリポジトリの `sites/<名前>/` に置き、設定で選ぶ
+- 案 C: 環境ごとにハーネスを fork する
+- 案 D: 個人の層を nixfiles に置く（会社の層は別のリポジトリ）
+
+CLAUDE.md の重ね方:
+
+- 案 M1: sync が、共通の CLAUDE.md の後ろに層の CLAUDE.md をつなげて `~/.claude/CLAUDE.md` に書く
+- 案 M2: 共通の CLAUDE.md に、層のファイルを指す import（`@` の参照）を書き、層のファイルを `~/.claude` の下に置く
+- 案 M3: 層の文を `~/.claude/rules/` の下に置く
+
+## 決定と理由
+
+案 A と案 M1 を採る。
+
+- 環境の層は、共通のハーネスと同じ形のディレクトリ（`claude/CLAUDE.md`、`claude/skills/`、`claude/scripts/`、
+  値の設定ファイル。値の設定は ADR-0112）を持つ、ハーネスとは別のリポジトリにする。会社の層は社内の GHE に置く
+  （ユーザー 2026-12-10）。sync は層を手元のディレクトリ（その clone）のパスで受け、ホスティングに触れない
+- 個人の環境の層は、新しいリポジトリにする（ユーザー 2026-12-10）。r995 の Slurm の文、スキル、スクリプト、値と、
+  nixfiles を前提にした手順をそこに移す。共通のハーネスには、特定のホストとパスを残さない
+- `claude-setup sync` は、層を指定されると、共通のハーネスを置いた後に層を重ねる
+  - CLAUDE.md: 共通の CLAUDE.md の後ろに、層の CLAUDE.md をつなげて書く（案 M1）
+  - skills と scripts: 層のものを足す。共通に同じ名前のスキルかスクリプトがあれば、置かずに止める
+  - 配布したファイルの一覧（ADR-0091）に層の分も載せ、層から消したファイルも消す
+- 引数なしの sync は、層の clone も、共通のハーネスと同じ条件（既定のブランチで、未コミットの変更が無い）で
+  `git pull --ff-only` してから重ねる。引数なしの sync が使う層の場所は、ユーザーが 1 度決めて `~/.claude` の下に記録する
+- settings.json の許可の一覧（`permissions.allow`）は、層の分を共通の分に足す（例: `slurm-run.sh` の許可は層に移す）
+
+案 B を採らないのは、このリポジトリが public で会社の層を置けず、個人の層だけが `sites/` に、会社の層が外にある、
+2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
+かかるため。案 D を採らないのは、`claude-setup` だけで入れる機械（Windows）でも、層のために nixfiles を clone することに
+なるため。
+
+案 M2 を採らないのは、層が無い環境で import の先が無いときの Claude Code の挙動を確かめておらず、共通の CLAUDE.md に
+層の存在を前提にした行を置くことになるため。案 M3 も、Claude Code の `rules` のディレクトリの読み方（ユーザーの
+ディレクトリで効くか、読む順）を確かめていない機能に頼ることになる。案 M1 は sync の中で完結し、Claude Code の機能に
+依存しない。
+
+### 帰結
+
+- 実装は未着手。`claude-setup sync` に層を受ける引数、層の場所の記録、重ねる処理、同じ名前の衝突の検査、
+  `claude-setup settings` に許可の一覧を足す処理を追加する
+- 個人の層のリポジトリを作り、`claude/CLAUDE.md` のツールの節の Slurm の項、`claude/skills/slurm-run/`、
+  `claude/scripts/slurm-*.sh`、`.claude/skills/harness-deploy` の nixfiles の手順のうち環境に固有の部分を移す。
+  `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを
+  移すときに決める
+- nixfiles の home-manager の構成は、個人の層を flake の input にして activation に渡す（nixfiles の変更）
+- スケジューラの hook（`guard_sbatch`、`guard_exclusive_slurm`、`guard_delegate_wait`）は claude-hooks の中に残り、
+  値の設定で有効にする（ADR-0112）
+
+### 確認
+
+- 層を指定しない sync の結果が、今の sync の結果と同じであること（テスト）
+- 層の CLAUDE.md が共通の CLAUDE.md の後ろにつながり、層のスキルとスクリプトが置かれ、同じ名前があれば止まること（テスト）
+- 層から消したファイルが、次の sync で `~/.claude` から消えること（テスト）
+- 共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること
