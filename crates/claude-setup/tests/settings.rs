@@ -599,3 +599,14 @@ fn a_site_env_is_compared_with_the_common_settings_not_the_last_run() {
         json!({"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe2.corp"})
     );
 }
+
+#[test]
+fn a_site_value_of_the_wrong_type_says_what_type_to_write() {
+    let home = Home::new();
+    record_site(&home, &json!({"permissions": {"allow": "Bash(x)"}}));
+    let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("配列"), "{err}");
+    assert!(!err.contains("重ねられません"), "{err}");
+}
