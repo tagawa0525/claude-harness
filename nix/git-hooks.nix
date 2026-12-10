@@ -61,7 +61,7 @@ in
   # するのでこの hook は走らない。GitHub のマージは CI と claude-hooks の pre-merge-check が守る。対象は main /
   # master だけ（ほかのブランチへのマージは途中経過）。手動のマージも対象（品質の基準は誰がマージしても同じ）。
   # 回避するのは git merge --no-verify（git の標準）。実装（ローカルの hook、機密情報の検査、作業ツリーの変更と
-  # .gitignore から外れた生成物の判定、run-checks.sh の呼び出し）は claude-hooks の src/git_hook.rs（ADR-0086）。
+  # .gitignore から取り除かれた生成物の判定、run-checks.sh の呼び出し）は claude-hooks の src/git_hook.rs（ADR-0086）。
   # 検証: claude-hooks の tests/git_hook_pre_merge_commit.rs（判定）、nix/tests/pre-merge-commit-checks.sh、
   # local-hooks-worktree.sh、pre-commit-secrets.sh（この hook のファイルと、本物の run-checks.sh）
   xdg.configFile."git/hooks/pre-merge-commit" = {

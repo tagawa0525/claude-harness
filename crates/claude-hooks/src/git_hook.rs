@@ -570,7 +570,7 @@ fn pre_merge_commit(args: &[String]) -> i32 {
     // 検査は作業ツリーで走るので、コミットされない変更があると、マージコミットとは別の内容を検査してしまう（比べる
     // index は git が渡す GIT_INDEX_FILE。commit -a なら index.lock）。追跡していないファイルも、木全体の検査が拾う
     // ので含める。.gitignore で除外したものは検査のツールも除外するので含めない。core.quotePath=false は、下の
-    // .gitignore から外れた生成物の一覧と同じく、非 ASCII のパスを 8 進で引用せずに出すため
+    // .gitignore から取り除かれた生成物の一覧と同じく、非 ASCII のパスを 8 進で引用せずに出すため
     let lines = |args: &[&str]| git::git(dir, args).map(|out| nonempty_lines(&out));
     let (Some(modified), Some(untracked)) = (
         lines(&["-c", "core.quotePath=false", "diff", "--name-only"]),
