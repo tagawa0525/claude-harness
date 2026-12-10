@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/slurm-history.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script slurm-history（ADR-0101）。表の場合分けと版の決め方は
+# 実装は claude-hooks script slurm-history（ADR-0101）。表の場合分けとバージョンの決め方は
 # crates/claude-hooks/src/script/slurm_history.rs、記録の読み方は slurm.rs の単体のテストが、sacct を呼ぶ形と git の
 # reflog の読み方は crates/claude-hooks/tests/script_slurm_history.rs が確かめ、ここでは sh からブランチでビルドした
 # バイナリを呼べることと、表、--job、読めない行の終了コードを確かめる

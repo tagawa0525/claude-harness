@@ -168,7 +168,7 @@ fn running_twice_gives_the_same_files() {
 
 #[test]
 fn another_global_hooks_path_is_not_overwritten() {
-    // 利用者がほかの hook の置き場を使っていれば、黙って奪わずに止める
+    // ユーザーがほかの hook のディレクトリを使っていれば、黙って奪わずに止める
     let home = Home::new();
     let status = home
         .git()
@@ -204,7 +204,7 @@ fn a_hooks_path_from_an_included_file_counts() {
 
 #[test]
 fn hook_files_that_are_not_ours_are_not_replaced() {
-    // 同じ置き場の、ハーネスのものでない hook のファイルは、黙って上書きせずに止める
+    // 同じディレクトリの、ハーネスのものでない hook のファイルは、黙って上書きせずに止める
     let home = Home::new();
     std::fs::create_dir_all(home.hooks()).unwrap();
     std::fs::write(home.hooks().join("pre-commit"), "#!/bin/sh\nrun-my-lint\n").unwrap();
@@ -267,7 +267,7 @@ fn a_relative_bin_is_refused() {
 
 #[test]
 fn an_unreadable_hook_file_counts_as_not_ours() {
-    // UTF-8 でない（コンパイルしたものや別の符号化の）hook も、利用者のものとして上書きしない
+    // UTF-8 でない（コンパイルしたものや別の符号化の）hook も、ユーザーのものとして上書きしない
     let home = Home::new();
     std::fs::create_dir_all(home.hooks()).unwrap();
     std::fs::write(home.hooks().join("commit-msg"), b"\x7fELF\xff\xfe").unwrap();
@@ -330,7 +330,7 @@ fn a_system_hooks_path_is_ignored_when_git_ignores_the_system_file() {
 
 #[test]
 fn a_wrapper_that_calls_claude_hooks_is_not_ours() {
-    // ハーネスの hook のファイルは、生成した 2 行の形のものだけ。claude-hooks を呼ぶ利用者のラッパーは上書きしない
+    // ハーネスの hook のファイルは、生成した 2 行の形のものだけ。claude-hooks を呼ぶユーザーのラッパーは上書きしない
     let home = Home::new();
     std::fs::create_dir_all(home.hooks()).unwrap();
     let wrapper = "#!/bin/sh\nrun-my-lint && exec claude-hooks git-hook pre-commit \"$@\"\n";

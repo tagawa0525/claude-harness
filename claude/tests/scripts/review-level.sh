@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/review-level.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script review-level（ADR-0087）。ブランチでビルドしたバイナリで確かめる
+# 実装は claude-hooks script review-level（ADR-0087）。ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"
 
@@ -261,7 +261,7 @@ git commit -q -am "docs(adr): decision"
 out=$("$SCRIPTS_DIR/review-level.sh")
 assert_contains "$out" "LEVEL: high"
 
-it "review-level: 「## 変更」の節の無い ADR に節を足すなら high"
+it "review-level: 「## 変更」の節の無い ADR に節を追加するなら high"
 git switch -q -c feat/adr-new-change main
 printf '\n## 変更\n\n- 2026-02-01: 変えた\n' >>docs/adr/0002-y.md
 git commit -q -am "docs(adr): add change"

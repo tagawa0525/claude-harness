@@ -12,7 +12,7 @@
 //! 4. 終わるまで待つ形で投げ、最初の行から番号を読んで `JOB:`、`LOG:`、`NEXT:` を出す
 //! 5. main は区分の順に並べ直す（[`reorder`]。列は slurm-queue と同じ [`slurm_queue::order`]）。timed は --top のときだけ先頭に出す
 //! 6. 投げた子の終わりを待ち、会計の記録（終わった状態）が届くまで待つ（[`wait_record`]）。届かなければ制御のデーモンの状態
-//! 7. `TIME:` の行をログに書き足し（[`time_line`]）、ログの末尾 20 行、`NEXT:`、`RESULT:`、`EXIT:` を出す
+//! 7. `TIME:` の行をログに追記し（[`time_line`]）、ログの末尾 20 行、`NEXT:`、`RESULT:`、`EXIT:` を出す
 //!
 //! `RESULT:` の行は、投げる前に止めたとき、投げられなかったとき、中断（INT、TERM、HUP）されたときも 1 行だけ出す
 //! （[`Progress`]）。中断されたら終了コードは 130。投げた子の出力はパイプで読むので、一時ファイルを作らない。
@@ -162,8 +162,9 @@ fn run(args: &[String], progress: &Mutex<Progress>) -> i32 {
             eprintln!(
                 "ERROR: r995 以外では {nfs_entry} の下で投げる（ジョブは投げたときのパスで r995 の上で走る）: {pwd}"
             );
-            // 手元の worktree を r995 の側のパスに読み替えて ssh で投げると、r995 の側の版（push していない変更を
-            // 含まない）が黙って走るので、自動では回さず、r995 の worktree で投げる形を示す。入口があるかは stat しない
+            // 手元の worktree を r995 の側のパスに読み替えて ssh で投げると、r995 の側のバージョン
+            // （push していない変更を含まない）が黙って走るので、自動では回さず、r995 の worktree で投げる形を示す。
+            // 入口があるかは stat しない
             // （ハードマウントの NFS は、r995 が落ちていると stat で止まる）
             eprintln!(
                 "NEXT: {nfs_entry} のあるホストは、その下に cd して投げ直す。無いホストでは、ブランチを push し、r995 の \
@@ -298,7 +299,7 @@ impl Request {
 }
 
 /// 終わったジョブの結果を出す（slurm-run と slurm-wait の終わり）。会計の記録（終わった状態）が届くまで待ち
-/// （[`wait_record`]）、届かなければ制御のデーモンの状態で確かめる。TIME: の行は、ログにまだ無ければ書き足す（slurm-run
+/// （[`wait_record`]）、届かなければ制御のデーモンの状態で確かめる。TIME: の行は、ログにまだ無ければ追記する（slurm-run
 /// が書いた後のジョブを slurm-wait が待っても重ねない）。ログの末尾、印の NEXT:、RESULT:、EXIT: を出し、終了コードを返す。
 /// status は、待ったコマンドが受けたジョブの終了コード（sbatch --wait の終了コードと同じ形）
 pub(super) fn finish(
@@ -537,7 +538,7 @@ pub(super) fn record_wait() -> Result<(u32, std::time::Duration), String> {
 }
 
 /// 作業ディレクトリ。環境の PWD が今の場所を指していればそれ（シェルの $PWD と同じく、symlink をたどる前の書き方）、
-/// 指していなければ OS の今の場所。連絡先とジョブの走る場所の案内は、利用者が cd したときの書き方で出す
+/// 指していなければ OS の今の場所。連絡先とジョブの走る場所の案内は、ユーザーが cd したときの書き方で出す
 fn working_dir() -> std::io::Result<String> {
     let cwd = std::env::current_dir()?;
     #[cfg(unix)]
@@ -632,15 +633,16 @@ fn run_git(cmd: &mut Command) -> GitOut {
 
 /// 連絡先（git のブランチ、投げた場所、commit=、claude=）。警告は標準エラーに出す。
 ///
-/// 未コミットの変更はどのコミットにも無い版なので、hash だけでは結果を出した版を名指せない。印（-dirty）を付けて見分ける。
-/// まだ追加していない新しいファイル（ソース、入力）もコミットに無いので数える。git が無視するもの（試行の置き場、ビルドの
-/// 出力）は --porcelain に出ない。利用者の設定（status.showUntrackedFiles、diff.ignoreSubmodules、submodule.<名前>.ignore）で
-/// 数えない変更が出ないよう、--untracked-files=normal と --ignore-submodules=none を明示する。--no-optional-locks は、同じ
-/// worktree で走っている git の操作と index のロックを取り合わないため。
+/// 未コミットの変更はどのコミットにも無いバージョンなので、hash だけでは結果を出したバージョンを名指せない。
+/// 印（-dirty）を付けて見分ける。まだ追加していない新しいファイル（ソース、入力）もコミットに無いので数える。
+/// git が無視するもの（試行のディレクトリ、ビルドの出力）は --porcelain に出ない。ユーザーの設定
+/// （status.showUntrackedFiles、diff.ignoreSubmodules、submodule.<名前>.ignore）で数えない変更が出ないよう、
+/// --untracked-files=normal と --ignore-submodules=none を明示する。--no-optional-locks は、同じ worktree で
+/// 走っている git の操作と index のロックを取り合わないため。
 ///
-/// git の中でも、版を調べられなければ（index の破損、safe.directory の拒否など）印は付けずに投げる。印のための処理で
-/// ジョブを止めない。黙って付けないと、付かない理由が分からないので、警告に出す。コミットの無いリポジトリは、
-/// rev-parse -q が何も出さずに失敗するので警告しない
+/// git の中でも、バージョンを調べられなければ（index の破損、safe.directory の拒否など）印は付けずに投げる。
+/// 印のための処理でジョブを止めない。黙って付けないと、付かない理由が分からないので、警告に出す。
+/// コミットの無いリポジトリは、rev-parse -q が何も出さずに失敗するので警告しない
 fn contact(pwd: &str) -> String {
     let mut contact = pwd.to_string();
     let branch = git(&["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -730,7 +732,7 @@ fn refuse_same_worktree(pwd: &str, local: impl Fn(&str) -> String) -> Option<i32
 }
 
 /// 作業ディレクトリの worktree の直下（git の外ならそのディレクトリ）。crate::git::git は起動の失敗を、slurm-run が
-/// 出さない通知の置き場に入れるので使わない
+/// 出さない通知の保存先に入れるので使わない
 fn worktree_of(dir: &str) -> String {
     let out = git(&["-C", dir, "rev-parse", "--show-toplevel"]);
     if out.ok { out.stdout } else { dir.to_string() }
@@ -877,7 +879,7 @@ fn time_line(job: &str, record: &JobRecord, labels: &Labels) -> Timing {
     }
     let marked = line != plain;
     line.push_str(&format!(" state={}", record.state.name));
-    // 目的は利用者の書く文なので、末尾に置く
+    // 目的はユーザーの書く文なので、末尾に置く
     line.push_str(&format!(
         " class={} ref={} purpose={}",
         labels.class, labels.reference, labels.purpose

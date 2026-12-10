@@ -177,7 +177,7 @@ pub fn new(kind: Kind, slug: &str, title: &str, date: &str) -> Result<String> {
     Ok(path)
 }
 
-/// `base` から HEAD までに足した行（ファイルごとの行番号、1 から）。
+/// `base` から HEAD までに追加した行（ファイルごとの行番号、1 から）。
 fn added_lines(root: &Path, base: &str) -> Result<BTreeMap<String, BTreeSet<usize>>> {
     // 接頭辞と改名の検出は、diff.noprefix や diff.renames の設定に左右されないよう明示する
     let diff = git(
@@ -197,10 +197,10 @@ fn added_lines(root: &Path, base: &str) -> Result<BTreeMap<String, BTreeSet<usiz
     )?;
     let mut added: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
     let mut path: Option<String> = None;
-    // ファイルの見出し（`diff --git` から最初の `@@` まで）の中か。hunk の中の、足した行が `++ ` で始まる行も
+    // ファイルの見出し（`diff --git` から最初の `@@` まで）の中か。hunk の中の、追加した行が `++ ` で始まる行も
     // `+++ ` で始まる
     let mut header = false;
-    // hunk の中の、次の行の新しい側の行番号。足した行は hunk の見出しの範囲でなく `+` の行で数える
+    // hunk の中の、次の行の新しい側の行番号。追加した行は hunk の見出しの範囲でなく `+` の行で数える
     // （diff.interHunkContext で hunk がまとまると、範囲に変えていない行が入る）
     let mut next = 0;
     for line in diff.lines() {
@@ -309,7 +309,7 @@ fn branch_base(root: &Path, origin_branch: Option<&str>) -> Result<Option<(Strin
     Ok(Some(newest))
 }
 
-/// `renumber`: このブランチで足した `kind` の記録 `old` を、`wanted`（省けば次の番号）に振り直して 1 コミットにする。
+/// `renumber`: このブランチで追加した `kind` の記録 `old` を、`wanted`（省けば次の番号）に振り直して 1 コミットにする。
 pub fn renumber(kind: Kind, old: u32, wanted: Option<u32>) -> Result<ExitCode> {
     let root = repo_root()?;
     if !git_ok(&root, &["rev-parse", "--verify", "--quiet", "HEAD"])? {
@@ -455,12 +455,12 @@ fn move_record(
         }
         listed.push(path);
     }
-    // 足した行の無い（基準の無い）ときは、旧番号の参照か記録のファイル名を含むファイルだけを読む（大きな
+    // 追加した行の無い（基準の無い）ときは、旧番号の参照か記録のファイル名を含むファイルだけを読む（大きな
     // リポジトリで、追跡しているファイルをすべて読まない）。git grep は見つからないと 1 で終わり、読めない
     // ファイルは標準エラーに `error:` か `fatal:` で出すだけなので、その行があれば止める（参照を見落としたまま進めない）。
     // trace や警告（GIT_TRACE、読めない attributes など）は全部読めていても出るので、止めない。
     // 色の設定でファイル名が飾られないようにし、submodule の中は探さない。テキストかは後で読んで決める
-    // （-I は git がバイナリとみなす UTF-8 のファイルも外す）
+    // （-I は git がバイナリとみなす UTF-8 のファイルも除外する）
     let mentions: Option<BTreeSet<String>> = match added {
         Some(_) => None,
         None => {
@@ -517,7 +517,7 @@ fn move_record(
         {
             continue;
         }
-        // 足した行だけを付け替える（main から来た行の同じ番号は、main の記録を指す）
+        // 追加した行だけを付け替える（main から来た行の同じ番号は、main の記録を指す）
         let mut lines = match added {
             Some(added) => match added.get(path) {
                 Some(lines) => Some(lines.clone()),
@@ -581,8 +581,8 @@ fn used_on(root: &Path, branch: Option<&str>, kind: Kind, number: u32) -> Result
 }
 
 /// 振り直す記録 `text` のうち、付け替える行。`added`（`None` ならすべて）からフロントマターを除き、最初の `# ` の見出し
-/// （表題）を足す。記録のフロントマターの参照（`requires`、`blocked-by` など）は自分を指さないので、同じ番号は既定
-/// ブランチの記録を指す。表題は、改名で足した行に入らなくても自分の番号を書く。
+/// （表題）を追加する。記録のフロントマターの参照（`requires`、`blocked-by` など）は自分を指さないので、同じ番号は既定
+/// ブランチの記録を指す。表題は、改名で追加した行に入らなくても自分の番号を書く。
 fn record_lines(text: &str, added: Option<BTreeSet<usize>>) -> BTreeSet<usize> {
     let numbered: Vec<(usize, &str)> = text.lines().enumerate().map(|(i, l)| (i + 1, l)).collect();
     let front_end = match numbered.first() {
@@ -723,7 +723,7 @@ pub fn prune() -> Result<ExitCode> {
 
 /// `prune --stale`: `days` 日より前に打った注釈つきの予約のタグのうち、どのブランチ（ローカルと、取ってきた origin の
 /// もの）の履歴にもその番号の記録が無いものを、`name<TAB>slug<TAB>N days` の行で出す。`delete` ならローカルと origin
-/// から消す（名前だけを出す）。履歴に記録が入った予約は、マージの後に通常の `prune` が消す。軽量のタグは出どころが
+/// から消す（名前だけを出す）。履歴に記録が入った予約は、マージの後に通常の `prune` が消す。軽量のタグは作成元が
 /// 分からないので見ない。
 pub fn prune_stale(days: u64, delete: bool) -> Result<ExitCode> {
     let root = repo_root()?;

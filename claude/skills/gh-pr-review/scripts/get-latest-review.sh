@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: 最新の Copilot レビューの要約を取得するスクリプト。中身は claude-hooks script get-latest-review（Rust に
+# gh-pr-review: 最新の Copilot レビューの要約を取得するスクリプト。実装は claude-hooks script get-latest-review（Rust に
 # して Windows でも jq なしで動かす。出力の各行の意味もそこに書く）。スキルの文と decide-next.sh はこのスクリプトの
 # 名前とパスで呼ぶので、ファイルは残して呼ぶ
 #

@@ -1,15 +1,15 @@
 //! `ja-terms staged`: ステージしたファイルの崩れた日本語の語を検査する（ADR-0014、ADR-0085）。グローバルの pre-commit が
 //! 呼ぶ。
 //!
-//! - 見るのはステージした中身（作業ツリーではない）の、Markdown とテキストとコードのファイル（拡張子は
-//!   [`ja_terms::report::syntax_of`]。大文字と小文字を問わない）。prh の辞書（prh.yml）は誤った語を並べるので外す
-//! - symlink の行き先とサブモジュール（gitlink）は文章ではないので外す
-//! - ステージした `.textlintignore` に挙げたファイルを外す。書き方は gitignore と同じなので、git 自身に当てさせる
+//! - 見るのはステージした内容（作業ツリーではない）の、Markdown とテキストとコードのファイル（拡張子は
+//!   [`ja_terms::report::syntax_of`]。大文字と小文字を問わない）。prh の辞書（prh.yml）は誤った語を並べるので除外する
+//! - symlink の行き先とサブモジュール（gitlink）は文章ではないので除外する
+//! - ステージした `.textlintignore` に挙げたファイルを除外する。書き方は gitignore と同じなので、git 自身に当てさせる
 //! - 辞書を渡されなければ、ステージしたリポジトリの辞書（`.ja-terms/prh.yml`）に共通の辞書を重ねる（ADR-0096）。コミットに
-//!   入る中身を、そのコミットに入る辞書で検査する（作業ツリーの辞書は読まない）
-//! - リポジトリの辞書を変えるコミットでは、重ねると外れる共通の規則のうち、リポジトリの辞書に同じ pattern の規則の無い
-//!   もの（[`ja_terms::overrides`] の `REPLACED: ` の行）を知らせる。置き換えは意図したものでもありうる（ADR-0096）ので
-//!   止めず、辞書を変えないコミットでは、同じ知らせを繰り返さないよう出さない
+//!   入る内容を、そのコミットに入る辞書で検査する（作業ツリーの辞書は読まない）
+//! - リポジトリの辞書を変えるコミットでは、重ねると除外される共通の規則のうち、リポジトリの辞書に同じ pattern の規則の無い
+//!   もの（[`ja_terms::overrides`] の `REPLACED: ` の行）を通知する。置き換えは意図したものでもありうる（ADR-0096）ので
+//!   止めず、辞書を変えないコミットでは、同じ通知を繰り返さないよう出さない
 //!
 //! 出力は `ja-terms check` と同じ形で、パスはリポジトリの直下からのもの（どのディレクトリで呼んでも同じ）。終了コード: 0 = 崩れた語が無い、
 //! 1 = 崩れた語がある、2 = 検査できなかった
@@ -122,13 +122,13 @@ fn is_regular(mode: &str) -> bool {
     matches!(mode, "100644" | "100755")
 }
 
-/// ステージしたリポジトリの辞書に共通の辞書を重ねた辞書（ADR-0096）と、重ねて外れた共通の規則のうち置き換えの行
+/// ステージしたリポジトリの辞書に共通の辞書を重ねた辞書（ADR-0096）と、重ねて除外された共通の規則のうち置き換えの行
 fn staged_dictionary(top: &Path) -> Result<(Dictionary, Vec<String>), Failure> {
     let repo = match staged_mode(top, REPO_DICTIONARY)? {
         None => None,
         Some(mode) if is_regular(&mode) => {
             let yaml = git(Some(top), &["show", &format!(":{REPO_DICTIONARY}")])?;
-            let name = format!("{REPO_DICTIONARY}（ステージしたバージョン）");
+            let name = format!("{REPO_DICTIONARY}（ステージした内容）");
             // 作業ツリーの辞書（Dictionary::load）と同じく、UTF-8 でなければ読めないとして止める
             let yaml = String::from_utf8(yaml)
                 .map_err(|e| Failure(format!("{name}: 読めない: UTF-8 でない（{e}）")))?;
@@ -140,7 +140,7 @@ fn staged_dictionary(top: &Path) -> Result<(Dictionary, Vec<String>), Failure> {
             )));
         }
     };
-    // Dictionary::layered と同じ重ね方。外れる規則を、重ねる前の 2 つの辞書から数える
+    // Dictionary::layered と同じ重ね方。除外される規則を、重ねる前の 2 つの辞書から数える
     let common = Dictionary::common().map_err(|e| Failure(e.to_string()))?;
     Ok(match repo {
         Some(mut repo) => {
@@ -156,7 +156,7 @@ fn staged_dictionary(top: &Path) -> Result<(Dictionary, Vec<String>), Failure> {
     })
 }
 
-/// このコミットがリポジトリの辞書を変えるか（ステージした版が HEAD と違う。最初のコミットでは、ステージしていれば）
+/// このコミットがリポジトリの辞書を変えるか（ステージした内容が HEAD と違う。最初のコミットでは、ステージしていれば）
 fn changes_dictionary(top: &Path) -> Result<bool, Failure> {
     let changed = git(
         Some(top),
@@ -180,7 +180,7 @@ fn ignored(top: &Path) -> Result<HashSet<String>, Failure> {
         return Ok(HashSet::new());
     }
     let patterns = git(Some(top), &["show", ":.textlintignore"])?;
-    // --exclude-from はファイルを読むので、git dir の中（ほかの利用者が先に置けない）に、無い名前で作って書く
+    // --exclude-from はファイルを読むので、git dir の中（ほかのユーザーが先に置けない）に、無い名前で作って書く
     let (path, mut file) = private_file(top)?;
     let written = file.write_all(&patterns);
     drop(file);

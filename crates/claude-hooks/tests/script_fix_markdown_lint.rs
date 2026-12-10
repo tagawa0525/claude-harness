@@ -48,7 +48,7 @@ fn stdout(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// text を 1 つのファイルに書いて直し、直した後の中身
+/// text を 1 つのファイルに書いて直し、直した後の内容
 fn fixed(text: &str) -> String {
     let dir = Dir::new();
     let path = dir.write("a.md", text.as_bytes());
@@ -155,7 +155,7 @@ fn a_backtick_fence_whose_info_has_a_backtick_is_not_a_fence() {
 
 #[test]
 fn a_fence_followed_by_a_control_character_does_not_close_the_fence() {
-    // CommonMark の閉じのフェンスの後ろは空白とタブだけで、\x1c は閉じない。後ろの表の形の行もフェンスの中身
+    // CommonMark の閉じのフェンスの後ろは空白とタブだけで、\x1c は閉じない。後ろの表の形の行もフェンスの内容
     let text = "```text\n| a | b |\n| --- | --- |\n```\u{1c}\n| a | b |\n| --- | --- |\n";
     assert_eq!(fixed(text), text);
 }
@@ -194,14 +194,14 @@ fn an_indented_table_keeps_its_spaces_and_tabs() {
 
 #[test]
 fn a_line_starting_with_an_ideographic_space_does_not_head_a_table() {
-    // 全角の空白は字下げでなくセルの中身で、見出しの行のセル（3 つ）が区切りの行（2 つ）と合わないので、GFM の表でない
+    // 全角の空白は字下げでなくセルの内容で、見出しの行のセル（3 つ）が区切りの行（2 つ）と合わないので、GFM の表でない
     let text = "\u{3000}| a | b |\n| --- | --- |\n| ccc | d |\n";
     assert_eq!(fixed(text), text);
 }
 
 #[test]
 fn cells_are_stripped_of_python_whitespace() {
-    // str.strip は \x1c〜\x1f も外す
+    // str.strip は \x1c〜\x1f も取り除く
     assert_eq!(
         fixed("| a | b |\n| --- | --- |\n| \u{1c}ccc | d |\n"),
         "| a   | b |\n| --- | - |\n| ccc | d |\n"

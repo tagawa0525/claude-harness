@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/slurm-run.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script slurm-run。引数の確かめ方、TIME: の印、Slurm の JSON の読み方、並べ直しと待ちの回数は
+# 実装は claude-hooks script slurm-run。引数の確かめ方、TIME: の印、Slurm の JSON の読み方、並べ直しと待ちの回数は
 # crates/claude-hooks/src/script/slurm_run.rs と slurm.rs の単体のテストが、投げる、並べ直す、待つ、中断の流れは
 # crates/claude-hooks/tests/script_slurm_run.rs が確かめ、ここでは sh からブランチでビルドしたバイナリを呼べることと、
 # 投げたジョブの出力の行、投げる前に止めたときの終了コードを確かめる

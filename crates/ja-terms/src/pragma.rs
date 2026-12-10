@@ -2,7 +2,7 @@
 //!
 //! 指示は `/^(?:.*?)prh:disable(?::([^\n\s]*))?/gm` で探す。行（JavaScript の行の終わりで分けたもの）ごとに最初の
 //! `prh:disable` だけを読み、`:` の後が無いか空なら段落のすべての一致を、あればその pattern に一致する一致と、
-//! 行の頭から指示の終わりまでの範囲と重なる一致を外す。
+//! 行の頭から指示の終わりまでの範囲と重なる一致を除外する。
 
 use regress::Regex;
 
@@ -66,7 +66,7 @@ impl Pragmas {
         Ok(pragmas)
     }
 
-    /// 段落の一致 diffs から、指示で外すものを除く。text は文の全体
+    /// 段落の一致 diffs から、指示で無効にするものを除く。text は文の全体
     pub(crate) fn filter(&self, text: &str, diffs: Vec<Diff>) -> Vec<Diff> {
         if self.ignore_all {
             return Vec::new();

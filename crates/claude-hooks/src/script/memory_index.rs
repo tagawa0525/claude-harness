@@ -101,8 +101,8 @@ pub fn main(args: &[String]) -> i32 {
     code
 }
 
-/// 索引のリンク先のうち、同じディレクトリの .md。題、節（`#...`）、先頭の ./ を外す（外部の URL と別のディレクトリへの
-/// 参照は索引の項目でない）。同じリンクが 2 度あれば 2 項目に数える
+/// 索引のリンク先のうち、同じディレクトリの .md。題、節（`#...`）、先頭の ./ を取り除く
+/// （外部の URL と別のディレクトリへの参照は索引の項目でない）。同じリンクが 2 度あれば 2 項目に数える
 fn index_links(text: &str) -> Vec<String> {
     INDEX_LINK
         .captures_iter(text)
@@ -145,7 +145,8 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
     text.strip_suffix('\n').unwrap_or(text).split('\n')
 }
 
-/// フロントマター（1 行目の --- から次の --- まで）の最初の `name:` の値。値の引用符（YAML の "..." と '...'）は外す
+/// フロントマター（1 行目の --- から次の --- まで）の最初の `name:` の値。値の引用符
+/// （YAML の "..." と '...'）は取り除く
 fn front_matter_name(body: &str) -> Option<String> {
     let mut lines = lines(body);
     if lines.next() != Some("---") {
@@ -172,8 +173,8 @@ fn front_matter_name(body: &str) -> Option<String> {
     None
 }
 
-/// 本文の [[...]] の名前（| と # より後を外し、前後の空白を外す）。フェンスの中の行とコードスパンは読まない。重複を除き、
-/// 名前の順に返す
+/// 本文の [[...]] の名前（| と # より後を取り除き、前後の空白を取り除く）。フェンスの中の行とコードスパンは読まない。
+/// 重複を除き、名前の順に返す
 fn wiki_links(body: &str) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     let mut fence = false;
@@ -252,8 +253,8 @@ fn terms(dir: &str, files: &[String]) -> i32 {
     0
 }
 
-/// ja-terms check の「<path>:<行>:<列>: <中身> [Error/prh]」の行を、ディレクトリを外して列と印を落とした TERMS: の行に
-/// する。パスは既知のファイル名との完全な前方一致で切る（名前の : で切り違えない）
+/// ja-terms check の「<path>:<行>:<列>: <内容> [Error/prh]」の行を、ディレクトリを取り除いて列と印を落とした
+/// TERMS: の行にする。パスは既知のファイル名との完全な前方一致で切る（名前の : で切り違えない）
 fn term_lines(dir: &str, files: &[String], report: &str) -> Vec<String> {
     let prefix = format!("{dir}/");
     let mut out = Vec::new();

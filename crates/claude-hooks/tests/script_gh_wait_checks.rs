@@ -153,7 +153,7 @@ fn a_failed_check_ends_with_failed_and_its_name() {
 
 #[test]
 fn a_commit_status_counts_as_a_check() {
-    // 外部の CI はコミットの status で知らせる
+    // 外部の CI はコミットの status で伝える
     let fake = FakeGh::new();
     let pending = "[{\"name\":\"ci/ext\",\"status\":\"in_progress\",\"conclusion\":\"pending\"}]";
     let failed = "[{\"name\":\"ci/ext\",\"status\":\"completed\",\"conclusion\":\"failure\"}]";
@@ -174,7 +174,7 @@ fn a_commit_status_counts_as_a_check() {
 
 #[test]
 fn a_failed_check_is_reported_without_waiting_for_the_running_ones() {
-    // 落ちた check があれば、ほかの check の終わり（や時間切れ）を待たずに知らせる
+    // 落ちた check があれば、ほかの check の終わり（や時間切れ）を待たずに通知する
     let fake = FakeGh::new();
     let runs = "{\"name\":\"cargo-test\",\"status\":\"completed\",\"conclusion\":\"failure\"}\n\
                 {\"name\":\"windows\",\"status\":\"in_progress\",\"conclusion\":null}\n";

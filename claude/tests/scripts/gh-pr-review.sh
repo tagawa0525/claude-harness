@@ -6,7 +6,7 @@
 # 実物の gh・ruff 等は使わず、make_fake_tool で PATH 先頭に置いた偽コマンドで
 # 「スクリプトが何を呼び、出力をどう判定するか」を検証する。
 
-# 中身を claude-hooks script に移したスクリプト（ADR-0087）は、ブランチでビルドしたバイナリで確かめる
+# 実装を claude-hooks script に移したスクリプト（ADR-0087）は、ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 REAL_CLAUDE_HOOKS="$CLAUDE_HOOKS_BIN"
 
@@ -112,7 +112,7 @@ assert_eq '{"id":222}' "$out"
 assert_contains "$(fake_log gh)" "api repos/{owner}/{repo}/pulls/1/comments/111/replies -f body=Fixed in abc. --jq"
 assert_eq github.com/octo/repo "$(fake_gh_repos)"
 
-# 中身を claude-hooks script に移したスクリプト（ADR-0087）は、claude-hooks が無ければ（claude-sync だけでバイナリを
+# 実装を claude-hooks script に移したスクリプト（ADR-0087）は、claude-hooks が無ければ（claude-sync だけでバイナリを
 # 入れていない、Windows で cargo install の前）入れ方を示して止める。sh の `exec: not found` だけでは、何を入れるかが分からない
 for script in get-latest-review.sh get-pr-info.sh get-review-comments.sh record-local-review.sh reply-to-comment.sh request-rereview.sh reset-rounds.sh resolve-thread.sh; do
   it "$script: claude-hooks が無ければ、入れ方を示して 127 で止まる"
@@ -458,7 +458,7 @@ out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "ROUND: 1"
 
 it "decide-next: 印は書き込みの権限を持つ人のコメントだけを受け付ける"
-# PR にコメントできる第三者が印を付けて上限を外せないようにする
+# PR にコメントできる第三者が印を付けて上限を解除できないようにする
 fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'echo a.txt' 'echo 2026-09-08T01:00:00Z'
 "$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL" >/dev/null
 assert_contains "$(fake_log gh)" "author_association"
@@ -549,7 +549,7 @@ fake_gh_wait() {
   \"api --paginate repos/{owner}/{repo}/issues/1/timeline\"*) $timeline ;;"
 }
 
-# add_review <login> <submitted_at>: fake_gh_wait のレビュー一覧にレビューを 1 件足す
+# add_review <login> <submitted_at>: fake_gh_wait のレビュー一覧にレビューを 1 件追加する
 add_review() {
   jq --arg login "$1" --arg at "$2" \
     '.reviews += [{author: {login: $login}, state: "COMMENTED", submittedAt: $at}]' \
@@ -557,7 +557,7 @@ add_review() {
   mv "$TEST_ROOT/reviews.json.new" "$TEST_ROOT/reviews.json"
 }
 
-# add_review_without_author <submitted_at>: author が null のレビューを足す
+# add_review_without_author <submitted_at>: author が null のレビューを追加する
 # （投稿者のアカウントが削除されたレビューなど）
 add_review_without_author() {
   jq --arg at "$1" '.reviews += [{author: null, state: "COMMENTED", submittedAt: $at}]' \

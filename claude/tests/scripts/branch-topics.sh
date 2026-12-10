@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/branch-topics.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script branch-topics（ADR-0087。フロントマターの status も design-records の crate で読む）。
+# 実装は claude-hooks script branch-topics（ADR-0087。フロントマターの status も design-records の crate で読む）。
 # ブランチでビルドしたバイナリで確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"
 source "$(dirname "$0")/../lib.sh"

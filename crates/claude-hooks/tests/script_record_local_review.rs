@@ -192,8 +192,8 @@ fn a_head_without_a_review_round_in_this_clone_records_nothing() {
 
 #[test]
 fn outside_a_clone_records_nothing() {
-    // 回した記録は clone が持つので、PR のリポジトリの外からは確かめられない。テストの置き場はこのリポジトリの target の
-    // 下なので、git が上のリポジトリを見つけないよう、探す範囲を置き場で止める
+    // 回した記録は clone が持つので、PR のリポジトリの外からは確かめられない。テストのディレクトリはこのリポジトリの
+    // target の下なので、git が上のリポジトリを見つけないよう、探す範囲をディレクトリで止める
     let fake = FakeGh::new();
     let ceiling = fake.dir().parent().unwrap().to_string_lossy().into_owned();
     let out = fake.run_calls_with_env(
@@ -271,7 +271,7 @@ fn the_refusal_names_the_clone_it_checked_and_the_way_out() {
     let err = stderr(&out);
     assert!(err.contains("claude-review-rounds"), "{err}");
     assert!(err.contains("--unlogged"), "{err}");
-    // 中身が変わりうる理由（回した後の amend）と、確かめようのない理由（別の clone）を、逃げ道の例に挙げない
+    // 内容が変わりうる理由（回した後の amend）と、確かめようのない理由（別の clone）を、回避策の例に挙げない
     assert!(!err.contains("amend"), "{err}");
     assert!(!err.contains("別の clone"), "{err}");
 }
@@ -315,7 +315,7 @@ fn an_unverified_record_with_no_findings_notes_that_the_reply_must_show_the_diff
 
 #[test]
 fn a_refusal_never_ends_as_a_success() {
-    // 回していない head への呼び出しを、記録を足さないまま 0 で終えない（回し直して見つけた High の件数を渡した
+    // 回していない head への呼び出しを、記録を追加しないまま 0 で終えない（回し直して見つけた High の件数を渡した
     // 呼び出しが、成功に見えて消えないように）。rebase だけの head かは decide-next.sh が示す
     const EARLIER: &str = "abc1234abc1234abc1234abc1234abc1234abc12";
     let fake = FakeGh::new();
@@ -806,7 +806,7 @@ const READ_DIFF: &str = "diff --git a/src/a.rs b/src/a.rs\n@@ -1,0 +2,3 @@\n+fn 
 
 #[test]
 fn zero_findings_from_a_review_that_read_the_diff_are_recorded() {
-    // テストのファイル（/code-review の low は外す）と lock のファイルの行は、読んでいなくてよい
+    // テストのファイル（/code-review の low は除外する）と lock のファイルの行は、読んでいなくてよい
     let fake = FakeGh::new();
     reviewed_in_session(&fake, &[HEAD]);
     transcript(&fake, "a1", "code-review", "low", AFTER, &["", READ_DIFF]);
@@ -900,7 +900,7 @@ fn the_rounds_of_a_head_together_can_cover_the_diff() {
 
 #[test]
 fn a_test_only_diff_must_be_read_in_its_test_files() {
-    // 差分がテストだけなら、テストを外して何も読まない周は未実施。テストを読んだ周は記録する
+    // 差分がテストだけなら、テストを除外して何も読まない周は未実施。テストを読んだ周は記録する
     let fake = FakeGh::new();
     reviewed_in_session(&fake, &[HEAD]);
     transcript(
@@ -964,8 +964,8 @@ fn only_code_review_transcripts_started_after_the_round_count() {
 
 #[test]
 fn a_round_whose_transcript_cannot_be_found_needs_a_reason() {
-    // 別の機械で回した、記録が消えた、前の版の hook が書いたセッションの無い行は、読んだかを確かめられない。--unlogged と
-    // 同じく、理由を記録に残して付ける
+    // 別の機械で回した、記録が消えた、前のバージョンの hook が書いたセッションの無い行は、読んだかを確かめられない。
+    // --unlogged と同じく、理由を記録に残して付ける
     for setup in [
         // セッションの無い行
         (|fake: &FakeGh| reviewed_at(fake, &[HEAD])) as fn(&FakeGh),
@@ -1104,7 +1104,7 @@ fn record_zero_with_base(
     )
 }
 
-/// 前の周の head を base の上に、直した head を base の進んだ先（main が同じ行を足した）の上に作る（rebase の後の形）
+/// 前の周の head を base の上に、直した head を base の進んだ先（main が同じ行を追加した）の上に作る（rebase の後の形）
 fn rebased_heads(fake: &FakeGh) -> (String, String) {
     let git = |args: &[&str]| {
         let mut cmd = std::process::Command::new("git");
@@ -1155,8 +1155,8 @@ const REBASED_DIFF: &str = "diff --git a/src/a.rs b/src/a.rs\n\
 
 #[test]
 fn after_a_rebase_lines_the_base_also_added_do_not_stand_for_the_pr() {
-    // rebase の後の `git diff <前の head> <head>` は base の変更を含む。PR が足した行と字面が同じ base の行だけを求めると、
-    // PR の変更を読まない周を通す。前の周から PR の差分が変わっていなければ、PR の差分の全部を求める
+    // rebase の後の `git diff <前の head> <head>` は base の変更を含む。PR が追加した行と字面が同じ base の行だけを
+    // 求めると、PR の変更を読まない周を通す。前の周から PR の差分が変わっていなければ、PR の差分の全部を求める
     let fake = FakeGh::new();
     let (main, head) = rebased_heads(&fake);
     transcript(
@@ -1297,7 +1297,7 @@ fn a_review_whose_level_is_unknown_is_still_checked() {
 
 #[test]
 fn a_round_line_with_a_broken_time_is_not_a_window() {
-    // 手で直して壊れた時刻で、窓の計算を溢れさせない
+    // 手で直して壊れた時刻で、ウィンドウの計算を溢れさせない
     let fake = FakeGh::new();
     reviewed_at(&fake, &[]);
     std::fs::write(
@@ -1605,7 +1605,7 @@ fn the_next_round_is_not_aimed_at_a_directory_outside_the_worktree() {
 
 #[test]
 fn the_previous_round_is_taken_from_the_branch_of_the_clone() {
-    // 置き場は clone で 1 つで、ほかのブランチのファイルにも同じ head の行がありうる（同じコミットを別のブランチで回した）。
+    // 保存先は clone で 1 つで、ほかのブランチのファイルにも同じ head の行がありうる（同じコミットを別のブランチで回した）。
     // 前の周は、起動したディレクトリのブランチの行から決める。そのブランチで前の周が無ければ、PR の差分の全部を求める
     let fake = FakeGh::new();
     let (base, second) = two_heads(&fake);
@@ -1646,7 +1646,7 @@ fn the_previous_round_is_taken_from_the_branch_of_the_clone() {
 #[test]
 fn an_inherited_git_dir_does_not_pick_the_branch_of_the_previous_round() {
     // git の hook の中や、そこから起動したセッションでは GIT_DIR が渡る。前の周を決めるブランチは、起動したディレクトリの
-    // clone のブランチ（置き場と同じ clone）
+    // clone のブランチ（保存先と同じ clone）
     let fake = FakeGh::new();
     let (base, second) = two_heads(&fake);
     let other = fake.dir().join("other");

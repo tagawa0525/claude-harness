@@ -3,7 +3,7 @@
 #
 # 実行: bash claude/tests/scripts/check-each-commit.sh（まとめて実行: bash claude/tests/scripts.sh）
 
-# 中身は claude-hooks script check-each-commit（ADR-0101）。引数の読み方は crates/claude-hooks/src/script/check_each_commit.rs の
+# 実装は claude-hooks script check-each-commit（ADR-0101）。引数の読み方は crates/claude-hooks/src/script/check_each_commit.rs の
 # 単体のテストが、各コミットの検査、後片付け、環境の失敗、中断は crates/claude-hooks/tests/script_check_each_commit.rs が
 # 確かめ、ここでは sh からブランチでビルドしたバイナリを呼べることと、行、終了コードを確かめる
 source "$(dirname "$0")/../claude-hooks-bin.sh"

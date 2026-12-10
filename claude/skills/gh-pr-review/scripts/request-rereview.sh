@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: Copilot に再レビューを依頼し、その応答を待つスクリプト。中身は claude-hooks script request-rereview
+# gh-pr-review: Copilot に再レビューを依頼し、その応答を待つスクリプト。実装は claude-hooks script request-rereview
 # （Rust にして Windows でも jq なしで動かす。手順と終了コードもそこに書く）。スキルの文と PreToolUse のルール
 # （フォアグラウンドで待たせない）はこのスクリプトの名前とパスで呼び、見分けるので、ファイルは残して呼ぶ
 #

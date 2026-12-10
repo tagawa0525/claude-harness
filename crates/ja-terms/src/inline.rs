@@ -33,7 +33,7 @@ pub fn refine(text: &str, runs: Vec<Run>) -> Vec<Range<usize>> {
         if open_brackets.0 != run.block {
             open_brackets = (run.block, 0);
         }
-        // Str の先頭の逃がした文字（\`、表のセルの \| など）は、pulldown-cmark が \ を範囲から外す（mdast の text は含む）
+        // Str の先頭の逃がした文字（\`、表のセルの \| など）は、pulldown-cmark が \ を範囲から除外する（mdast の text は含む）
         if text[..run.range.start].ends_with('\\')
             && text[run.range.start..].starts_with(|c: char| c.is_ascii_punctuation())
         {
@@ -67,7 +67,7 @@ pub fn refine(text: &str, runs: Vec<Run>) -> Vec<Range<usize>> {
     strikethrough(text, pieces)
 }
 
-/// remark-footnotes のインラインの注（`^[…]`）で Str を分ける。注の中身は別の Str になる。pulldown-cmark は
+/// remark-footnotes のインラインの注（`^[…]`）で Str を分ける。注の内容は別の Str になる。pulldown-cmark は
 /// インラインの注を読まない
 fn inline_notes(text: &str, run: Range<usize>) -> Vec<Range<usize>> {
     let mut result = Vec::new();
@@ -137,7 +137,7 @@ fn brackets_after(s: &str, mut open: usize) -> usize {
     open
 }
 
-/// literal autolink（Link になり、textlint-rule-prh が見ない）を Str から外す。open は range の前の、閉じていない
+/// literal autolink（Link になり、textlint-rule-prh が見ない）を Str から除外する。open は range の前の、閉じていない
 /// [ の数
 fn autolinks(
     text: &str,
@@ -188,7 +188,7 @@ struct Sequence {
 }
 
 /// micromark-extension-gfm-strikethrough 0.6.5（remark-gfm 1.0.0 は 1 つの ~ も許す）の取り消し線の印を Str から
-/// 外す。取り消し線の中身は Str のまま（textlint-rule-prh は Delete の下を見る）なので、組になった印の所で Str を
+/// 除外する。取り消し線の内容は Str のまま（textlint-rule-prh は Delete の下を見る）なので、組になった印の所で Str を
 /// 分ける。組にならない印は Str に残る
 fn strikethrough(text: &str, pieces: Vec<Piece>) -> Vec<Range<usize>> {
     let mut sequences = Vec::new();

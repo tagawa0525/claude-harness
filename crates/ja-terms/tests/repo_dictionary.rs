@@ -36,7 +36,7 @@ fn without_outer_repository(command: &mut Command) {
     }
 }
 
-/// 利用者の git の設定に左右されない git のリポジトリ
+/// ユーザーの git の設定に左右されない git のリポジトリ
 struct Repo(PathBuf);
 
 impl Drop for Repo {
@@ -224,7 +224,7 @@ fn git_failing_inside_a_work_tree_stops_the_check() {
 
 #[test]
 fn a_rule_with_the_same_expected_replaces_the_common_rule() {
-    // prh の Engine.merge（imports）と同じく、前の辞書（リポジトリ）にある expected の規則を、後の辞書（共通）から外す
+    // prh の Engine.merge（imports）と同じく、前の辞書（リポジトリ）にある expected の規則を、後の辞書（共通）から除外する
     let repo = Repo::new();
     repo.write(".ja-terms/prh.yml", SAME_EXPECTED);
     repo.write("doc.md", &both());
@@ -572,7 +572,7 @@ fn overrides_does_not_take_a_dictionary() {
 
 #[test]
 fn staged_warns_when_the_staged_dictionary_replaces_a_common_rule() {
-    // 辞書だけのコミット（検査するファイルが無い）でも知らせ、検査の判定は変えない
+    // 辞書だけのコミット（検査するファイルが無い）でも通知し、検査の判定は変えない
     let repo = Repo::new();
     repo.write(".ja-terms/prh.yml", SAME_EXPECTED);
     repo.git(&["add", ".ja-terms/prh.yml"]);
@@ -605,7 +605,7 @@ fn staged_does_not_warn_for_a_copied_rule() {
 
 #[test]
 fn staged_does_not_warn_when_the_commit_does_not_change_the_dictionary() {
-    // 置き換えを知らせるのは、辞書を変えるコミットだけ（ほかのコミットのたびに同じ知らせを出さない）
+    // 置き換えを通知するのは、辞書を変えるコミットだけ（ほかのコミットのたびに同じ通知を出さない）
     let repo = Repo::new();
     repo.write(".ja-terms/prh.yml", SAME_EXPECTED);
     repo.git(&["add", ".ja-terms/prh.yml"]);

@@ -31,7 +31,7 @@ fn globs_match_like_full_match() {
         ("a-c", "a[a-c]c", false),
         ("abc", "a[a-c]c", true),
         ("a]c", "a[]]c", true),
-        // pattern は PurePosixPath として読み直す（. の成分、重なった /、末尾の / を外す）
+        // pattern は PurePosixPath として読み直す（. の成分、重なった /、末尾の / を取り除く）
         ("a.md", "./a.md", true),
         ("a/b", "a//b", true),
         ("a/b", "a/b/", true),

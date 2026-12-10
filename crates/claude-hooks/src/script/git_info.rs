@@ -110,7 +110,7 @@ pub fn main(_args: &[String]) -> i32 {
     0
 }
 
-/// 既定のブランチにマージ済みのブランチを持つ linked worktree を知らせる
+/// 既定のブランチにマージ済みのブランチを持つ linked worktree を通知する
 fn stale_worktrees() {
     let Some(default) = ["main", "master"].into_iter().find(|b| {
         Command::new("git")

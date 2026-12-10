@@ -8,7 +8,7 @@
 //!   エスケープは持たない（どちらもただの字）
 //! - 隠れた名前（`.` で始まる成分）にも当たる。大文字と小文字は区別する
 //!
-//! path と pattern は先に PurePosixPath として読み直す（`.` の成分、重なった `/`、末尾の `/` を外す）。
+//! path と pattern は先に PurePosixPath として読み直す（`.` の成分、重なった `/`、末尾の `/` を取り除く）。
 
 use regex::Regex;
 
@@ -34,7 +34,7 @@ impl Glob {
 }
 
 /// PurePosixPath の文字列の形（path にも pattern にも当てる）。先頭の `//` が 2 つちょうどなら残し、ほかの重なった `/` は 1 つにし、`.` の成分と末尾の
-/// `/` を外す。成分が残らなければ空（full_match は空のパスを `.` でなく空として照合する）
+/// `/` を取り除く。成分が残らなければ空（full_match は空のパスを `.` でなく空として照合する）
 fn normalize(pattern: &str) -> String {
     let root = if pattern.starts_with("//") && !pattern.starts_with("///") {
         "//"
@@ -158,7 +158,7 @@ fn class_body(p: &[char], start: usize, j: usize) -> String {
     } else {
         chunks.push(chunk);
     }
-    // 空の範囲（z-a のような逆の範囲）を外す
+    // 空の範囲（z-a のような逆の範囲）を除外する
     let mut k = chunks.len();
     while k > 1 {
         k -= 1;
@@ -183,7 +183,7 @@ fn class_body(p: &[char], start: usize, j: usize) -> String {
         .join("-")
 }
 
-/// 文字クラスの中身を Rust の regex の書き方にする。先頭の `!` は否定。Rust の regex のクラスで意味を持つ字（入れ子の
+/// 文字クラスの内容を Rust の regex の書き方にする。先頭の `!` は否定。Rust の regex のクラスで意味を持つ字（入れ子の
 /// `[`、閉じの `]`、集合の演算の `&&` と `~~`、先頭の `^`）は逃がす（Python は `&`、`~`、`|` と先頭の `^` と `[` を逃がす）
 fn class_regex(stuff: &str) -> String {
     let (negated, body) = match stuff.strip_prefix('!') {

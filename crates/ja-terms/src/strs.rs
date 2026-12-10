@@ -18,7 +18,7 @@ use regress::Regex;
 use crate::TextError;
 use crate::inline::{self, Run};
 
-/// textlint は先頭の BOM を外して読む
+/// textlint は先頭の BOM を取り除いて読む
 pub(crate) fn after_bom(text: &str) -> usize {
     if text.starts_with('\u{feff}') { 3 } else { 0 }
 }
@@ -193,7 +193,7 @@ fn to_original(p: usize, breaks: &[usize]) -> usize {
 /// 開いているコンテナ（lazy continuation の判定に使う）
 enum Container {
     Quote,
-    /// 項目と脚注の定義の中身の桁（行の始めから）
+    /// 項目と脚注の定義の内容の桁（行の始めから）
     Item(usize),
 }
 
@@ -234,7 +234,7 @@ fn parse(source: &str) -> Parsed {
     let mut current: Option<Range<usize>> = None;
     for (event, range) in Parser::new_ext(source, options).into_offset_iter() {
         // 段落の中の行の始めを確かめる。段落は範囲の全体を見る（行をまたぐリンクの title やコードスパンの中の行には
-        // SoftBreak が無い）。tight な項目の中身は段落のタグを持たないので、改行（SoftBreak、HardBreak）と、行を
+        // SoftBreak が無い）。tight な項目の内容は段落のタグを持たないので、改行（SoftBreak、HardBreak）と、行を
         // またぎうるインラインの範囲も見る
         if matches!(
             event,
@@ -244,7 +244,7 @@ fn parse(source: &str) -> Parsed {
                 | Event::InlineHtml(_)
                 | Event::Start(Tag::Paragraph | Tag::Link { .. } | Tag::Image { .. })
         ) && let Some(line) = line_starts(source, range.clone())
-            // 段落とインラインの範囲は末尾の改行を含みうるので、範囲の後の行（中身の外）は見ない。改行の
+            // 段落とインラインの範囲は末尾の改行を含みうるので、範囲の後の行（内容の外）は見ない。改行の
             // イベントは範囲が改行そのものなので、次の行の始めが範囲の終わりになる
             .filter(|&line| {
                 line < range.end || matches!(event, Event::SoftBreak | Event::HardBreak)
@@ -356,7 +356,7 @@ fn column(line: &[u8]) -> usize {
     })
 }
 
-/// 項目の印（start の位置）の後の中身の桁。印の後の空白が 1〜4 桁ならその後、5 桁以上か行の終わりなら印と空白
+/// 項目の印（start の位置）の後の内容の桁。印の後の空白が 1〜4 桁ならその後、5 桁以上か行の終わりなら印と空白
 /// 1 つの後
 fn item_indent(source: &str, start: usize) -> usize {
     let bytes = source.as_bytes();

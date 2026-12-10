@@ -1,5 +1,5 @@
 #!/bin/sh
-# check-each-commit.sh — <base>..HEAD の各コミットで検査コマンドを実行する。中身は claude-hooks script check-each-commit
+# check-each-commit.sh — <base>..HEAD の各コミットで検査コマンドを実行する。実装は claude-hooks script check-each-commit
 # （中断の後片付けを含む流れを、Rust のテストで確かめるため）。スキルの文はこのスクリプトの名前とパスで呼ぶので、
 # ファイルは残して呼ぶ
 #

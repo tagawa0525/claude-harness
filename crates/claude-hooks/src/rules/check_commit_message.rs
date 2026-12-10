@@ -10,8 +10,8 @@
 //! 対象は本文を持つ形（`-m` / `--message`、`-F` / `--file`）。commit-msg を呼ばない形（`-n` / `--no-verify`、
 //! `--dry-run`）、ほかのコミットからメッセージを作る形（`-c` / `-C`、`--fixup`、`--squash`）、commit-msg が検査しない
 //! 所（[`commit_msg_skips`]）は対象外。判定できないとき（シェルが展開する本文、読めないファイル、ヒアドキュメントの
-//! 無い `-F -`、検査を起動できないか検査が失敗した）は、理由を利用者に見せて通す（ADR-0033。commit-msg が同じ検査で
-//! 止める）。同じコマンドの前段が `-F` のファイルを書きうるときは、書いた後の中身を判定できないので止める（#489）。
+//! 無い `-F -`、検査を起動できないか検査が失敗した）は、理由をユーザーに見せて通す（ADR-0033。commit-msg が同じ検査で
+//! 止める）。同じコマンドの前段が `-F` のファイルを書きうるときは、書いた後の内容を判定できないので止める（#489）。
 //! エスケープは設けない（メッセージを直せば通る）
 
 use super::Rule;
@@ -80,7 +80,7 @@ fn form(args: &[Arg]) -> Option<Form<'_>> {
     (one_source && !no_verify && !no_commit && !elsewhere).then_some(form)
 }
 
-/// commit-msg に渡るメッセージを組み立てる（builtin/commit.c）: `-m` は値の後に改行を足し、2 つ目からは前に空行を
+/// commit-msg に渡るメッセージを組み立てる（builtin/commit.c）: `-m` は値の後に改行を追加し、2 つ目からは前に空行を
 /// 挟む（opt_parse_m）。`-F -` は標準入力、ほかの `-F` は dir からの相対のファイル（`~` は HOME）。git は
 /// commit-msg の前に、`--cleanup=verbatim` でなければ行末の空白と先頭と末尾の空行を除いて続く空行を 1 つにする
 /// （strbuf_stripspace）。# の行は `--cleanup=strip` でも commit-msg の後で除くので、ここでは残す
@@ -804,7 +804,7 @@ exit 0
             r.find("前段").unwrap(),
         );
         assert!(reason < note, "{r}");
-        // cd は前段に挙げないが、実行し直すときに外させない（呼び出しごとに cwd が戻るスレッドがある）
+        // cd は前段に挙げないが、実行し直すときに取り除かせない（呼び出しごとに cwd が戻るスレッドがある）
         let d = fake.dir.0.display();
         let cmd = format!("cd {d} && git add a.txt && git commit -q -F msg.txt");
         let r = only_deny(&check_in(&cmd, Path::new("/"), Some(&fake.path)));

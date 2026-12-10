@@ -50,7 +50,7 @@ impl Work {
         forget_git_env(cmd)
             .env("HOME", self.path("home"))
             .env("GIT_CONFIG_GLOBAL", self.path("gitconfig"))
-            // 一時の index の置き場（std::env::temp_dir）。Unix は TMPDIR、Windows は TMP を読む
+            // 一時の index の保存先（std::env::temp_dir）。Unix は TMPDIR、Windows は TMP を読む
             .env("TMPDIR", self.path("tmp"))
             .env("TMP", self.path("tmp"))
             .env("TEMP", self.path("tmp"))
@@ -247,7 +247,7 @@ fn reads_a_missing_or_broken_hook_input_as_unknown_session() {
     );
 }
 
-/// グローバルに配る pre-commit、commit-msg などの hook と、main への直接のコミットを止める検査に掛からない
+/// グローバルに配布する pre-commit、commit-msg などの hook と、main への直接のコミットを止める検査に掛からない
 #[cfg(unix)]
 #[test]
 fn commits_under_failing_git_hooks_and_claudecode() {
@@ -301,7 +301,7 @@ fn ignores_the_inherited_git_dir() {
     assert_eq!(work.backup(&other), "");
 }
 
-/// 同時に終わった応答の hook どうしで、片方の変更を失わない。各プロセスの前に別のファイルを足すので、最後にロックを
+/// 同時に終わった応答の hook どうしで、片方の変更を失わない。各プロセスの前に別のファイルを追加するので、最後にロックを
 /// 取ったプロセスのツリーに全部が入る
 #[test]
 fn keeps_every_change_when_run_at_the_same_time() {
@@ -447,7 +447,7 @@ fn fails_below_the_top_of_a_repository() {
     assert_eq!(work.backup(&top), "");
 }
 
-/// git add はリンク（mode 120000）だけを入れて中身を退避しないので、成功と見せない
+/// git add はリンク（mode 120000）だけを入れて内容を退避しないので、成功と見せない
 #[cfg(unix)]
 #[test]
 fn fails_when_a_memory_directory_is_a_symlink() {

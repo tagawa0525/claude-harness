@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# claude-hooks-bin.sh — 中身を claude-hooks script に移したスクリプト（ADR-0087）のテストが、ブランチでビルドした
+# claude-hooks-bin.sh — 実装を claude-hooks script に移したスクリプト（ADR-0087）のテストが、ブランチでビルドした
 # claude-hooks を CLAUDE_HOOKS_BIN に入れる（source して使う。lib.sh が HOME を差し替える前に source する。
 # ~/.cargo/config.toml の sccache 等を使うため。hooks.sh と同じ）
 #
 # CLAUDE_HOOKS_BIN（絶対パス）が渡されていればそれを使う。渡されたバイナリが script のサブコマンドを持つかも確かめる
-# （前の版を渡すと、移したスクリプトのテストがすべて「名前が無い」で落ち、古さが紛れる）。使えなければ理由を出して
-# テストを終える
+# （前のバージョンを渡すと、移したスクリプトのテストがすべて「名前が無い」で落ち、古さが紛れる）。使えなければ理由を
+# 出してテストを終える
 
 if [[ -z "${CLAUDE_HOOKS_BIN:-}" ]]; then
   # shellcheck source=cargo-bin.sh

@@ -1,6 +1,7 @@
 //! block-claude-generated-write: ~/.claude の下の、ハーネスから同期されるファイルへの Edit / Write を止める
 //!
-//! `claude-setup sync` がハーネスの `claude` のソースから ~/.claude の CLAUDE.md、commands、skills、scripts へ配る。
+//! `claude-setup sync` がハーネスの `claude` のソースから ~/.claude の CLAUDE.md、commands、skills、scripts へ
+//! 配布する。
 //! ここを直接書き換えても、ソースのリポジトリには届かない（skills、scripts、CLAUDE.md は次の同期で上書きもされる）。
 //! ~/.claude のほかの場所（settings.json、projects の下のメモリなど）は同期の対象でないので止めない。
 //! 見るのは file_path の書き方（`~/`、相対、`..` を字面で解いたもの）だけで、symlinkは辿らない。
@@ -34,7 +35,7 @@ impl Rule for BlockClaudeGeneratedWrite {
     }
 }
 
-/// 同期で配られるもの（`claude-setup sync` の対象）。~/.claude の直下の名前
+/// 同期で配布されるもの（`claude-setup sync` の対象）。~/.claude の直下の名前
 const SYNCED: [&str; 4] = ["CLAUDE.md", "commands", "skills", "scripts"];
 
 /// path が ~/.claude の同期されるものの下なら、~/.claude からの相対パス。`~/` は home、相対は cwd からとし、

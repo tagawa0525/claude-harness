@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-actions-diagnose.sh — CI の最新結果を調べ、失敗の原因を分類する。中身は claude-hooks script gh-actions-diagnose
+# gh-actions-diagnose.sh — CI の最新結果を調べ、失敗の原因を分類する。実装は claude-hooks script gh-actions-diagnose
 # （Rust にして Windows でも jq なしで動かす）。スキルの文と拒否の文はこのスクリプトの名前とパスで呼ぶので、ファイルは
 # 残して呼ぶ
 #

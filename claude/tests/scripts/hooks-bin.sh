@@ -65,7 +65,7 @@ for target in claude/tests/hooks.sh nix/tests/main-commit-gates.sh; do
   it "$target: 使い方を出すバイナリは、絶対パスの文言で止まらない"
   if grep -qF "CLAUDE_HOOKS_BIN は絶対パスで渡してください" "$outfile"; then _fail "止まった"; else _pass; fi
   # NO_NIX_PATH でも、テストのツール（lib.sh の偽コマンドと minimal_path）が使うコマンドはそろっている。
-  # nix は NO_NIX_PATH がわざと外し、main-commit-gates.sh だけが起動の確認の後に nix build で止まるので、
+  # nix は NO_NIX_PATH がわざと取り除き、main-commit-gates.sh だけが起動の確認の後に nix build で止まるので、
   # main-commit-gates.sh のときだけ数えない
   # env、xargs、timeout や `#!/usr/bin/env X` で起動するツールが欠けると bash の文言でなく、No such file or directory になる
   missing=$(grep -E 'command not found|No such file or directory' "$outfile")
@@ -74,10 +74,10 @@ for target in claude/tests/hooks.sh nix/tests/main-commit-gates.sh; do
   assert_eq "" "$missing"
 done
 
-# 起動の確認は通り、ルールの呼び出しで失敗する版（ルールの足りない古い版など）
+# 起動の確認は通り、ルールの呼び出しで失敗するバージョン（ルールの足りない古いバージョンなど）
 make_fake_tool rule-fails "  '') echo 'rules: block-main-commit' >&2; exit 2 ;;
   *) cat >/dev/null; echo 'unknown rule: block-main-commit' >&2; exit 2 ;;"
-# ルールが panic する版（claude-hooks は panic を捕捉し、標準エラーに出して 0 で終わる）。どちらも本物と同じく
+# ルールが panic するバージョン（claude-hooks は panic を捕捉し、標準エラーに出して 0 で終わる）。どちらも本物と同じく
 # 入力を読み切ってから終わる
 make_fake_tool rule-panics "  '') echo 'rules: block-main-commit' >&2; exit 2 ;;
   *) cat >/dev/null; echo \"thread 'main' panicked at src/shell.rs\" >&2; exit 0 ;;"
@@ -103,7 +103,7 @@ for target in claude/tests/hooks.sh nix/tests/main-commit-gates.sh; do
   done
 done
 
-# 判定できなかった理由（systemMessage。ADR-0033）や、1 つの JSON の object でない出力を返す版。判定が無く
+# 判定できなかった理由（systemMessage。ADR-0033）や、1 つの JSON の object でない出力を返すバージョン。判定が無く
 # allow に見えるので、テストを失敗や allow と数えずに止まる
 make_fake_tool rule-notice "  '') echo 'rules: block-main-commit' >&2; exit 2 ;;
   *) cat >/dev/null; echo '{\"systemMessage\":\"claude-hooks: git を起動できません\"}'; exit 0 ;;"

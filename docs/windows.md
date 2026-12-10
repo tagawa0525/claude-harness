@@ -48,7 +48,7 @@ bash ~/nix/claude-harness/scripts/install-windows.sh
 
 以下は、スクリプトが何をなぜするか。Linux と同じ
 `~/.claude/bin/claude-hooks` に置くのは、スキルの sh のスクリプトがこのパスで呼ぶため（ADR-0087）。`ja-terms` と
-`commit-refs` は、`claude-hooks` が隣のものを起動する（Windows の起動は、PATH の前に起動した側の配置先を探す）。
+`commit-refs` は、`claude-hooks` が隣のものを起動する（Windows の起動は、PATH の前に起動した側の exe のディレクトリを探す）。
 `history-rewrite`（スキル history-rewrite が名前で呼ぶ）は、PATH の `commit-refs` を呼ぶ。`design-records` は、スキル adr と git-merge、
 `run-checks.sh` の ADR の検査、`post-merge-cleanup.sh` の番号の予約の解放が名前で呼ぶ（無いと、2 つのスクリプトは検査と解放を
 飛ばし、スキルの手順のコマンドは見つからずに止まる）。
@@ -87,7 +87,7 @@ git の ref `refs/memory-backup` にコミットする。`~/.claude` が git の
 `--force` で入れ直すときに使うので消さない。
 
 ほかのセッションが動いていても、スクリプトを流してよい。Windows は動いている exe の上へ置き換えるのを拒む（os error 5）ので、
-スクリプトは先に一時の保存先でビルドを済ませ、入っている exe を退けてから入れ直し、退けた exe を消す（#414。`scripts/install-windows.sh`）。
+スクリプトは先に一時のディレクトリでビルドを済ませ、入っている exe を退けてから入れ直し、退けた exe を消す（#414。`scripts/install-windows.sh`）。
 exe の無い間は、ビルド済みのものを置く間だけ（手元の測定で 1 秒未満）で、その間に呼ばれた hook は失敗しうる。
 入れるのに失敗したときと、途中で止めたときは、退けた exe を戻す。
 

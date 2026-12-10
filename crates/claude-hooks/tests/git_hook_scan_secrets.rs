@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook scan-secrets` が、Claude Code のセッションのコミットで、コミットに入る中身を gitleaks で見て、
+//! `claude-hooks git-hook scan-secrets` が、Claude Code のセッションのコミットで、コミットに入る内容を gitleaks で見て、
 //! 漏えいと検査できないことを分けて止めることを確かめる（ADR-0015、ADR-0086。グローバルの pre-commit と
 //! pre-merge-commit が呼ぶ）。gitleaks は偽のコマンド（examples/fake_tool.rs）にする。本物の gitleaks での検出は
 //! nix/tests/pre-commit-secrets.sh
@@ -146,7 +146,7 @@ fn git_warnings_mean_the_scan_stopped() {
     let out = repo.scan(&[("FAKE_TOOL_ERR", err)], &[]);
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     let text = said(&out);
-    // 色の符号を外して見せる
+    // 色の符号を取り除いて見せる
     assert!(
         text.contains("ERR [git] warning: in the working copy"),
         "{text}"

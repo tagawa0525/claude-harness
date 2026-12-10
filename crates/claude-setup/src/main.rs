@@ -1,4 +1,4 @@
-//! claude-setup: ハーネスを Claude Code の設定に配る設置のコマンド（ADR-0084）
+//! claude-setup: ハーネスを Claude Code の設定に配布する設置のコマンド（ADR-0084）
 //!
 //! 使い方:
 //!

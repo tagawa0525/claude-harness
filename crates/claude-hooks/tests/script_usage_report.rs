@@ -132,7 +132,7 @@ impl Home {
         self.write_lines(
             &sub.join("agent-delegate.jsonl"),
             &[
-                // 依頼文の置き場の名前に retro を含む /delegate の依頼は担当に数える
+                // 依頼文のディレクトリの名前に retro を含む /delegate の依頼は担当に数える
                 user_text("依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。"),
                 reply("d1", "2026-11-07T05:00:00.000Z", "claude-opus-5-5", [0, 0, 0, 1000000, 50000]),
             ],
@@ -377,8 +377,8 @@ fn a_repository_with_origin_head_counts_its_merges() {
     );
 }
 
-/// origin（実際に通信できる bare）に push して origin/HEAD を張り、GitHub の URL のリモート github を足したリポジトリ。
-/// bare のパスを返す
+/// origin（実際に通信できる bare）に push して origin/HEAD を張り、GitHub の URL のリモート github を追加した
+/// リポジトリ。bare のパスを返す
 fn github_clone(home: &Home, repo: &Path) -> String {
     let remote = home.root.join("remote.git").display().to_string();
     home.git(&home.root, &["init", "-q", "--bare", &remote], None);
@@ -696,7 +696,7 @@ fn a_model_missing_from_the_price_table_fails() {
         err.starts_with("ERROR: 価格表に無いモデル: claude-unknown-9"),
         "{err}"
     );
-    // 次の手は、価格表を足す PR と、この区間の費用を未確認として報告すること
+    // 次の手は、価格表を追加する PR と、この区間の費用を未確認として報告すること
     assert!(
         err.lines().any(|l| l
             == "NEXT: 生成元のリポジトリ（claude-harness）の crates/claude-hooks/src/script/usage_report.rs の PRICES に、価格のページ（https://platform.claude.com/docs/en/about-claude/pricing）の値を追加する PR を出す。この区間の費用は未確認として報告する"),

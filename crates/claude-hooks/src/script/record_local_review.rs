@@ -8,7 +8,7 @@
 //!
 //! その head で /code-review を呼んだことは、count-review-rounds の hook が clone に書く行（呼んだときの HEAD）で
 //! 確かめ、行が無ければ記録しない。確かめる clone は起動したディレクトリのもの。直した後の head と rebase の後の head に、
-//! 回さずに前の周の数で記録を付けると、マージの hook の「最後の push を覆うレビューがありません」の知らせが出なくなる。
+//! 回さずに前の周の数で記録を付けると、マージの hook の「最後の push を覆うレビューがありません」の通知が出なくなる。
 //! hook が行を書かない回し方（対象に PR の URL を渡した、detached HEAD の worktree、ユーザーが打った /code-review）は、
 //! `--unlogged <理由>` で理由を記録のコメントに残して付ける。前の記録が覆う head（rebase だけの head）かは、ここでは
 //! 確かめず、拒否の文で decide-next.sh を示す（比べた案は claude-harness の issue 281）
@@ -18,7 +18,7 @@
 //! 焦点にした周を NEXT: で示す。記録か差分を引けなければ、`--unlogged <理由>` で理由を残して付ける
 //!
 //! 指摘は、1 件ごとに要旨を `--finding <1 行>` で受けて、記録のコメントに書く。件数だけの記録では、対応しなかった指摘の
-//! 中身が会話にしか残らず、セッションが替わるとマージの本文に書けない。数が件数の合計と合わなければ記録しない。
+//! 内容が会話にしか残らず、セッションが替わるとマージの本文に書けない。数が件数の合計と合わなければ記録しない。
 //! 要旨をファイルで受けない理由は、このスクリプトが確認なしで通る許可を持ち、任意のファイルを PR に出す経路になるため
 //! （claude-harness の issue 346）。読む側の hook はコメントの 1 行目だけを見るので、要旨は印の形を変えない
 
@@ -190,8 +190,9 @@ pub fn main(args: &[String]) -> i32 {
         );
         return 1;
     }
-    // 0 件の記録は、指摘ゼロの周と何も読まずに返した周（大きな出力のファイルを開かない、テストだけの差分でテストを外す）を
-    // 返答からは見分けられないので、その周の記録の tool の結果に差分が入ったかで確かめる（ADR-0103）
+    // 0 件の記録は、指摘ゼロの周と何も読まずに返した周（大きな出力のファイルを開かない、
+    // テストだけの差分でテストを除外する）を返答からは見分けられないので、その周の記録の
+    // tool の結果に差分が入ったかで確かめる（ADR-0103）
     let mut unverified = false;
     if total == 0
         && logged
@@ -302,7 +303,7 @@ struct Transcript {
     text: String,
 }
 
-/// 周の行が示す、その周の記録が始まる窓（UNIX のマイクロ秒の [from, to)）と、回した worktree（dir）とその根（tree。git の
+/// 周の行が示す、その周の記録が始まるウィンドウ（UNIX のマイクロ秒の [from, to)）と、回した worktree（dir）とその根（tree。git の
 /// toplevel。引けなければ行の worktree のまま）
 struct Window {
     from: i64,
@@ -319,7 +320,7 @@ static ANSI_ESCAPE: LazyLock<Regex> =
 const LINE_CHARS: usize = 200;
 
 /// 周の行の時刻から、その周の /code-review のサブエージェントの記録が始まるまでの上限（秒）。2026-11-20 に、記録 199 件の
-/// 始まりが周の行の 1 秒以内だった。同じセッションで後に回したほかの PR の周を数えないための窓
+/// 始まりが周の行の 1 秒以内だった。同じセッションで後に回したほかの PR の周を数えないためのウィンドウ
 const START_WINDOW: i64 = 60;
 
 /// 子のエージェントに差分を読ませる /code-review のレベル。子の記録は `.forked-skill.json` を持たないので数えない。
@@ -333,9 +334,10 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     let mut sessions = BTreeSet::new();
     let mut windows = Vec::new();
     let mut previous = BTreeSet::new();
-    // 前の周は、起動したディレクトリのブランチの行から決める。置き場は clone で 1 つで、ほかのブランチのファイルにも同じ head の
-    // 行がありうる（同じコミットを別のブランチで回した）。その行の前の周は、このブランチの PR の前の周ではない
-    // ブランチは、置き場と同じく起動したディレクトリの clone から引く（渡った GIT_DIR に向かない）
+    // 前の周は、起動したディレクトリのブランチの行から決める。保存先は clone で 1 つで、
+    // ほかのブランチのファイルにも同じ head の行がありうる（同じコミットを別のブランチで回した）。その行の前の周は、
+    // このブランチの PR の前の周ではない
+    // ブランチは、保存先と同じく起動したディレクトリの clone から引く（渡った GIT_DIR に向かない）
     let branch = git_out(dir, &["branch", "--show-current"]).unwrap_or_default();
     let branch = crate::rules::branch_file_name(branch.trim_end());
     for (name, file) in &files {
@@ -506,8 +508,8 @@ fn changed_since(
 }
 
 /// 読んだかを比べる追加行（ファイルごと）。前の周から変わった行（changed）があればそれに絞る（直した後の周は、直した差分を
-/// 焦点に読む）。lock のファイルは読まないので外す。テストのファイル（/code-review の low が外す）は、ほかのファイルの行が
-/// あれば外す
+/// 焦点に読む）。lock のファイルは読まないので除外する。テストのファイル（/code-review の low が除外する）は、
+/// ほかのファイルの行があれば除外する
 fn required_lines(
     pr: BTreeMap<String, BTreeSet<String>>,
     changed: Option<BTreeMap<String, BTreeSet<String>>>,
@@ -530,9 +532,10 @@ fn required_lines(
     if body.is_empty() { lines } else { body }
 }
 
-/// /code-review の low が外すと書くテストの形（`test/`、`spec/`、`__tests__/`、`*_test.*`、`*.test.*`、`fixtures/`、
-/// `testdata/`）に、`tests/`、`test_*`、`*_spec.*`、`*.spec.*` を足したもの（大文字と小文字を区別しない）。名前に test を含むだけの本体（`latest.rs`）は外さない（外すと、
-/// 本体を読まない周を通す。low が `':!*test*'` で外して読まなかったなら、読んでいないとして回し直す）
+/// /code-review の low が除外すると書くテストの形（`test/`、`spec/`、`__tests__/`、`*_test.*`、`*.test.*`、
+/// `fixtures/`、`testdata/`）に、`tests/`、`test_*`、`*_spec.*`、`*.spec.*` を追加したもの
+/// （大文字と小文字を区別しない）。名前に test を含むだけの本体（`latest.rs`）は除外しない（除外すると、
+/// 本体を読まない周を通す。low が `':!*test*'` で除外して読まなかったなら、読んでいないとして回し直す）
 fn is_test(path: &str) -> bool {
     let lower = path.to_lowercase();
     let mut parts: Vec<&str> = lower.split('/').collect();
@@ -634,7 +637,7 @@ fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// `git diff from to`。接頭辞は利用者の diff.noprefix に依らず a/ と b/ にし、パスは引用しても [`unquote`] で戻す
+/// `git diff from to`。接頭辞はユーザーの diff.noprefix によらず a/ と b/ にし、パスは引用しても [`unquote`] で戻す
 fn git_diff(dir: &Path, from: &str, to: &str) -> Option<String> {
     git_out(
         dir,
@@ -660,7 +663,7 @@ fn config_dir() -> PathBuf {
 }
 
 /// sessions のサブエージェントの記録のうち、/code-review が起動し、windows（UNIX のマイクロ秒の [始まり, 終わり)）の
-/// どれかの中で、その窓の worktree を対象に始まったもの（始まった順）。記録の形は Claude Code の公開の仕様ではないので、読めない行と記録は飛ばす
+/// どれかの中で、そのウィンドウの worktree を対象に始まったもの（始まった順）。記録の形は Claude Code の公開の仕様ではないので、読めない行と記録は飛ばす
 /// （飛ばした結果、記録が無ければ、確かめられないとして理由を求める）
 fn review_transcripts(
     config: &Path,
@@ -711,10 +714,10 @@ fn review_transcripts(
     found
 }
 
-/// 記録を読む。最初の行（依頼文）の時刻が windows のどれにも入らないか、入った窓の worktree と別の worktree が対象なら、残りの
+/// 記録を読む。最初の行（依頼文）の時刻が windows のどれにも入らないか、入ったウィンドウの worktree と別の worktree が対象なら、残りの
 /// 行を読まずに None。別の worktree かは git の worktree の根で比べ（本体の下の `.claude/worktrees/<名前>` は別、本体の下の
-/// ディレクトリは同じ。ドライブの文字の大小と symlink は git が揃える）。窓に worktree が無い前の版の行、対象のディレクトリが無い
-/// 依頼文、対象が git の worktree の中に無い依頼文では問わない
+/// ディレクトリは同じ。ドライブの文字の大小と symlink は git が揃える）。ウィンドウに worktree が無い前のバージョンの行、
+/// 対象のディレクトリが無い依頼文、対象が git の worktree の中に無い依頼文では問わない
 fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
     let mut reader = std::io::BufReader::new(std::fs::File::open(path).ok()?);
     let mut first = Vec::new();
@@ -737,7 +740,7 @@ fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
     if hits.is_empty() {
         return None;
     }
-    // 対象の worktree の根は、時刻の入った記録で、窓に worktree があるときだけ 1 度引く
+    // 対象の worktree の根は、時刻の入った記録で、ウィンドウに worktree があるときだけ 1 度引く
     let target_dir = review_dir(prompt);
     let target_tree = if hits.iter().any(|w| w.tree.is_some()) {
         target_dir.as_deref().and_then(toplevel)
@@ -844,7 +847,7 @@ fn push_text(content: Option<&Value>, out: &mut String) {
     }
 }
 
-/// 読んでいなかった周の次のレベル（xhigh と max は頼まれたときだけ回すので、high の上に上げない）
+/// 読んでいなかった周の次のレベル（xhigh と max は依頼されたときだけ回すので、high の上に上げない）
 fn raised(effort: &str) -> &str {
     if effort == "low" { "medium" } else { "high" }
 }
@@ -855,8 +858,8 @@ mod tests {
 
     #[test]
     fn test_files_are_named_by_the_patterns_code_review_skips() {
-        // /code-review の low が外すと書く形（test/、spec/、__tests__/、*_test.*、*.test.*、fixtures/、testdata/）と tests/、
-        // test_*。名前に test を含むだけのファイルは本体として求める（外すと、本体を読まない周を通す）
+        // /code-review の low が除外すると書く形（test/、spec/、__tests__/、*_test.*、*.test.*、fixtures/、testdata/）
+        // と tests/、test_*。名前に test を含むだけのファイルは本体として求める（除外すると、本体を読まない周を通す）
         for path in [
             "tests/a.rs",
             "crates/x/tests/common/mod.rs",

@@ -1,27 +1,28 @@
-//! `claude-hooks script kept-sentences --old <元の版>... --new <今の版>...` /
-//! `claude-hooks script kept-sentences --base <base> <パス>...`: 規則の文書を縮めたとき、今の版の文のうち
-//! 元の版に無いものを出す（ADR-0088。`~/.claude/scripts/kept-sentences.sh` が呼ぶ）。
+//! `claude-hooks script kept-sentences --old <元のバージョン>... --new <今のバージョン>...` /
+//! `claude-hooks script kept-sentences --base <base> <パス>...`: 規則の文書を縮めたとき、今のバージョンの文のうち
+//! 元のバージョンに無いものを出す（ADR-0088。`~/.claude/scripts/kept-sentences.sh` が呼ぶ）。
 //!
-//! `--base` は、各パスの `<base>` の版（`git show <base>:./<相対のパス>` を、ファイルに最も近い在るディレクトリで引く。絶対パスは
-//! cwd によらずファイルのあるリポジトリで引く）を元の版に、作業ツリーのファイルを今の版にする。`<base>` に無いパス
-//! （文を移した先の新しいファイル）は今の版だけ、作業ツリーに無いパス（文を移した元の消したファイル）は元の版だけに
-//! 数え、どちらにも無いパスは誤り。一時のファイルに書き出させないのは、プロセス置換 `<(…)` の `/dev/fd/N` を
+//! `--base` は、各パスの `<base>` のバージョン（`git show <base>:./<相対のパス>` を、
+//! ファイルに最も近い在るディレクトリで引く。絶対パスは cwd によらずファイルのあるリポジトリで引く）
+//! を元のバージョンに、作業ツリーのファイルを今のバージョンにする。`<base>` に無いパス（文を移した先の新しいファイル）
+//! は今のバージョンだけ、作業ツリーに無いパス（文を移した元の消したファイル）は元のバージョンだけに数え、
+//! どちらにも無いパスは誤り。一時のファイルに書き出させないのは、プロセス置換 `<(…)` の `/dev/fd/N` を
 //! Windows のネイティブの exe が開けない見込みのため。
 //!
-//! 規則の文書を縮めるときは、文を消すか、ほかの置き場を指す形に替えるだけにし、残す文の字句を変えない
+//! 規則の文書を縮めるときは、文を消すか、ほかの記載先を指す形に替えるだけにし、残す文の字句を変えない
 //! （言い換えると、どの項や量に掛かるか（主語、否定、条件）がずれ、レビューの周ごとに食い違いが出る）。
-//! 文書を塊（段落、箇条書きの項、見出し、表の行、コードブロックの行）に分け、塊を文に切って、今の版の
-//! 文ごとに、元の版に同じ文があるかを見る。部分文字列でなく文の全体で比べるのは、文の頭の条件や、「。」で
+//! 文書を塊（段落、箇条書きの項、見出し、表の行、コードブロックの行）に分け、塊を文に切って、今のバージョンの
+//! 文ごとに、元のバージョンに同じ文があるかを見る。部分文字列でなく文の全体で比べるのは、文の頭の条件や、「。」で
 //! 終わらない項目の後ろの限定を落とした文も、元の文の部分文字列になるため。文は括弧と鉤括弧の外の「。」
-//! 「？」「！」と塊の終わりで切る（括弧の中で切ると、切った部分がどれも元の版にあれば、その間を消しても
+//! 「？」「！」と塊の終わりで切る（括弧の中で切ると、切った部分がどれも元のバージョンにあれば、その間を消しても
 //! 見つからない）。比べる前に、箇条書きの印、見出しの #、引用の > を除き、空白（行の折り返しと字下げを含む）は
 //! 英数字の間だけ 1 つに縮めて残し（コマンドの中の空白の違いは見つける）、日本語の文字に接する空白を除き、
 //! 文の終わりの「。」を 1 つ除く（地の文の 1 文を箇条書きの項目にしたときの「。」の有無は数えない）。
 //!
-//! 出力（元に無い文ごと）: `CHANGED: <今の版のファイル>:<文の始まる行>: <文>`。指す先を替えた文も出るので、出た文ごとに、
-//! 指す形に替えたものか、元の文に戻すかを決める。
+//! 出力（元に無い文ごと）: `CHANGED: <今のバージョンのファイル>:<文の始まる行>: <文>`。指す先を替えた文も出るので、
+//! 出た文ごとに、指す形に替えたものか、元の文に戻すかを決める。
 //!
-//! 終了コード: 0 どの文も元の版にある / 1 元に無い文がある / 2 使い方の誤り、ファイルが読めない
+//! 終了コード: 0 どの文も元のバージョンにある / 1 元に無い文がある / 2 使い方の誤り、ファイルが読めない
 
 use crate::git::git;
 use regex::Regex;
@@ -44,7 +45,7 @@ const CLOSE: &str = "）)」』";
 
 const USAGE: &str = "Usage: kept-sentences.sh --old <元のバージョン>... --new <今のバージョン>... | --base <base> <パス>...";
 
-/// 比べる版の並び（元の版の中身、(今の版のパス, 中身)）
+/// 比べるバージョンの並び（元のバージョンの内容、(今のバージョンのパス, 内容)）
 type Versions = (Vec<String>, Vec<(String, String)>);
 
 pub fn main(args: &[String]) -> i32 {
@@ -62,7 +63,7 @@ pub fn main(args: &[String]) -> i32 {
     let Some((olds, news)) = versions else {
         return 2;
     };
-    // 塊ごとに切るので、別の段落の文をつないだ文は元の版のどの文とも一致しない
+    // 塊ごとに切るので、別の段落の文をつないだ文は元のバージョンのどの文とも一致しない
     let mut old = HashSet::new();
     for text in &olds {
         for block in blocks(text) {
@@ -116,7 +117,7 @@ fn parse_base(args: &[String]) -> Option<Result<(String, Vec<String>), ()>> {
     Some(Ok((base, paths)))
 }
 
-/// 各パスの base の版と作業ツリーの版
+/// 各パスの base のバージョンと作業ツリーのバージョン
 fn from_base(base: &str, paths: &[String]) -> Option<Versions> {
     let mut olds = Vec::new();
     let mut news = Vec::new();
@@ -163,7 +164,8 @@ fn from_base(base: &str, paths: &[String]) -> Option<Versions> {
             return None;
         }
         let spec = format!("{base}:./{name}");
-        // ファイル（blob）だけを元の版にする。ディレクトリ（tree）を渡すと、git show の木の一覧を文として読んでしまう
+        // ファイル（blob）だけを元のバージョンにする。ディレクトリ（tree）を渡すと、
+        // git show の木の一覧を文として読んでしまう
         let kind = git(dir, &["cat-file", "-t", &spec]);
         let at_base = kind.is_some();
         if let Some(kind) = kind.filter(|k| k != "blob") {
@@ -232,7 +234,7 @@ fn parse_args(args: &[String]) -> Option<(Vec<String>, Vec<String>)> {
     (!olds.is_empty() && !news.is_empty()).then_some((olds, news))
 }
 
-/// ファイルの中身。CRLF と CR を LF に読み替える（CR だけの改行も行の区切りに数える）
+/// ファイルの内容。CRLF と CR を LF に読み替える（CR だけの改行も行の区切りに数える）
 fn read(path: &str) -> Option<String> {
     match std::fs::read_to_string(path) {
         Ok(text) => Some(text.replace("\r\n", "\n").replace('\r', "\n")),
@@ -243,7 +245,7 @@ fn read(path: &str) -> Option<String> {
     }
 }
 
-/// Python の str.isspace（`str.strip` が外す文字）。Unicode の White_Space に \x1c〜\x1f を足したもの
+/// Python の str.isspace（`str.strip` が取り除く文字）。Unicode の White_Space に \x1c〜\x1f を追加したもの
 fn is_py_space(c: char) -> bool {
     c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
 }

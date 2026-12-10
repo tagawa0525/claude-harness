@@ -1,5 +1,5 @@
-//! 共通の辞書の置き場（ADR-0097）。`claude-setup sync` がソースの `crates/ja-terms/prh.yml` をホームの下の
-//! [`COMMON_DICTIONARY`] に置き、ja-terms と history-rewrite はそこを読む。ビルドに埋めないので、辞書の規則を足すと、
+//! 共通の辞書の配置先（ADR-0097）。`claude-setup sync` がソースの `crates/ja-terms/prh.yml` をホームの下の
+//! [`COMMON_DICTIONARY`] に置き、ja-terms と history-rewrite はそこを読む。ビルドに埋めないので、辞書の規則を追加すると、
 //! ビルドし直さずに sync だけで効く。
 
 use std::path::PathBuf;
@@ -30,7 +30,7 @@ pub fn path() -> Result<PathBuf, DictionaryError> {
     Ok(home.join(COMMON_DICTIONARY))
 }
 
-/// 共通の辞書のパスと中身。無ければ、配り方を添えて止める（埋めた辞書や空の辞書にすり替えない）
+/// 共通の辞書のパスと内容。無ければ、配布の方法を添えて止める（埋めた辞書や空の辞書にすり替えない）
 pub fn read() -> Result<(PathBuf, String), DictionaryError> {
     let path = path()?;
     match std::fs::read_to_string(&path) {

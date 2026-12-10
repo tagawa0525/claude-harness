@@ -1,6 +1,6 @@
 #!/bin/sh
 # fix-markdown-lint.sh — markdownlint --fix の直せない MD040（コードの塊の言語）と MD060（全角を考慮した表の桁揃え）を
-# 直す。中身は claude-hooks script fix-markdown-lint（Rust にして Windows でも python3 なしで動かす。修正方法と幅の
+# 直す。実装は claude-hooks script fix-markdown-lint（Rust にして Windows でも python3 なしで動かす。修正方法と幅の
 # 数え方もそこに書く）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して呼ぶ
 #
 # Usage: fix-markdown-lint.sh <file>...

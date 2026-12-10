@@ -1,5 +1,5 @@
 #!/bin/sh
-# git-merge-state.sh — /git-merge の事前確認（対象の検証と、マージの前に要る状態の収集）。中身は claude-hooks script
+# git-merge-state.sh — /git-merge の事前確認（対象の検証と、マージの前に要る状態の収集）。実装は claude-hooks script
 # git-merge-state（Rust にして Windows でも動かす。止まる条件と各行の意味もそこに書く）。スキルの文はこのスクリプトの
 # 名前とパスで呼ぶので、ファイルは残して呼ぶ
 #

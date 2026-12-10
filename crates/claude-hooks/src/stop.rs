@@ -1,7 +1,7 @@
 //! `claude-hooks stop [claude-dir]`: Claude Code の Stop の hook（応答の終わりごと）。自動メモリ
 //! （`<claude-dir>/projects/*/memory/` の下）を、`<claude-dir>` の git の ref `refs/memory-backup` にコミットする
 //! （ADR-0076、ADR-0089）。refs/heads の下に置かないのは、ブランチとして checkout すると、main で追跡しているファイル
-//! （settings.json など）が作業ツリーから消えるため。中身が前のコミットと同じならコミットしない。
+//! （settings.json など）が作業ツリーから消えるため。内容が前のコミットと同じならコミットしない。
 //!
 //! claude-dir を省くと `~/.claude`。標準入力に hook の JSON があれば、`session_id` と `cwd` をコミットの本文に入れる
 //! （端末なら読まない。読めない JSON と、文字列でない値は `-` にする。本文の飾りのために退避を止めない）。
@@ -13,8 +13,8 @@
 //! 退避の後に、hook の JSON の `last_assistant_message`（最後の応答の本文）が英語で書かれていれば、1 行目に理由を、
 //! 続けて日本語で書き直す修正方法を書いて終了コード 2 で終わる（ADR-0108。判定は src/response_language.rs）。2 は応答を
 //! 続けさせ、標準エラーが Claude に渡る。JSON が読めない、本文が無い、`stop_hook_active` が true のときは見ない。
-//! 登録を別にしないのは、settings.json と claude-hooks の版がずれたとき、前の版が知らないサブコマンドに 2 で終え、
-//! 応答の終わりごとに続けさせるため
+//! 登録を別にしないのは、settings.json と claude-hooks のバージョンがずれたとき、前のバージョンが知らないサブコマンドに
+//! 2 で終え、応答の終わりごとに続けさせるため
 //!
 //! 退避に失敗したときは、1 行目に理由を書いて終了コード 1 で終わる。Claude Code は Stop の hook の 0 と 2 のほかの
 //! 終了コードを止めない失敗として扱い、標準エラーの 1 行目を通知に出す。引数の誤りでも 2 は使わない
@@ -71,8 +71,8 @@ pub fn main(args: &[String]) -> i32 {
         );
         eprintln!("{reason}");
     }
-    // 2 では標準エラーが Claude に渡り、利用者の通知には出ない。退避の失敗が重なっても、書き直した応答の Stop で退避を
-    // やり直し、失敗すれば 1 で通知に出る
+    // 2 では標準エラーが Claude に渡り、ユーザーの通知には出ない。退避の失敗が重なっても、書き直した応答の
+    // Stop で退避をやり直し、失敗すれば 1 で通知に出る
     match (english, backup) {
         (Some(_), _) => 2,
         (None, Ok(())) => 0,
@@ -127,7 +127,7 @@ fn read_input() -> Input {
 }
 
 /// claude-dir で動かす git。hook は親の環境を継ぐので、GIT_DIR などを export したシェル（git の hook の中、dotfiles の
-/// 別名）から起動した Claude Code では、外す前の git が claude-dir でなくそのリポジトリと index を相手にする
+/// 別名）から起動した Claude Code では、取り除く前の git が claude-dir でなくそのリポジトリと index を相手にする
 struct Git {
     dir: PathBuf,
     local_env: Vec<OsString>,
@@ -144,7 +144,7 @@ impl Git {
             local_env: Vec::new(),
             index: None,
         };
-        // 一覧はリポジトリの外でも出る（git の版の持つ変数の一覧）
+        // 一覧はリポジトリの外でも出る（git のバージョンの持つ変数の一覧）
         git.local_env = git
             .text(&["rev-parse", "--local-env-vars"])?
             .lines()
@@ -250,8 +250,8 @@ fn backup(dir: &Path, input: &Input) -> Result<(), String> {
         }
     }
 
-    // 作業ツリーの index でなく一時の index に足す。利用者がステージした変更と、main の HEAD に触らない。index は
-    // メモリの中身を指すので、持ち主だけが読める場所に置く
+    // 作業ツリーの index でなく一時の index に追加する。ユーザーがステージした変更と、main の HEAD に触らない。index は
+    // メモリの内容を指すので、所有者だけが読める場所に置く
     let tmp = crate::process::private_temp_dir("claude-hooks-memory-backup")?;
     git.index = Some(tmp.0.join("index"));
 
@@ -279,9 +279,9 @@ fn backup(dir: &Path, input: &Input) -> Result<(), String> {
     }
 
     // git commit でなく commit-tree と update-ref で refs/memory-backup だけを進める。git commit は HEAD のブランチ
-    // （~/.claude では main）にコミットし、main への直接のコミットを止める pre-commit の hook と、メッセージと中身の
-    // 検査（commit-msg、機密情報、日本語の語）に掛かる。バックアップは壊れた中身もそのまま残すのが目的で、検査で
-    // 止まると、その間の版が残らない
+    // （~/.claude では main）にコミットし、main への直接のコミットを止める pre-commit の hook と、メッセージと内容の
+    // 検査（commit-msg、機密情報、日本語の語）に掛かる。バックアップは壊れた内容もそのまま残すのが目的で、検査で
+    // 止まると、その間のバージョンが残らない
     let message = format!(
         "memory: snapshot\n\nsession: {}\ncwd: {}\n",
         input.session, input.cwd
@@ -306,7 +306,7 @@ fn backup(dir: &Path, input: &Input) -> Result<(), String> {
 }
 
 /// `projects/*/memory`（claude-dir からの相対パス）。`.` で始まる名前は読まない。symlink の
-/// メモリのディレクトリは、git add がリンク（mode 120000）だけを入れて中身を退避しないので、成功と見せずに止める。
+/// メモリのディレクトリは、git add がリンク（mode 120000）だけを入れて内容を退避しないので、成功と見せずに止める。
 /// リンクを追うと、リポジトリの外のファイルまで取り込める
 fn memory_dirs(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let projects = dir.join("projects");

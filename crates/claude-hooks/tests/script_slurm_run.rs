@@ -1,5 +1,5 @@
 //! `claude-hooks script slurm-run` が、sbatch、squeue、sacct、scontrol、git を子のプロセスで呼び、投げる、並べ直す、待つ、
-//! 結果を出す流れを sh の版と同じ行で出すことを確かめる（ADR-0101。`~/.claude/scripts/slurm-run.sh` が呼ぶ）。
+//! 結果を出す流れを sh の実装と同じ行で出すことを確かめる（ADR-0101。`~/.claude/scripts/slurm-run.sh` が呼ぶ）。
 //! 引数の確かめ方、TIME: の印、Slurm の JSON の読み方、並べ直しと待ちの回数の場合分けは src/script/slurm_run.rs の単体の
 //! テストが確かめる。
 //!
@@ -81,7 +81,7 @@ printf '{"jobs":[{"job_id":42,"partition":"%s","state":{"current":["%s"]},"time"
 "#;
 
 /// scontrol の偽物。show job は終わったジョブの State を JSON で返す（FAKE_SHOW_EXIT で失敗させられる）。top は
-/// scontrol.calls に引数を足し、FAKE_TOP_EXIT で終わる
+/// scontrol.calls に引数を追記し、FAKE_TOP_EXIT で終わる
 const SCONTROL: &str = r#"#!/bin/sh
 if [ "$1" = show ]; then
   echo "$*" >"$T/scontrol.show.args"
@@ -166,7 +166,7 @@ impl Slurm {
         self.home().join("github/proj")
     }
 
-    /// 起動の形（cwd、環境）。PATH は偽のコマンドの置き場を先にし、git と sh のツールは手元のものを使う
+    /// 起動の形（cwd、環境）。PATH は偽のコマンドのディレクトリを先にし、git と sh のツールは手元のものを使う
     fn command(&self, cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_claude-hooks"));
         cmd.args(["script", "slurm-run"]).args(args);
@@ -567,7 +567,7 @@ fn the_contact_has_the_branch_place_commit_dirty_mark_and_session() {
         &["checkout", "-q", "HEAD", "--", "input.toml"],
         &slurm,
     );
-    // HEAD を切り離しても、投げた版のコミットを足す
+    // HEAD を切り離しても、投げたバージョンのコミットを追加する
     git(&dir, &["checkout", "-q", "--detach"], &slurm);
     assert_eq!(
         comment(&[]),

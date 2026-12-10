@@ -156,7 +156,7 @@ fn mask_hashes(line: &str) -> (String, Vec<String>) {
     (out, words)
 }
 
-/// hunk の消した行と足した行が同じ数で、対の行が 16 進の語を除いて同じなら、変わった語の対（消した側、足した側）
+/// hunk の消した行と追加した行が同じ数で、対の行が 16 進の語を除いて同じなら、変わった語の対（消した側、追加した側）
 fn paired_hash_change(minus: &[&str], plus: &[&str]) -> Option<Vec<(String, String)>> {
     if minus.is_empty() || minus.len() != plus.len() {
         return None;
@@ -201,7 +201,7 @@ fn replaced_hashes(diff: &str) -> Option<Vec<(String, String)>> {
     Some(words)
 }
 
-/// レビューの後に変えても挙動を変えない文書か。スキルと hook の文書（`.claude` の下、ハーネスが配る元であるリポジトリの
+/// レビューの後に変えても挙動を変えない文書か。スキルと hook の文書（`.claude` の下、ハーネスの配布元であるリポジトリの
 /// 先頭の `claude` の下、`CLAUDE.md`、`SKILL.md`）と
 /// ADR（マージの前の accepted への変更もレビューを受ける）は挙動に数える
 pub(super) fn is_plain_document(path: &str) -> bool {
@@ -243,7 +243,7 @@ fn behavior_changes(dir: &Path, default: &str, from: &str, to: &str) -> Option<V
             "diff",
             "--name-only",
             "-z",
-            // 改名は消したファイルと足したファイルの両方で判定する（コードの改名を文書の名前で通さない）
+            // 改名は消したファイルと追加したファイルの両方で判定する（コードの改名を文書の名前で通さない）
             "--no-renames",
             "--no-relative",
             from,
@@ -513,7 +513,7 @@ mod tests {
         assert!(err.contains("文の中に括弧で入れた"), "{err}");
     }
 
-    /// コミットの日時。hash は日時にも依るので、固定してテストの hash を実行の時刻に依らず決める
+    /// コミットの日時。hash は日時にも依存するので、固定してテストの hash を実行の時刻に依らず決める
     const FIXED_DATE: &str = "1700000000 +0000";
 
     fn git_out(dir: &Path, args: &[&str]) -> String {

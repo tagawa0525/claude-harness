@@ -67,13 +67,14 @@ fn is_named(title: &str, name: &str) -> bool {
     false
 }
 
-/// 行の頭の空白が 3 つまでなら、それを外した残り（Markdown の見出しとフェンスは 4 つ以上の字下げで字下げのコードになる）
+/// 行の頭の空白が 3 つまでなら、それを取り除いた残り（Markdown の見出しとフェンスは 4 つ以上の字下げで字下げの
+/// コードになる）
 fn unindented(line: &str) -> Option<&str> {
     let body = line.trim_start_matches(' ');
     (line.len() - body.len() <= 3).then_some(body)
 }
 
-/// 行が `##` の ATX 見出しなら、その名前の部分（`##` の後の空白かタブと、閉じの `#` の並びを外す）
+/// 行が `##` の ATX 見出しなら、その名前の部分（`##` の後の空白かタブと、閉じの `#` の並びを取り除く）
 fn heading_title(line: &str) -> Option<&str> {
     let rest = unindented(line)?.strip_prefix("##")?;
     if !rest.starts_with([' ', '\t']) {
@@ -92,7 +93,7 @@ fn heading_title(line: &str) -> Option<&str> {
 }
 
 /// `## ` の見出しの、行の位置と名前の部分。コードブロック（` か ~ を 3 つ以上並べたフェンスの間）の中の行は数えない。
-/// 閉じないフェンスは後ろの全部を中身にして、欄の無い報告を見えなくするので、閉じないフェンスの開きの行をフェンスと
+/// 閉じないフェンスは後ろの全部を内容にして、欄の無い報告を見えなくするので、閉じないフェンスの開きの行をフェンスと
 /// 見なさずに数え直す（閉じたコードブロックの引用は引用のまま）
 fn section_titles<'a>(lines: &[&'a str]) -> Vec<(usize, &'a str)> {
     let mut not_fences: Vec<usize> = Vec::new();

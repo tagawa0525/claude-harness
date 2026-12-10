@@ -20,7 +20,7 @@ pub fn path_from_bytes(bytes: &[u8]) -> PathBuf {
 /// 今の作業ツリーの直下
 pub fn toplevel() -> Result<PathBuf, String> {
     let top = git(Path::new("."), &["rev-parse", "--show-toplevel"])?;
-    // git が足す改行だけを外す（ディレクトリ名の末尾の空白は名前の一部）
+    // git が追加する改行だけを取り除く（ディレクトリ名の末尾の空白は名前の一部）
     Ok(path_from_bytes(top.strip_suffix(b"\n").unwrap_or(&top)))
 }
 

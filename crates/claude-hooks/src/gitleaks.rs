@@ -1,4 +1,4 @@
-//! gitleaks でコミットに入る中身を検査する（ADR-0015）。PreToolUse の block-secret-commit と、グローバルの git hook の
+//! gitleaks でコミットに入る内容を検査する（ADR-0015）。PreToolUse の block-secret-commit と、グローバルの git hook の
 //! scan-secrets（crate::git_hook）が使う。検出そのものと除外（`gitleaks:allow`、.gitleaksignore、.gitleaks.toml）は
 //! gitleaks に委ね、値は出させない（--redact）
 
@@ -104,8 +104,8 @@ pub fn scan(bin: &str, dir: &Path, mode: &str) -> Scan {
     }
 }
 
-/// 標準エラーの行（色を外したもの）。gitleaks は、中の git diff が標準エラーに何か出すと、警告でも（`* text=auto` の
-/// 下の CRLF のファイルの「CRLF will be replaced by LF」など）ERR の行と stderr is not empty を出し、差分を読むのを
+/// 標準エラーの行（色を取り除いたもの）。gitleaks は、中の git diff が標準エラーに何か出すと、警告でも（`* text=auto`
+/// の下の CRLF のファイルの「CRLF will be replaced by LF」など）ERR の行と stderr is not empty を出し、差分を読むのを
 /// やめて 0 と空の一覧を返す（gitleaks 8.30.1 で、同じトークンが LF の差分では見つかり、CRLF の警告の出る差分では
 /// 見つからないことを確かめた）。どの行も、検査できなかったしるしとして扱う
 fn stderr_errors(stderr: &str) -> Vec<String> {
@@ -117,7 +117,7 @@ fn stderr_errors(stderr: &str) -> Vec<String> {
         .collect()
 }
 
-/// 端末の色の符号（ESC [ … m）を外す
+/// 端末の色の符号（ESC [ … m）を取り除く
 fn strip_colors(text: &str) -> String {
     static COLOR: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new("\x1b\\[[0-9;]*m").expect("正規表現は正しい")

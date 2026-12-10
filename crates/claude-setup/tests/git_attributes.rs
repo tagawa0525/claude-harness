@@ -1,11 +1,12 @@
 //! `claude-setup git-attributes --from <ファイル>` が、git が既定で読むグローバルの attributes の場所にそのファイルを置き、
-//! 利用者の attributes（ファイルと core.attributesFile）を奪わないことを確かめる（ADR-0105。Linux は git-attributes.nix が置く）。
+//! ユーザーの attributes（ファイルと core.attributesFile）を奪わないことを確かめる（ADR-0105。Linux は git-attributes.nix が
+//! 置く）。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// 配る中身の形（本物の config/git/attributes は crate の外にあり、Nix のビルドの中では読めないので、同じ形をここに書く）
+/// 配布する内容の形（本物の config/git/attributes は crate の外にあり、Nix のビルドの中では読めないので、同じ形をここに書く）
 const SOURCE: &str =
     "# claude-harness が置く\n* text=auto eol=lf\n*.bat text eol=crlf\n*.cmd text eol=crlf\n";
 
@@ -44,7 +45,7 @@ impl Home {
         self.0.join(".config").join("git").join("attributes")
     }
 
-    /// 利用者の git の設定と環境を見せない command。env は足す環境変数
+    /// ユーザーの git の設定と環境を見せない command。env は追加する環境変数
     fn command(&self, program: &str, env: &[(&str, &Path)]) -> Command {
         let mut cmd = Command::new(program);
         for (key, _) in std::env::vars_os() {
@@ -138,7 +139,7 @@ fn running_twice_keeps_the_same_file() {
 
 #[test]
 fn an_older_harness_file_is_updated() {
-    // 1 行目が配る中身と同じファイルは、ハーネスが前に置いたもの
+    // 1 行目が配布する内容と同じファイルは、ハーネスが前に置いたもの
     let home = Home::new();
     std::fs::create_dir_all(home.attributes().parent().unwrap()).unwrap();
     std::fs::write(home.attributes(), "# claude-harness が置く\n* text=auto\n").unwrap();
@@ -169,7 +170,7 @@ fn a_users_own_attributes_file_is_not_replaced() {
 #[cfg(unix)]
 #[test]
 fn an_attributes_symlink_is_left_to_its_owner() {
-    // 中身がハーネスのものでも、リンクの先は持ち主（home-manager など）が管理する
+    // 内容がハーネスのものでも、リンクの先は所有者（home-manager など）が管理する
     let home = Home::new();
     std::fs::create_dir_all(home.attributes().parent().unwrap()).unwrap();
     let target = home.0.join("store-attributes");
@@ -315,7 +316,7 @@ fn a_global_attributes_file_spelled_with_another_case_is_the_same_place_on_windo
 
 #[test]
 fn the_same_content_is_left_untouched() {
-    // 中身が同じなら書き直さない（読むだけの属性も、更新の時刻も変えない）
+    // 内容が同じなら書き直さない（読むだけの属性も、更新の時刻も変えない）
     let home = Home::new();
     assert!(home.run().status.success());
     let mut perms = std::fs::metadata(home.attributes()).unwrap().permissions();

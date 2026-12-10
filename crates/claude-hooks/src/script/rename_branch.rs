@@ -91,7 +91,7 @@ fn rename(new: &str, remote_ok: bool) -> Result<(), i32> {
         return Err(2);
     }
     if has_remote && crate::git::has_github_remote(here) {
-        // 見つけたパスで起動する（Windows の .cmd の shim も。Command は拡張子の無い名前に .exe しか足さない）
+        // 見つけたパスで起動する（Windows の .cmd の shim も。Command は拡張子の無い名前に .exe しか追加しない）
         let gh = crate::staged_checks::find_on_path("gh").unwrap_or_else(|| "gh".into());
         let out = match Command::new(gh)
             .args(["pr", "view", &old, "--json", "state", "--jq", ".state"])

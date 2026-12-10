@@ -290,7 +290,7 @@ fn report_memory(
     };
     let has_ref = has_commit(&home, BACKUP_REF, true)?;
     let prefix = format!("{rel}/");
-    // 退避の中身にこのディレクトリがあるか（退避を始める前の区間を、メモリの無いプロジェクトと見分ける）。
+    // 退避の内容にこのディレクトリがあるか（退避を始める前の区間を、メモリの無いプロジェクトと見分ける）。
     // 読めなければ無いと数える（sh の `[[ -n "$(…)" ]]` は失敗で止まらない）
     let in_backup = has_ref
         && Command::new("git")

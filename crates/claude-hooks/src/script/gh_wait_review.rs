@@ -9,7 +9,7 @@
 //! に応答する copilot-swe-agent はコメントを返すだけでレビューを提出しない）。
 //!
 //! 待つ間隔（秒）は GH_WAIT_INTERVALS、要求の記録を待つ間隔は GH_WAIT_REQUEST_INTERVALS で上書きできる（テスト用）。
-//! メッセージは標準出力に出す（sh の版と同じ）。
+//! メッセージは標準出力に出す（sh の実装と同じ）。
 //!
 //! 時間切れのときは、判断の材料に `COPILOT_CHECK: <head> <名前>=<結論>, … | <head> none | unknown`（head の Copilot の
 //! チェック）と `UNRESOLVED: <n> | unknown`（未解決スレッドの数）を出す。

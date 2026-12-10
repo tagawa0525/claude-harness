@@ -49,7 +49,7 @@ impl FakeGh {
         self.run_calls_with_env(script, args, calls, &[])
     }
 
-    /// [`FakeGh::run_calls`] と同じだが、スクリプトに env の環境変数を足して起動する
+    /// [`FakeGh::run_calls`] と同じだが、スクリプトに env の環境変数を追加して起動する
     pub fn run_calls_with_env(
         &self,
         script: &str,

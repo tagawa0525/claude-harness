@@ -9,18 +9,18 @@
 //!   見つけられず、「指摘なし」と同じ形の空の結果が返る。none はどこにもチェックアウトされていない
 //! - `FILES: <変更ファイルの数>`
 //! - `LEVEL: low | medium | high`: 差分のどのファイルも下の「文書」なら low。文書のほかが設定のファイル（`is_settings`）
-//!   だけで、その足した行と消した行が合わせて `SMALL_SETTINGS_LINES` 以下なら medium。ほかは high。指摘の上限が高いと
+//!   だけで、その追加した行と消した行が合わせて `SMALL_SETTINGS_LINES` 以下なら medium。ほかは high。指摘の上限が高いと
 //!   文書の周ごとに 8〜10 件が出て、指摘の数が収束の目安にならない（ADR-0066）
 //! - `NEXT: /code-review <LEVEL> <WORKTREE>（…）`: 回す 1 行。WORKTREE が none なら対象を `<PR の URL>` にし、PR が無い
 //!   ときの取り出し方を添える
 //!
 //! 「文書」は、凍結せずマージの後も直せるので、周を重ねて取り切るより後で直す方が安いもの:
 //! - docs/ の下の、ADR（docs/adr/NNNN-*.md）でない .md（issue、計画、説明の文書）
-//! - 規則の文書: どこかの .claude/ の下か、リポジトリの先頭の claude/（ハーネスが配る元）の下の .md（スキルの文書、
+//! - 規則の文書: どこかの .claude/ の下か、リポジトリの先頭の claude/（ハーネスの配布元）の下の .md（スキルの文書、
 //!   hook の一覧）と、どこにある CLAUDE.md と SKILL.md も
 //!   （check-merge-review の is_plain_document が挙動に数える文書と同じ）
 //! - 既存の ADR の「## 変更」の節より後だけを変えるもの（凍結する節やフロントマターを変えるもの、新しい ADR、消す ADR、
-//!   「## 変更」の節を足す ADR は入らない）
+//!   「## 変更」の節を追加する ADR は入らない）
 //!
 //! docs/ の外の .md（検証の記録の数値など）とスキルの中のスクリプトは文書に数えない。移動は前のパスも数える
 //! （--no-renames。src/ から docs/ への移動は、コードを消す変更なので文書だけの変更として扱わない）。docs/ の判定は
@@ -201,12 +201,13 @@ fn is_document(dir: &Path, merge_base: &str, target: &str, path: &str) -> bool {
         || name == "SKILL.md"
 }
 
-/// 設定の差分を medium に数える、足した行と消した行の合計の上限。設定の数行（許可の 1 行、.worktreelink の 1 行）を
+/// 設定の差分を medium に数える、追加した行と消した行の合計の上限。設定の数行（許可の 1 行、.worktreelink の 1 行）を
 /// 拾い、構成を組み替える変更は high に残す
 const SMALL_SETTINGS_LINES: usize = 20;
 
-/// ゲートもビルドも変えない設定のファイル: 配る設定（claude-settings.json）、どこかの .claude/ の下の Claude Code の
-/// 設定、worktree が共有する一覧、git の無視の一覧、エディタの設定。拡張子（.json、.yaml、.toml）では見分けない。
+/// ゲートもビルドも変えない設定のファイル: 配布する設定（claude-settings.json）、どこかの .claude/ の下の
+/// Claude Code の設定、worktree が共有する一覧、git の無視の一覧、エディタの設定。拡張子（.json、.yaml、.toml）
+/// では見分けない。
 /// .pre-commit-config.yaml、Cargo.toml、prh.yml、CI の手順のように、ゲートやビルドの挙動を変えるファイルも同じ
 /// 拡張子を持つ。.gitattributes は改行の扱い（`eol=lf`）で Windows の sh の実行を変えるので入れない
 fn is_settings(path: &str) -> bool {
@@ -219,7 +220,7 @@ fn is_settings(path: &str) -> bool {
     }
 }
 
-/// `git diff --numstat` の 1 行（`<足した行>\t<消した行>\t<パス>`）。バイナリの行数（`-`）は None
+/// `git diff --numstat` の 1 行（`<追加した行>\t<消した行>\t<パス>`）。バイナリの行数（`-`）は None
 fn parse_numstat(line: &str) -> Option<(&str, Option<usize>)> {
     let mut cols = line.splitn(3, '\t');
     let (added, deleted, path) = (cols.next()?, cols.next()?, cols.next()?);
@@ -240,7 +241,7 @@ fn change_heading_line(dir: &Path, rev: &str, path: &str) -> Option<usize> {
 }
 
 /// 既存の ADR の変更が「## 変更」の見出しより後だけか。-U0 の hunk の見出し `@@ -a[,b] +c[,d] @@` で見る。行数が 0 の
-/// 側（足すだけ、消すだけ）は「その行の後」を表すので、見出しの行そのものも許す
+/// 側（追加するだけ、消すだけ）は「その行の後」を表すので、見出しの行そのものも許す
 fn adr_change_section_only(dir: &Path, merge_base: &str, target: &str, path: &str) -> bool {
     for rev in [merge_base, target] {
         if git(dir, &["cat-file", "-e", &format!("{rev}:{path}")]).is_none() {
@@ -259,7 +260,7 @@ fn adr_change_section_only(dir: &Path, merge_base: &str, target: &str, path: &st
             "diff",
             "-U0",
             "--no-renames",
-            // 利用者の設定の色や外の diff で、hunk の見出しの形を変えない
+            // ユーザーの設定の色や外の diff で、hunk の見出しの形を変えない
             "--no-color",
             "--no-ext-diff",
             merge_base,

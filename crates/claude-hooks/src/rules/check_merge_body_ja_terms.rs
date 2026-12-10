@@ -12,7 +12,7 @@
 //! 対象は本文を持つ形（`-m` / `--message`、`-F` / `--file`）。本文の無い形（エディタ）は対象外。
 //! commit-msg を呼ばない形（`--ff-only`、`--squash`、`--no-commit`、`--no-verify`、グローバルの core.hooksPath を
 //! 使わないリポジトリ）と、commit-msg が検査しない所（fork、ローカルの commit-msg に置き換わるリポジトリ）も対象外。
-//! 検査を起動できないか、検査に失敗したときは、判定できなかった理由を利用者に見せて通す（ADR-0033。
+//! 検査を起動できないか、検査に失敗したときは、判定できなかった理由をユーザーに見せて通す（ADR-0033。
 //! commit-msg が同じ検査で止める）。エスケープは設けない（メッセージを直せば通る）
 
 use super::check_commit_message::{Verdict, run_check};
@@ -199,7 +199,7 @@ fn has_message(args: &[Arg]) -> bool {
 }
 
 /// 本文に残る -F のファイルの名前（`vars` で展開したもの。決まらないものは除く。`--no-message` はそれまでの -F を
-/// 本文から外す）
+/// 本文から除外する）
 fn body_files(args: &[Arg], vars: &Vars) -> Vec<String> {
     let mut files = Vec::new();
     for (item, value) in items_with_values("merge", args) {
@@ -215,7 +215,7 @@ fn body_files(args: &[Arg], vars: &Vars) -> Vec<String> {
 }
 
 /// `$(cat <<[-]DELIM\n本文\nDELIM\n)` の本文と、区切りをクォートしたか（'EOF'、"EOF"。本文を展開しない）。
-/// `<<-` は行の先頭のタブを外す
+/// `<<-` は行の先頭のタブを取り除く
 fn heredoc_body(text: &str) -> Option<(String, bool)> {
     let rest = text.strip_prefix("$(cat <<")?.strip_suffix(')')?;
     let (dash, rest) = match rest.strip_prefix('-') {
@@ -335,7 +335,7 @@ pub(super) fn split_calls_reason(sub: &str, path: &str, writer: &str) -> String 
 }
 
 /// 本文に使う -F のファイル（書いたままの値。シェルが展開する値を除く）のどれかを、同じコマンドの前段が引数に
-/// 取るかリダイレクトで書くなら、止める文言。前段の後の中身は実行の前に読めない（#489）
+/// 取るかリダイレクトで書くなら、止める文言。前段の後の内容は実行の前に読めない（#489）
 pub(super) fn earlier_writer_reason(
     shell: &Shell,
     cmd: &Cmd,
@@ -364,7 +364,7 @@ pub(super) fn earlier_steps_note(shell: &Shell, cmd: &Cmd, sub: &str) -> String 
     format!(
         "\n拒んだときはコマンド全体が止まるので、同じコマンドの前段（{}）も実行されていません。直した後は、\
          git {sub} だけでなく、前段から実行し直してください（先頭に cd があれば、それも付けて）",
-        // cd を外させない: 担当のスレッドは呼び出しごとに cwd が戻り、cd の無い git は別のリポジトリで走る
+        // cd を取り除かせない: 担当のスレッドは呼び出しごとに cwd が戻り、cd の無い git は別のリポジトリで走る
         names.join("、")
     )
 }
@@ -391,10 +391,10 @@ fn deny_reason(output: &str, earlier: &str) -> String {
 }
 
 /// commit-msg が検査しない所か: git のリポジトリの外（コミットできない）、グローバルの core.hooksPath
-/// （commit-msg の置き場）を使わないリポジトリ、`upstream` リモートのある fork、ローカルの commit-msg に置き換わる
+/// （commit-msg の配置先）を使わないリポジトリ、`upstream` リモートのある fork、ローカルの commit-msg に置き換わる
 /// リポジトリ（commit-msg の git hook の crate::git_hook と同じ判定。ローカルの hook は git::local_hook で探す）
 pub(super) fn commit_msg_skips(dir: &Path, global_hooks: Option<String>) -> bool {
-    // リポジトリの外の `git config --get` はグローバルの値を返すので、置き場の比較より先に見る
+    // リポジトリの外の `git config --get` はグローバルの値を返すので、配置先の比較より先に見る
     let Some(common) = git::git(
         dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -751,8 +751,8 @@ exit 0
         assert!(r.contains("誤語 => 正語"), "{r}");
     }
 
-    /// 本文を読まずに終わる検査（辞書が無い、使い方の誤り、版の違い）でも、検査の出した理由を残す。管の容量を超える
-    /// 本文で、書き込みが必ず閉じた管に当たるようにする
+    /// 本文を読まずに終わる検査（辞書が無い、使い方の誤り、バージョンの違い）でも、検査の出した理由を残す。管の容量を
+    /// 超える本文で、書き込みが必ず閉じた管に当たるようにする
     #[cfg(unix)]
     #[test]
     fn keeps_the_reason_of_a_check_that_ends_before_reading_the_message() {
@@ -805,7 +805,7 @@ exit 0
     #[cfg(unix)]
     #[test]
     fn denies_message_file_written_earlier_without_reading_it() {
-        // 前段が書いた後の中身は実行の前に読めないので、書く前の中身（ここでは崩れた語）では判定しない
+        // 前段が書いた後の内容は実行の前に読めないので、書く前の内容（ここでは崩れた語）では判定しない
         for prefix in [
             "sed -i 's/誤語/正語/' msg.txt && ",
             "cat > ./msg.txt <<'EOF'\nMerge: a\n\n正語\nEOF\n",
@@ -1008,7 +1008,7 @@ exit 0
             assert!(check(cmd).is_empty(), "{cmd}");
         }
         let r = only_deny(&check("git merge feat/a -m '形違い' -m '誤語'"));
-        // 報告の行の「行:列:」を外した語の組を示す
+        // 報告の行の「行:列:」を取り除いた語の組を示す
         assert!(r.lines().any(|l| l == "  誤語 => 正語"), "{r}");
     }
 

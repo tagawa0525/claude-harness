@@ -156,8 +156,8 @@ fn sh_quote(s: impl std::fmt::Display) -> String {
     format!("'{}'", s.to_string().replace('\'', "'\\''"))
 }
 
-/// git を `dir` で実行し、成功を確かめて標準出力を返す。親の git（hook）から受け継いだ GIT_ で始まる環境変数は外す
-/// （外さないと、hook の中で走るテストの操作が、hook を呼んだ本物のリポジトリに効く）。外した後で、テストに要る
+/// git を `dir` で実行し、成功を確かめて標準出力を返す。親の git（hook）から受け継いだ GIT_ で始まる環境変数は取り除く
+/// （取り除かないと、hook の中で走るテストの操作が、hook を呼んだ本物のリポジトリに効く）。取り除いた後で、テストに要る
 /// 設定だけを GIT_CONFIG_COUNT で渡す
 fn git_in(dir: &Path, args: &[&str]) -> String {
     let mut command = Command::new("git");
@@ -929,7 +929,7 @@ fn check_names_the_dependents_of_a_superseded_adr_without_a_successor() {
     );
 }
 
-/// 確定した ADR の決定と理由を直した topic のブランチで、`item` を「## 変更」に足す（空なら足さない）。
+/// 確定した ADR の決定と理由を直した topic のブランチで、`item` を「## 変更」に追加する（空なら追加しない）。
 fn decision_edited(name: &str, item: &str) -> TempRepo {
     let t = superseded_repo(name);
     t.git(&["switch", "-q", "-c", "topic"]);
@@ -990,7 +990,7 @@ fn check_lets_consequences_and_changes_follow_a_decided_adr_on_main() {
     assert_eq!(stdout(&out), "");
 }
 
-/// topic のブランチで ADR-0001 を足し、その「確認」に `src/impl.sh` を挙げ、実装を足した後、`later` を実行する
+/// topic のブランチで ADR-0001 を追加し、その「確認」に `src/impl.sh` を挙げ、実装を追加した後、`later` を実行する
 fn confirmed_topic(name: &str, later: impl Fn(&TempRepo)) -> TempRepo {
     let t = TempRepo::new(name);
     t.write("src/impl.sh", "echo 1\n");
@@ -1045,7 +1045,7 @@ fn check_keeps_the_stale_confirmation_after_the_adr_is_renumbered() {
 #[test]
 fn check_does_not_count_the_references_renumber_rewrites_as_a_change() {
     let t = confirmed_topic("stale-renumber-refs", |t| {
-        // ブランチで足した行の ADR-0001 の参照は、renumber が付け替える
+        // ブランチで追加した行の ADR-0001 の参照は、renumber が付け替える
         t.write("src/impl.sh", "echo 1\n# ADR-0001\n");
         t.commit_all("fix: impl");
         let a = "docs/adr/0001-use-a.md";
@@ -1216,7 +1216,7 @@ fn check_warns_when_a_decided_adr_is_deleted() {
     );
 }
 
-/// 一部の置き換えの結びを足したときの違反の文（`path` の ADR の `amends` に ADR-`n` を足した）
+/// 一部の置き換えの結びを追加したときの違反の文（`path` の ADR の `amends` に ADR-`n` を追加した）
 fn new_link_error(path: &str, n: u32) -> String {
     format!(
         "{path}: error: `amends` gains ADR-{n:04} since main, but partial changes are no longer \
@@ -1622,7 +1622,7 @@ fn new_issue_reserves_a_number_and_writes_the_title() {
     assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
 }
 
-/// ブランチ topic で ADR-0001（use-b）を足した後、main にも機能より前の ADR-0001（use-a、タグ無し）が入り、
+/// ブランチ topic で ADR-0001（use-b）を追加した後、main にも機能より前の ADR-0001（use-a、タグ無し）が入り、
 /// topic を main の上に rebase したリポジトリ
 fn duplicated_after_rebase(name: &str) -> TempRepo {
     let t = TempRepo::new(name);
@@ -2150,7 +2150,7 @@ fn renumber_skips_symlinks() {
     t.commit_all("docs: link");
     let out = t.run(&["renumber", "1"]);
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
-    // リンクの先は書き換えない（足した行はリンクの blob の行で、先のファイルの行ではない）
+    // リンクの先は書き換えない（追加した行はリンクの blob の行で、先のファイルの行ではない）
     assert_eq!(fs::read_to_string(&outside).unwrap(), "ADR-0001 は a\n");
     assert_eq!(t.git(&["status", "--porcelain"]), "");
 }
@@ -2210,7 +2210,7 @@ fn renumber_reads_added_lines_that_look_like_diff_headers() {
     t.commit_all("docs: plan");
     t.git(&["switch", "-q", "topic"]);
     t.git(&["rebase", "-q", "main"]);
-    // 足した行が `+++ b/...` に見える差分の、後ろの hunk
+    // 追加した行が `+++ b/...` に見える差分の、後ろの hunk
     t.write(
         "plans/p.md",
         "++ b/other.md\na\nb\nc\nd\ne\nf\ng\nh\nADR-0001 の計画\n",
@@ -2259,7 +2259,7 @@ fn renumber_without_a_collision_keeps_the_old_reservation() {
 #[test]
 fn new_fetches_before_choosing_where_to_put_the_tag() {
     let t = TempRepo::with_remote("unfetched");
-    // origin を足しただけで、まだ何も fetch していない clone
+    // origin を追加しただけで、まだ何も fetch していない clone
     let fresh = TempRepo::new("unfetched-fresh");
     let bare = t.root.join("remote.git");
     fresh.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
@@ -2420,7 +2420,7 @@ fn new_tells_how_to_publish_the_default_branch_when_origin_has_none() {
 #[test]
 fn sessions_in_one_clone_do_not_share_a_number_while_one_is_pushing() {
     let t = TempRepo::with_remote("same-clone");
-    // 先のセッションの push を、入ったことをファイルで知らせてから遅らせる git
+    // 先のセッションの push を、入ったことをファイルで通知してから遅らせる git
     let pushing = t.root.join("pushing");
     let bin = t.root.join("bin");
     fake_git(
@@ -2685,7 +2685,7 @@ fn new_falls_back_to_main_when_the_remote_head_dangles() {
         &t.root.join("remote.git"),
         &["symbolic-ref", "HEAD", "refs/heads/gone"],
     );
-    // origin を足しただけで、まだ何も fetch していない clone
+    // origin を追加しただけで、まだ何も fetch していない clone
     let fresh = TempRepo::new("remote-head-fresh");
     let bare = t.root.join("remote.git");
     fresh.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
@@ -2843,7 +2843,7 @@ fn renumber_without_a_common_ancestor_stops_when_a_mentioning_file_cannot_be_rea
     t.git(&["checkout", "-q", "--orphan", "lone"]);
     t.run(&["new", "use-a", "a を使う"]);
     t.write("notes.md", "ADR-0001 を見る\n");
-    // index より十分前の更新時刻で入れ、git が中身を読み直さずに（racy-git の確認なしに）変更なしと判断できるようにする
+    // index より十分前の更新時刻で入れ、git が内容を読み直さずに（racy-git の確認なしに）変更なしと判断できるようにする
     let notes = t.dir.join("notes.md");
     fs::File::options()
         .write(true)
@@ -2944,7 +2944,7 @@ fn index_completes_the_bundle_and_check_then_passes() {
         "docs/windows.md",
         "---\ntype: Guide\ntitle: Windows\ndescription: 入れ方\n---\n",
     );
-    // new も索引を足すので、index の確かめには ADR を手で書く
+    // new も索引を追加するので、index の確かめには ADR を手で書く
     t.write(
         "docs/adr/0001-use-foo.md",
         &design_records::template(1, "foo を使う", &today()),
@@ -3090,7 +3090,7 @@ fn new_in_a_bundle_leaves_untracked_drafts_out_of_the_index() {
         t.read("docs/index.md")
     );
     assert_eq!(t.read("docs/drafts/index.md"), "# drafts\n");
-    // 続けて作った記録は、先の new が書いた（まだ追跡していない）索引に足す
+    // 続けて作った記録は、先の new が書いた（まだ追跡していない）索引に追加する
     t.run(&["new", "use-bar", "bar を使う"]);
     assert_eq!(
         t.read("docs/adr/index.md"),
@@ -3643,7 +3643,7 @@ fn index_follows_a_changed_or_removed_description_and_keeps_the_rest_of_the_line
 
 #[test]
 fn new_in_a_bundle_leaves_the_descriptions_of_existing_lines_to_index() {
-    // new は記録の行を足すだけにする（ほかの行の修正を、記録のコミットに混ぜない）
+    // new は記録の行を追加するだけにする（ほかの行の修正を、記録のコミットに混ぜない）
     let t = TempRepo::new("okf-new-description");
     t.write("docs/index.md", &format!("{OKF_ROOT_INDEX}\n* [g](g.md)\n"));
     t.write(

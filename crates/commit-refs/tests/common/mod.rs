@@ -29,7 +29,7 @@ impl TempRepo {
         fs::create_dir(&dir).unwrap();
         let repo = TempRepo { dir };
         repo.git(&["init", "-q", "-b", "main"]);
-        // 利用者の改行の設定（Git for Windows の既定の core.autocrlf=true）で、作業ツリーのファイルが CRLF に
+        // ユーザーの改行の設定（Git for Windows の既定の core.autocrlf=true）で、作業ツリーのファイルが CRLF に
         // ならないように（期待値は LF で書く）
         repo.git(&["config", "core.autocrlf", "false"]);
         let hooks = repo.dir.join(".git/capture-hooks");
@@ -46,13 +46,13 @@ impl TempRepo {
         repo
     }
 
-    /// git を実行し、成功を確かめて標準出力を返す。親の git（hook）から受け継いだ GIT_ で始まる環境変数は外す
-    /// （外さないと、hook の中で走るテストの操作が、hook を呼んだ本物のリポジトリに効く）
+    /// git を実行し、成功を確かめて標準出力を返す。親の git（hook）から受け継いだ GIT_ で始まる環境変数は取り除く
+    /// （取り除かないと、hook の中で走るテストの操作が、hook を呼んだ本物のリポジトリに効く）
     pub fn git(&self, args: &[&str]) -> String {
         self.git_env(&[], args)
     }
 
-    /// 環境変数 `env` を足して git を実行する（日時を決めてコミットするときなど）
+    /// 環境変数 `env` を追加して git を実行する（日時を決めてコミットするときなど）
     pub fn git_env(&self, env: &[(&str, &str)], args: &[&str]) -> String {
         let hooks = self.dir.join(".git/capture-hooks");
         let mut command = Command::new("git");
@@ -103,7 +103,7 @@ impl TempRepo {
         self.git(&["commit", "-q", "-m", message]);
     }
 
-    /// ファイルに 1 行足してコミットする
+    /// ファイルに 1 行追加してコミットする
     pub fn record(&self, path: &str, line: &str) {
         let mut text = fs::read_to_string(self.path(path)).unwrap_or_default();
         text.push_str(line);

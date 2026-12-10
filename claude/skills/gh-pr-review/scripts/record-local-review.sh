@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: ローカルの /code-review の結果を、PR の head の記録としてコメントに残すスクリプト。中身は
+# gh-pr-review: ローカルの /code-review の結果を、PR の head の記録としてコメントに残すスクリプト。実装は
 # claude-hooks script record-local-review（Rust にして Windows でも動かす。記録の形は、読むマージの hook の
 # pre_merge_check.rs の local_review_mark が決める）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは
 # 残して呼ぶ

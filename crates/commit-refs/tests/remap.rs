@@ -297,7 +297,7 @@ fn does_not_write_through_tracked_symlinks() {
     assert!(stdout(&out).contains("REFS: 1\n"), "{}", stdout(&out));
 }
 
-/// core.symlinks=false の取り出しでは、symlink が行き先の文字を中身に持つ普通のファイルになる
+/// core.symlinks=false の取り出しでは、symlink が行き先の文字を内容に持つ普通のファイルになる
 #[test]
 fn skips_index_symlinks_checked_out_as_regular_files() {
     let t = TempRepo::new("symlink-config");

@@ -37,10 +37,10 @@
 //!
 //! squeue の無いホスト（Slurm の入っていない Windows の PC など）では、ssh で r995 の同じスクリプトを呼び、出力と
 //! 終了コードをそのまま返す。待ち行列を読むだけなので、どのホストから読んでも同じ一覧になる。一覧の後には、Slurm の
-//! コマンドを ssh で r995 で実行する NOTE: を足す（--order の番号の列には足さない）。ssh が r995 に届かなければ（255）
-//! ERROR: を、r995 の側が失敗すれば r995 で起きたことの NOTE: を、標準エラーに足す。ssh も無いときと、ssh で呼ばれた
-//! r995 の側（SLURM_QUEUE_NO_SSH=1。非対話の ssh の PATH に squeue が無いと、自分を呼び続ける）では、squeue の無いことを
-//! 127 で返す。
+//! コマンドを ssh で r995 で実行する NOTE: を追加する（--order の番号の列には追加しない）。ssh が r995 に届かなければ
+//! （255）ERROR: を、r995 の側が失敗すれば r995 で起きたことの NOTE: を、標準エラーに追加する。ssh も無いときと、
+//! ssh で呼ばれた r995 の側（SLURM_QUEUE_NO_SSH=1。非対話の ssh の PATH に squeue が無いと、自分を呼び続ける）では、
+//! squeue の無いことを 127 で返す。
 
 use super::slurm::{self, Partition, Phase, QueueError, QueuedJob};
 use super::slurm_class;
@@ -91,8 +91,9 @@ pub fn main(args: &[String]) -> i32 {
 /// BatchMode は、鍵の無いときに、スキルの読み込みでパスワードの入力を待って止まらないため。-n は、呼び出し元の標準入力を
 /// 読まないため。ServerAlive は、止まった接続を待ち続けないため（ConnectTimeout は接続までしか見ない）。パスは ~ でなく
 /// $HOME で書く: Git for Windows の ssh（MSYS のプログラム）は、Windows のプロセスから起動されると、引用符で囲まれない
-/// （空白の無い）引数を glob にかけ、~ を手元のホームに展開する（今の引数は空白を含んで囲まれるが、印を外すなどして空白が
-/// 無くなっても壊れないよう、$HOME にしておく。$HOME は glob が展開しないので、r995 の側のシェルが展開する）
+/// （空白の無い）引数を glob にかけ、~ を手元のホームに展開する（今の引数は空白を含んで囲まれるが、
+/// 印を取り除くなどして空白が無くなっても壊れないよう、$HOME にしておく。$HOME は glob が展開しないので、
+/// r995 の側のシェルが展開する）
 fn from_r995(args: &[String], mode: &Mode) -> Option<i32> {
     let remote = [
         "SLURM_QUEUE_NO_SSH=1",
@@ -121,7 +122,7 @@ fn from_r995(args: &[String], mode: &Mode) -> Option<i32> {
         .ok()?;
     let code = crate::child::exit_code(status);
     match code {
-        // --order の標準出力は scontrol top に渡す番号の列なので、知らせは標準エラーに出す
+        // --order の標準出力は scontrol top に渡す番号の列なので、通知は標準エラーに出す
         0 => match mode {
             Mode::List => println!("{NOTE_OVER_SSH}"),
             Mode::Order { .. } => eprintln!("{NOTE_OVER_SSH}"),
@@ -340,7 +341,8 @@ impl<'a> Job<'a> {
     }
 }
 
-/// コメントの先頭の 1 欄と区切りの ` | ` を外す。最初の | の前後が空白でなければ（参照か目的が | を含む）外さない。
+/// コメントの先頭の 1 欄と区切りの ` | ` を取り除く。最初の | の前後が空白でなければ（参照か目的が | を含む）
+/// 取り除かない。
 /// その | を区切りとみなすと、連絡先が欄の分け方によって変わり、slurm-run.sh の外から投げた形の崩れたコメントで
 /// どこまでが連絡先かを決められないため、区切りとみなさずにコメントの残りをそのまま連絡先にする
 fn drop_field(text: &str) -> &str {

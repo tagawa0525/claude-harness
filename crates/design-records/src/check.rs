@@ -1,4 +1,4 @@
-//! ADR の検査。ADR のパスと中身の組を受け取り、違反（error）と注意（warning）をすべて返す。
+//! ADR の検査。ADR のパスと内容の組を受け取り、違反（error）と注意（warning）をすべて返す。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -41,7 +41,7 @@ impl fmt::Display for Finding {
     }
 }
 
-/// `adrs`（docs/adr の直下の .md のパスと中身）の形と、ADR どうしの参照を確かめる。`issues` は docs/issues の
+/// `adrs`（docs/adr の直下の .md のパスと内容）の形と、ADR どうしの参照を確かめる。`issues` は docs/issues の
 /// issue の番号で、`None`（docs/issues の無いリポジトリ）なら `issues` の要素は形だけを見る。`scanned` は置き換え
 /// られた ADR への参照を探すファイル（docs/adr の中のものは見ない）。
 pub fn check(
@@ -175,8 +175,8 @@ fn check_unique(docs: &[Adr], out: &mut Found) {
     unique(Kind::Adr, docs.iter().map(|d| (d.path, d.number)), out);
 }
 
-/// `numbered`（パスと番号）の番号の重複。振り直しのコマンドを添える（renumber は、このブランチで足した側を自分で
-/// 選んで振り直し、コミットまで行う。どちらが足した側かは check からは決めないので、番号だけを渡す形にする）
+/// `numbered`（パスと番号）の番号の重複。振り直しのコマンドを添える（renumber は、このブランチで追加した側を自分で
+/// 選んで振り直し、コミットまで行う。どちらが追加した側かは check からは決めないので、番号だけを渡す形にする）
 fn unique<'a>(kind: Kind, numbered: impl Iterator<Item = (&'a str, u32)>, out: &mut Found) {
     let mut by_number: BTreeMap<u32, Vec<&str>> = BTreeMap::new();
     for (path, number) in numbered {
@@ -274,7 +274,7 @@ pub const ISSUE_SECTIONS: [&str; 2] = ["問題", CHECKLIST_SECTION];
 /// チェックボックスの一覧を求める節。
 const CHECKLIST_SECTION: &str = "完了の条件";
 
-/// `issues`（docs/issues のパスと中身）のうち、フロントマターを持つものの形（`status`、閉じたときの `resolution`、
+/// `issues`（docs/issues のパスと内容）のうち、フロントマターを持つものの形（`status`、閉じたときの `resolution`、
 /// 必須の節）。フロントマターを持たない issue は、別の形で書くリポジトリのものとして見ない（ADR-0018）。形の違いは、
 /// 既にある issue を止めないよう注意（warning）にする。
 pub fn check_issue_format(issues: &BTreeMap<String, String>) -> Vec<Finding> {
@@ -363,7 +363,7 @@ pub fn check_issue_format(issues: &BTreeMap<String, String>) -> Vec<Finding> {
 /// 閉じるときにだけ書くキー（開いている issue には無い）。
 const CLOSING_KEYS: [&str; 4] = ["resolution", "resolved-by", "duplicate-of", "closed"];
 
-/// `issues`（docs/issues のパスと中身）のうち、フロントマターを持つものの関係: 開いている issue の閉じるときのキー、
+/// `issues`（docs/issues のパスと内容）のうち、フロントマターを持つものの関係: 開いている issue の閉じるときのキー、
 /// duplicate の `duplicate-of`、`blocked-by` と `duplicate-of` の相手の存在、開いている相手に塞がれたまま閉じた issue、
 /// ADR の名前の形の `resolved-by` と `ADR-NNNN` の `resolution` の相手（`adr_paths` は追跡している ADR のパス）。
 /// `resolved-by` と `resolution` のコミットの hash は rebase で変わり、探すと正しい記録を誤って示すので見ない。形の違いと同じく注意にする。
@@ -1020,10 +1020,11 @@ pub fn body_changed(old: &str, new: &str) -> bool {
     body(old) != body(new)
 }
 
-/// `new` の `amends` にあって `old`（分岐点の版。分岐点に無い ADR は `None`）に無い ADR の番号。読めないフロントマターは
-/// 結びが無いものとして読む（形の違反は [`check`] が示す）。`amended-by` は見ない: 結びを始めるのは `amends` の側で、
-/// `amends` の無い `amended-by` は [`check`] が違反にする。分岐点で決める前の status だった ADR の `amends` を確定した
-/// ときは、相手に `amended-by` を足す必要があり、それを止めると確定できなくなる。
+/// `new` の `amends` にあって `old`（分岐点のバージョン。分岐点に無い ADR は `None`）に無い ADR の番号。
+/// 読めないフロントマターは結びが無いものとして読む（形の違反は [`check`] が示す）。`amended-by` は見ない:
+/// 結びを始めるのは `amends` の側で、`amends` の無い `amended-by` は [`check`] が違反にする。分岐点で決める前の
+/// status だった ADR の `amends` を確定したときは、相手に `amended-by` を追加する必要があり、
+/// それを止めると確定できなくなる。
 pub fn added_amends(old: Option<&str>, new: &str) -> Vec<u32> {
     let amends = |text: &str| -> BTreeSet<u32> {
         parse_front_matter(text)
@@ -1041,7 +1042,7 @@ pub fn added_amends(old: Option<&str>, new: &str) -> Vec<u32> {
         .collect()
 }
 
-/// 「## 変更」の節の項（`- ` で始まる行）。決定の一部の変更を 1 項ずつ書き足す（ADR-0067）。
+/// 「## 変更」の節の項（`- ` で始まる行）。決定の一部の変更を 1 項ずつ追記する（ADR-0067）。
 fn change_items(text: &str) -> BTreeSet<&str> {
     section_lines(text, &["変更"])
         .into_iter()
@@ -1110,12 +1111,13 @@ pub fn confirmation_paths(text: &str) -> Vec<String> {
 
 const CONFIRMATION_TITLES: [&str; 2] = ["確認", "Confirmation"];
 
-/// ADR `adr`（`tip` でのパス。中身は `text`）の「確認」の節に挙げたファイルのうち、`range` で ADR を最後に見直した
-/// コミットより後に、`tip` までに変わったもの（挙げた順）。実装を直したのに ADR が前の版のままになる食い違いを示す（#53）。
-/// design-records check と git-merge-state が同じ判定を使う。
+/// ADR `adr`（`tip` でのパス。内容は `text`）の「確認」の節に挙げたファイルのうち、`range` で ADR を最後に見直した
+/// コミットより後に、`tip` までに変わったもの（挙げた順）。実装を直したのに ADR が前のバージョンのままになる
+/// 食い違いを示す（#53）。design-records check と git-merge-state が同じ判定を使う。
 ///
 /// - `git` は git を引数で実行し、標準出力を返す。`log.showSignature` は切る（署名の検証の行が hash の行に混ざる）
-/// - renumber のコミット（[`is_renumber_subject`]）は、見直しとしても実装の変更としても数えない。改名の前の版も辿る
+/// - renumber のコミット（[`is_renumber_subject`]）は、見直しとしても実装の変更としても数えない。
+///   改名の前のバージョンも辿る
 /// - `excluded`（既定ブランチ）から入った変更は、このブランチが実装を直したのではないので数えない
 /// - ADR と、`tip` のファイル（blob。`is_file`）でないもの（ディレクトリ、サブモジュール、コマンド、外のパス）は見ない
 pub fn stale_confirmations<E>(
@@ -1192,7 +1194,7 @@ fn is_path_like(span: &str) -> bool {
         && (span.contains('/') || name.trim_start_matches('.').contains('.'))
 }
 
-/// 決定と理由が `old`（分岐点の版）から変わったのに、`new` の「## 変更」に `old` に無い項が足されていないか。
+/// 決定と理由が `old`（分岐点のバージョン）から変わったのに、`new` の「## 変更」に `old` に無い項が追加されていないか。
 /// 誤字の修正など、決定の意味を変えない修正にも当たる（機械では区別できない）ので、注意に使う。項の形（日付、引用、理由）は
 /// 見ない（#65。形の検査は書き方の揺れで誤検出が多く、レビューで見る）。
 pub fn decision_changed_without_change_item(old: &str, new: &str) -> bool {
@@ -1207,8 +1209,8 @@ pub fn decision_changed_without_change_item(old: &str, new: &str) -> bool {
 /// 確定した後も直してよいフロントマターのキー（[`AMENDABLE_KEYS`]）を除いたフロントマターと、表題、必須の節
 /// （[`REQUIRED_SECTIONS`]）と決めた時点の文脈の節（[`DECIDED_CONTEXT_SECTIONS`]）の行。推奨の節（[`RECOMMENDED_SECTIONS`]。帰結と確認）は、決定と理由の下の 3 段目に
 /// あっても今の事実を書く節なので除く。補足、決定の変更を書き留める節、ほかの 2 段目の節も除く。末尾の空行は除く
-/// （節を足す前の空行は本文の変更ではない）。見出しはコードブロックの外で探す。コードブロックが閉じていなければ、全文で
-/// 比べる（その違反は check が示す）。
+/// （節を追加する前の空行は本文の変更ではない）。見出しはコードブロックの外で探す。コードブロックが閉じていなければ、
+/// 全文で比べる（その違反は check が示す）。
 fn body(text: &str) -> Vec<&str> {
     let Ok(outside) = markdown_lines(text) else {
         return text.lines().collect();
@@ -1737,7 +1739,7 @@ mod tests {
         );
     }
 
-    /// `adr` のフロントマターの末尾に `extra` の行を足した組
+    /// `adr` のフロントマターの末尾に `extra` の行を追加した組
     fn with_front(adr: Adr, extra: &str) -> (String, String) {
         let text = adr
             .text()
@@ -2057,7 +2059,7 @@ mod tests {
 
     #[test]
     fn adding_amends_and_amended_by_keeps_the_body() {
-        // 一部の置き換えは、確定した後に両方の ADR に書き足す
+        // 一部の置き換えは、確定した後に両方の ADR に追記する
         let new = BODY.replace(
             "date: 2026-10-01\n",
             "date: 2026-10-01\namends: [ADR-0002]\namended-by: [ADR-0003, ADR-0004]\n",
@@ -2169,7 +2171,7 @@ mod tests {
 
     #[test]
     fn adding_issues_keeps_the_body() {
-        // 帰結に書いた残りの issue は、確定した後もフロントマターの issues に足す
+        // 帰結に書いた残りの issue は、確定した後もフロントマターの issues に追加する
         let old = SECTIONS.replace("date: 2026-10-01\n", "date: 2026-10-01\nissues: [\"#1\"]\n");
         assert!(!body_changed(
             &old,
@@ -2195,7 +2197,7 @@ mod tests {
             SECTIONS,
             &(edited.clone() + item)
         ));
-        // 項が既にあるだけでは足したことにならない
+        // 項が既にあるだけでは追加したことにならない
         let old = SECTIONS.to_string() + item;
         assert!(decision_changed_without_change_item(
             &old,

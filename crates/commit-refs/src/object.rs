@@ -1,5 +1,6 @@
-//! git のオブジェクトの読み方（`git cat-file --batch`）と、コミットとタグのオブジェクトの分け方とタグの署名の外し方。
-//! rewrite-history の照合が使う。Rust に移す history-rewrite の照合も同じ関数を呼べるよう、ライブラリに置く（ADR-0088）
+//! git のオブジェクトの読み方（`git cat-file --batch`）と、コミットとタグのオブジェクトの分け方と、タグの署名の
+//! 取り除き方。rewrite-history の照合が使う。Rust に移す history-rewrite の照合も同じ関数を呼べるよう、ライブラリに
+//! 置く（ADR-0088）
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -18,7 +19,7 @@ impl CatFile {
     }
 
     /// 別のリポジトリのオブジェクトも読む（`GIT_ALTERNATE_OBJECT_DIRECTORIES` に objects を渡す。照合は書き換える前の
-    /// オブジェクトをミラーから読み、書き換えたリポジトリに ref を足さない）
+    /// オブジェクトをミラーから読み、書き換えたリポジトリに ref を追加しない）
     pub fn with_alternate(top: &Path, objects: &Path) -> Result<Self, String> {
         Self::spawn(
             Command::new("git")
@@ -111,8 +112,8 @@ pub fn values(headers: &[Header], key: &[u8]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// タグの本文の末尾の署名を外す。git の parse_signed_buffer と同じく、署名の開始マーカーで始まる行のうち最後の
-/// 行から後を署名とする。中身を変えると署名は合わないので、fast-export の --signed-tags=strip と同じく外す
+/// タグの本文の末尾の署名を取り除く。git の parse_signed_buffer と同じく、署名の開始マーカーで始まる行のうち最後の
+/// 行から後を署名とする。内容を変えると署名は合わないので、fast-export の --signed-tags=strip と同じく取り除く
 pub fn strip_signature(message: &[u8]) -> &[u8] {
     // git の gpg-interface.c の sigs[] にある印
     const MARKERS: [&[u8]; 4] = [

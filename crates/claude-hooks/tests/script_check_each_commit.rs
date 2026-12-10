@@ -3,7 +3,7 @@
 //! 確かめる（ADR-0101。`~/.claude/scripts/check-each-commit.sh` が呼ぶ）。引数の読み方と、起動できなかったコマンドの
 //! 終了コードは src/script/check_each_commit.rs の単体のテストが確かめる。
 //!
-//! 検査のコマンドに sh を使うテスト（作業ツリーの中身で結果が変わる、書き込み不可のファイルを残す、失敗する git を
+//! 検査のコマンドに sh を使うテスト（作業ツリーの内容で結果が変わる、書き込み不可のファイルを残す、失敗する git を
 //! 置く、シグナルを送る）は Unix でだけ確かめる。Windows では、偽のコマンド（examples/fake_tool.rs）で流れを確かめる
 
 mod common;
@@ -14,7 +14,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Repo {
-    /// テストの置き場（リポジトリ、一時のディレクトリの親、記録のファイル）
+    /// テストの配置先（リポジトリ、一時のディレクトリの親、記録のファイル）
     root: PathBuf,
 }
 
@@ -37,7 +37,7 @@ fn make_writable(path: &Path) {
     let _ = path;
 }
 
-/// git の呼び出しに、利用者の設定（グローバルの git hook など）を読ませない
+/// git の呼び出しに、ユーザーの設定（グローバルの git hook など）を読ませない
 fn isolate<'a>(cmd: &'a mut Command, root: &Path) -> &'a mut Command {
     forget_git_env(cmd)
         .env("GIT_CONFIG_GLOBAL", root.join("no-global-config"))
@@ -106,7 +106,7 @@ impl Repo {
         self.git(&["commit", "-q", "-m", msg]);
     }
 
-    /// 一時のディレクトリの親をテストの置き場の tmp にして起動する
+    /// 一時のディレクトリの親をテストの配置先の tmp にして起動する
     fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_claude-hooks"));
         isolate(&mut cmd, &self.root)
@@ -278,7 +278,7 @@ fn a_temporary_directory_that_cannot_be_made_ends_with_3() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(3), "{}", stderr(&out));
-    // 作れなかった理由（OS の文）も出す。Windows の置き場は std::env::temp_dir が決め、末尾に \ を付ける
+    // 作れなかった理由（OS の文）も出す。Windows の一時のディレクトリは std::env::temp_dir が決め、末尾に \ を付ける
     let reason = std::fs::create_dir(missing.join("x")).unwrap_err();
     let root = format!(
         "{}{}",

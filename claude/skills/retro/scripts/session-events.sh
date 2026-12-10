@@ -1,5 +1,5 @@
 #!/bin/sh
-# session-events.sh — Claude Code の会話の記録から、振り返りの手がかり（拒否、失敗、ユーザーの発言）を集める。中身は
+# session-events.sh — Claude Code の会話の記録から、振り返りの手がかり（拒否、失敗、ユーザーの発言）を集める。実装は
 # claude-hooks script session-events（Rust にして Windows でも jq なしで動かす）
 #
 # Usage: session-events.sh [--since <日時>] [--until <日時>] [TRANSCRIPT]

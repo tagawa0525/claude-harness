@@ -64,7 +64,7 @@ pub fn body(source: &Path, workdir: &Path, words: &Words) -> Result<String, Stop
         out.push_str("- 追加の規則: なし\n");
     }
     for path in &words.extra_rules {
-        // 追加の規則は 1 回限りの一時のファイルのことが多いので、消えても分かるよう中身をコピーする
+        // 追加の規則は 1 回限りの一時のファイルのことが多いので、消えても分かるよう内容をコピーする
         let rules = std::fs::read_to_string(path)
             .map_err(|e| Stop(format!("{}: 読めない: {e}", path.display())))?;
         out.push_str(&format!(
@@ -84,7 +84,7 @@ pub fn body(source: &Path, workdir: &Path, words: &Words) -> Result<String, Stop
     Ok(out)
 }
 
-/// 今日の日付（YYYY-MM-DD）。git の committer の時刻と時差（`git var GIT_COMMITTER_IDENT`）で、利用者の暦の日にする。
+/// 今日の日付（YYYY-MM-DD）。git の committer の時刻と時差（`git var GIT_COMMITTER_IDENT`）で、ユーザーの暦の日にする。
 /// committer を引けなければ、UTC の日付に「（UTC）」を添える
 fn today(repo: &Path) -> String {
     let ident = git(repo, &["var", "GIT_COMMITTER_IDENT"])

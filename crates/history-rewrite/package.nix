@@ -40,7 +40,7 @@ rustPlatform.buildRustPackage {
   ];
   # sandbox に無い git の全体設定を環境の側から渡す（lib/git-check-config.nix）
   inherit (gitCheckConfig) preCheck;
-  # 呼ぶ git と commit-refs は、利用者の PATH（無いか古い版）に左右されないよう store のものを先に置く（cargo install する
+  # 呼ぶ git と commit-refs は、ユーザーの PATH（無いか古いバージョン）に左右されないよう store のものを先に置く（cargo install する
   # Windows では PATH のものを使う）
   nativeBuildInputs = [ makeBinaryWrapper ];
   postInstall = ''

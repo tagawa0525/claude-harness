@@ -12,7 +12,7 @@ use crate::input::Input;
 use crate::shell::{Cmd, Shell};
 use crate::unwrap::EnvChange;
 
-/// 例外の条件を 1 文で示す、拒否の文言に足す行
+/// 例外の条件を 1 文で示す、拒否の文言に追加する行
 pub const EXCEPTION: &str =
     "セッションの scratchpad の下に git init で作った、リモートの無い一時のリポジトリは対象外です";
 

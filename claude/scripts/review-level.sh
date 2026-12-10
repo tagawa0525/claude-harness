@@ -1,5 +1,5 @@
 #!/bin/sh
-# review-level.sh — ローカルの /code-review に渡すレベルと対象を決める。中身は claude-hooks script review-level
+# review-level.sh — ローカルの /code-review に渡すレベルと対象を決める。実装は claude-hooks script review-level
 # （Rust にして Windows でも動かす。「文書」の決め方と比較元の決め方もそこに書く）。スキルの文はこのスクリプトの名前と
 # パスで呼ぶので、ファイルは残して呼ぶ
 #

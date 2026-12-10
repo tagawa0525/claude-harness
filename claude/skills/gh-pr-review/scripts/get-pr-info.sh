@@ -1,5 +1,5 @@
 #!/bin/sh
-# gh-pr-review: PR情報取得スクリプト。中身は claude-hooks script get-pr-info（Rust にして Windows でも jq なしで
+# gh-pr-review: PR情報取得スクリプト。実装は claude-hooks script get-pr-info（Rust にして Windows でも jq なしで
 # 動かす）。スキルの文はこのスクリプトの名前とパスで呼ぶので、ファイルは残して exec する
 #
 # Usage: get-pr-info.sh <PR の URL | コメントの URL>

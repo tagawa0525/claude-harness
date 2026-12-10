@@ -21,8 +21,8 @@
 //! - メインの worktree で追跡されているパスはエラー（新しい worktree での書き込みがメインの変更になる）
 //! - 新しい worktree で git に無視されていなければエラー（symlink が未追跡のファイルに見える）。symlink はディレクトリ
 //!   ではないので、`dir/` のようにディレクトリだけに一致するパターンでは無視されない
-//! - メインの worktree にそのパスが無ければ、作らずに NOTE で知らせる
-//! - エラーのときは symlink を 1 つも作らずに止める（worktree は作ったまま残し、場所を知らせる。直すのは .worktreelink
+//! - メインの worktree にそのパスが無ければ、作らずに NOTE で通知する
+//! - エラーのときは symlink を 1 つも作らずに止める（worktree は作ったまま残し、場所を通知する。直すのは .worktreelink
 //!   か .gitignore で、そのブランチの worktree で直せるように）。作成先があり再実行できないので、直す順と、各パスを
 //!   張る mkdir -p と ln -s のコマンドを実際のパスで出す
 //! - Windows の symlink は開発者モードか管理者の権限が要る。作れなければ、作った symlink を消して止める
@@ -446,7 +446,7 @@ fn os_path(bytes: &[u8]) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
 }
 
-/// .worktreelink のパスを、メインの worktree への symlink にする。carry は変更を持ち込んだか（誤りのときに知らせる）
+/// .worktreelink のパスを、メインの worktree への symlink にする。carry は変更を持ち込んだか（誤りのときに通知する）
 fn share(dir: &Path, main_root: &Path, text: &str, carry: bool) -> i32 {
     let mut paths: Vec<String> = Vec::new();
     let mut errors: Vec<String> = Vec::new();

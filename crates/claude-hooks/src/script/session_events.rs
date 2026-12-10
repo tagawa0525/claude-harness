@@ -2,7 +2,7 @@
 //! 振り返りの手がかり（拒否、失敗、ユーザーの発言）を集める（`~/.claude/skills/retro/scripts/session-events.sh` が
 //! 呼ぶ。使い方、出力の形、止める入力は sh の冒頭）。
 //!
-//! 要約と発言の作り方は、前の jq の版と同じ出力にする（行の分け方、空白の判定、切る長さは文字の数）。jq が止まる形の
+//! 要約と発言の作り方は、前の jq の実装と同じ出力にする（行の分け方、空白の判定、切る長さは文字の数）。jq が止まる形の
 //! 行（user の行の message が object でない、発言の本文が文字列でも配列でもない、など）は、読み飛ばさずに失敗する。
 
 use super::time::{ISO_WITH_OFFSET, parse_time, utc_millis};
@@ -50,7 +50,7 @@ static COMMAND_NAME: LazyLock<Regex> =
 static COMMAND_TAGS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("<command-(?:name|message|args)>[^<]*</command-(?:name|message|args)>").unwrap()
 });
-// `.` は改行に当たらない（jq の版の capture と同じく、複数行の引数は取らない）
+// `.` は改行に当たらない（jq の実装の capture と同じく、複数行の引数は取らない）
 static COMMAND_ARGS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("<command-args>(.*?)</command-args>").unwrap());
 
@@ -166,7 +166,7 @@ fn run(args: &[String]) -> Result<String, Fail> {
             .display()
             .to_string(),
     };
-    // jq の版は - で始まる引数をオプションに読んだので ./ を付けていた。TRANSCRIPT: の行の形を変えないため残す
+    // jq の実装は - で始まる引数をオプションに読んだので ./ を付けていた。TRANSCRIPT: の行の形を変えないため残す
     if transcript.starts_with('-') {
         transcript = format!("./{transcript}");
     }
@@ -248,7 +248,7 @@ fn run(args: &[String]) -> Result<String, Fail> {
         *counts.entry(failure.clone()).or_default() += 1;
     }
     let mut counted: Vec<((Kind, String), usize)> = counts.into_iter().collect();
-    // 種類の順、回数の多い順、本文のバイトの順（jq の版は sort の -k3,3 で、タブの前までを先に比べた。sort は
+    // 種類の順、回数の多い順、本文のバイトの順（jq の実装は sort の -k3,3 で、タブの前までを先に比べた。sort は
     // ロケールの照合順に従ったので、同じ回数の中の並びは LC_ALL=C のときと同じになる）
     counted.sort_by(|((ka, ta), ca), ((kb, tb), cb)| {
         let head = |t: &String| t.split('\t').next().unwrap_or_default().to_string();
@@ -282,7 +282,7 @@ impl Kind {
     }
 }
 
-/// 1 つの記録から集めたもの。止める理由は、jq の版が止めた順に確かめられるよう、ここでは控えるだけにする
+/// 1 つの記録から集めたもの。止める理由は、jq の実装が止めた順に確かめられるよう、ここでは控えるだけにする
 #[derive(Default)]
 struct FileEvents {
     /// type を持つ行（本体だけ数える）

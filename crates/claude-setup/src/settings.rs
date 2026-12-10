@@ -5,18 +5,18 @@
 //! - 静的な設定: JSON のファイルのいちばん上のキーごとに置き換える（ほかのキーとその順は残す）
 //! - PreToolUse: `--pre-tool-use` のバイナリを、Bash、Agent、Skill、Edit、Write、SendMessage、SubagentHandback の組に
 //!   exec form で 1 件だけ登録する。前の claude-hooks の登録（shell form と exec form。Windows の `\` 区切りのパスも）と、
-//!   `--legacy` の名前の旧 bash hook の登録を外し、ほかの hook は残す。バイナリだけの組にするのは、ほかの hook と同じ組に置くと、その組の matcher を
+//!   `--legacy` の名前の旧 bash hook の登録を削除し、ほかの hook は残す。バイナリだけの組にするのは、ほかの hook と同じ組に置くと、その組の matcher を
 //!   変えたときにほかの hook も Agent で走るため
 //! - Stop: `--stop` のバイナリ（claude-hooks）を、引数 `stop`（自動メモリの退避と、最後の応答の言語の検査。ADR-0089、
 //!   ADR-0108）で exec form で 1 件だけ登録する。前の claude-hooks stop の登録と、前の退避のバイナリ
-//!   claude-memory-backup の登録を外す。async にしないのは、async の hook の失敗の文が利用者に見えず（Claude にだけ
+//!   claude-memory-backup の登録を削除する。async にしないのは、async の hook の失敗の文がユーザーに見えず（Claude にだけ
 //!   次のターンで渡る）、退避の失敗に気づけないため
 //! - UserPromptSubmit: 現在時刻を 1 行出すコマンドを 1 件だけ登録する（どちらの OS も同じ文字列の shell form）。
 //!   `--user-prompt-submit` のバイナリ（claude-hooks）を渡すと、同じ 1 件の shell form の `date` の後に、引数
-//!   `user-prompt-submit`（既定ブランチの進みの知らせ。#363）でそのバイナリも呼ぶ。ほかのバイナリの hook と違い exec form に
+//!   `user-prompt-submit`（既定ブランチの進みの通知。#363）でそのバイナリも呼ぶ。ほかのバイナリの hook と違い exec form に
 //!   しないのは、`date` の行を Windows でも Git Bash の `date` のまま出すため（UserPromptSubmit はプロンプトごとで、Git Bash の
 //!   起動は前から `date` が払っている）。バイナリが失敗したら、その 1 行を出して終了コード 0 で終える（UserPromptSubmit の
-//!   2 はプロンプトを止めて消し、0 のほかでは標準出力の `date` の行も文脈に入らない。前の版の claude-hooks は知らない
+//!   2 はプロンプトを止めて消し、0 のほかでは標準出力の `date` の行も文脈に入らない。前のバージョンの claude-hooks は知らない
 //!   サブコマンドに 2 で終わる）
 //! - 渡さない hook の登録には触らない。読めないか壊れた settings.json は書き換えずに止める
 
@@ -34,11 +34,11 @@ const PRE_TOOL_USE_TIMEOUT: u64 = 60;
 /// git の操作は実際のメモリ（2026-11-06 に 17 プロジェクト、130 ファイル、624 KB）のコピーで 1 回 0.02 秒以下。待つのは
 /// ほかの応答の hook が持つロック（最大 30 秒）なので、それより長くする
 const STOP_TIMEOUT: u64 = 60;
-/// 報告とメモリに書く時刻を推測しないため、ターンごとに現在時刻を 1 行、文脈に入れる（標準出力が文脈に足される）
+/// 報告とメモリに書く時刻を推測しないため、ターンごとに現在時刻を 1 行、文脈に入れる（標準出力が文脈に追加される）
 const PROMPT_DATE: &str = "date '+現在時刻: %F %H:%M %Z'";
 /// 現在時刻の登録を見分ける先頭（コマンドを変えても古い登録を消せるように）。バイナリも呼ぶ登録も同じ先頭で始まる
 const PROMPT_DATE_PREFIX: &str = "date '+現在時刻";
-/// 知らせは git を 4 回まで呼ぶだけで、手元で 1 回 0.01 秒ほど（2026-11-20 にこのリポジトリの clone で測定。#363）。
+/// 通知は git を 4 回まで呼ぶだけで、手元で 1 回 0.01 秒ほど（2026-11-20 にこのリポジトリの clone で測定。#363）。
 /// git が止まってもプロンプトを長く待たせない
 const PROMPT_TIMEOUT: u64 = 10;
 
@@ -180,7 +180,7 @@ fn is_binary(hook: &Value, name: &str, arg: Option<&str>) -> bool {
     file == name && args == Some(want.as_slice())
 }
 
-/// event の登録から remove に当たる hook を外し、空になった組を消して、entry を足す（path は失敗の文に出す
+/// event の登録から remove に当たる hook を削除し、空になった組を消して、entry を追加する（path は失敗の文に出す
 /// settings.json）
 fn replace(
     path: &Path,
@@ -207,7 +207,7 @@ fn replace(
             list.retain(|hook| !remove(hook));
         }
     }
-    // hooks の配列を持たない組はハーネスの規則に当たらないので残し、外して空になった組だけを消す
+    // hooks の配列を持たない組はハーネスの規則に当たらないので残し、削除して空になった組だけを消す
     groups.retain(|group| match group.get("hooks") {
         Some(Value::Array(list)) => !list.is_empty(),
         _ => true,

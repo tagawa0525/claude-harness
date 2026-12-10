@@ -32,7 +32,8 @@ const BROKEN_PIPE: i32 = 141;
 
 /// git の hook や GIT_DIR を export したシェルから呼ばれると、一時の worktree の checkout と clean が呼び出し元の作業
 /// ツリーに作用して消しうるので、git と検査のコマンドに渡さない。リポジトリと作業ツリーを指す変数だけを消す。
-/// GIT_CONFIG_*（safe.directory など）やオブジェクトの置き場は、呼び出し側がリポジトリを読めるようにしている設定なので残す
+/// GIT_CONFIG_*（safe.directory など）やオブジェクトの保存先は、呼び出し側がリポジトリを読めるようにしている設定なので
+/// 残す
 const REPO_ENV: &[&str] = &[
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -203,7 +204,7 @@ fn make_writable(path: &Path) {
     }
 }
 
-/// 一時のディレクトリを、mktemp -d と同じく持ち主だけが読める形で、ほかと重ならない名前で作る
+/// 一時のディレクトリを、mktemp -d と同じく所有者だけが読める形で、ほかと重ならない名前で作る
 fn make_temp_dir(root: &Path) -> std::io::Result<PathBuf> {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

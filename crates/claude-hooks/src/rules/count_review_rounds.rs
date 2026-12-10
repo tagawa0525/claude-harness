@@ -5,10 +5,10 @@
 //! 修正が誰にも読まれずに残るか、別の名前のブランチに移す回り道を誘うため。
 //!
 //! - 数える呼び出し: Skill の `code-review` だけ。対象は引数の中で最初にある、ディレクトリとして在る絶対パス（無ければ
-//!   hook の cwd）で、その worktree がチェックアウトしているブランチを数える。親が Agent で担当にレビューを頼む周も、
-//!   担当が呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
-//!   否定や別のスキルを呼ぶ文に当たるか、頼む文を落とした）
-//! - 置き場: リポジトリの共通の git ディレクトリの `claude-review-rounds/<ブランチ名>`（`/` は `%2F`）。1 行が 1 周で、
+//!   hook の cwd）で、その worktree がチェックアウトしているブランチを数える。親が Agent で担当にレビューを依頼する
+//!   周も、担当が呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
+//!   否定や別のスキルを呼ぶ文に当たるか、依頼する文を落とした）
+//! - 保存先: リポジトリの共通の git ディレクトリの `claude-review-rounds/<ブランチ名>`（`/` は `%2F`）。1 行が 1 周で、
 //!   回したときの HEAD と時刻と、呼んだセッションの ID と、回した worktree を書く。worktree を消して作り直しても、rebase で HEAD が変わっても数は残る。ブランチの
 //!   reflog の最も古い時刻より前の行は、消した前の同じ名前のブランチのものとして数えない（ブランチを消すと reflog も
 //!   消え、作り直すと新しく始まる。rebase では続く。マージの前に rebase した HEAD は既定ブランチの祖先にならないので、
@@ -58,7 +58,7 @@ fn branch_created(dir: &Path, branch: &str) -> Option<u64> {
     last.rsplit_once("@{")?.1.strip_suffix('}')?.parse().ok()
 }
 
-/// 数の置き場の行のうち、今のブランチのもの（ブランチの reflog の最も古い時刻より前の行は、消した前の同じ名前の
+/// 数の保存先の行のうち、今のブランチのもの（ブランチの reflog の最も古い時刻より前の行は、消した前の同じ名前の
 /// ブランチのものとして除く。reflog が無ければ全部を数える）
 fn live_rounds(dir: &Path, branch: &str, path: &Path) -> Vec<String> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -76,7 +76,7 @@ fn live_rounds(dir: &Path, branch: &str, path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// dir の clone の、周の数の置き場（共通の git ディレクトリの下。worktree をまたいで 1 つ）。dir が git のリポジトリの
+/// dir の clone の、周の数の保存先（共通の git ディレクトリの下。worktree をまたいで 1 つ）。dir が git のリポジトリの
 /// 中でなければ None
 fn state_dir(dir: &Path) -> Option<PathBuf> {
     // リポジトリを指す GIT_* を継承しない（git の hook の中や、そこから起動したセッションでは GIT_DIR が渡り、dir の
@@ -95,8 +95,8 @@ fn state_dir(dir: &Path) -> Option<PathBuf> {
     (out.status.success() && !common.is_empty()).then(|| Path::new(common).join(STATE_DIR))
 }
 
-/// 置き場の 1 行（1 周）。`at` は呼んだときの UNIX 秒、`session` は呼んだ Claude Code のセッションの ID、`dir` は回した
-/// worktree（どちらも、書く前の版の行と、ID の無い入力では None）
+/// 保存先の 1 行（1 周）。`at` は呼んだときの UNIX 秒、`session` は呼んだ Claude Code のセッションの ID、`dir` は回した
+/// worktree（どちらも、書く前のバージョンの行と、ID の無い入力では None）
 pub(crate) struct Round {
     pub(crate) head: String,
     pub(crate) at: Option<u64>,
@@ -104,10 +104,10 @@ pub(crate) struct Round {
     pub(crate) dir: Option<PathBuf>,
 }
 
-/// 置き場の 1 つのファイル（ブランチ）の名前と行
+/// 保存先の 1 つのファイル（ブランチ）の名前と行
 pub(crate) type BranchRounds = (String, Vec<Round>);
 
-/// dir の clone の、周の数の置き場と、ファイルの名前（[`branch_file_name`]）ごとの行（書いた順）。dir が git のリポジトリの
+/// dir の clone の、周の数の保存先と、ファイルの名前（[`branch_file_name`]）ごとの行（書いた順）。dir が git のリポジトリの
 /// 中でなければ None
 pub(crate) fn rounds(dir: &Path) -> Option<(PathBuf, Vec<BranchRounds>)> {
     let state_dir = state_dir(dir)?;
@@ -144,7 +144,7 @@ pub(crate) fn rounds(dir: &Path) -> Option<(PathBuf, Vec<BranchRounds>)> {
     Some((state_dir, files))
 }
 
-/// dir の clone の、周の数の置き場と、そこに head を HEAD にして /code-review を呼んだ行があるか。ブランチは問わない
+/// dir の clone の、周の数の保存先と、そこに head を HEAD にして /code-review を呼んだ行があるか。ブランチは問わない
 /// （同じ SHA なら同じコミット。ブランチの名前を変えても引ける）。dir が git のリポジトリの中でなければ None。
 /// 行があるのは呼んだことで、レビューが対象を読めたことまでは示さない（[`CountReviewRounds`] は結果を見ない）
 pub(crate) fn round_ran_at(dir: &Path, head: &str) -> Option<(PathBuf, bool)> {
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(lines[0].session.as_deref(), Some("0a87f718-session"));
         // 回した worktree（空白を含んでもよい）。record-local-review が、同じ頃に回したほかの worktree の周と分ける
         assert_eq!(lines[0].dir.as_deref(), Some(r.dir.as_path()));
-        // 前の版の hook が書いた、セッションの無い行も読む
+        // 前のバージョンの hook が書いた、セッションの無い行も読む
         let state = state_dir(&r.dir).unwrap();
         std::fs::write(state.join("old"), format!("{head} 1794900000\n")).unwrap();
         let (_, files) = rounds(&r.dir).unwrap();

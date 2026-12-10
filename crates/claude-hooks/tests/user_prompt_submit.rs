@@ -87,7 +87,7 @@ impl Work {
         self.git(repo, &["commit", "-q", "--allow-empty", "-m", subject]);
     }
 
-    /// origin の追跡ブランチ（`refs/remotes/origin/<branch>`）だけを、その先にコミットを 1 つ足した先へ進める
+    /// origin の追跡ブランチ（`refs/remotes/origin/<branch>`）だけを、その先にコミットを 1 つ追加した先へ進める
     /// （ほかのセッションが fetch した後と同じ ref の形。手元のブランチは動かさない）
     fn advance_origin(&self, repo: &Path, branch: &str, subject: &str) {
         let tracking = format!("refs/remotes/origin/{branch}");
@@ -167,7 +167,7 @@ fn new_commits_on_the_local_default_branch_are_listed() {
     let out = work.stdout(SESSION, &repo);
     assert!(out.contains("Merge: another session's change"), "{out}");
     assert!(out.contains("main"), "{out}");
-    // 知らせた後の次のプロンプトは、同じコミットをもう出さない
+    // 通知した後の次のプロンプトは、同じコミットをもう出さない
     assert_eq!(work.stdout(SESSION, &repo), "");
 }
 
@@ -330,7 +330,7 @@ fn each_session_compares_with_its_own_previous_prompt() {
     work.stdout(SESSION, &repo);
     work.stdout(OTHER, &repo);
     work.commit(&repo, "Merge: first");
-    // SESSION が知らせを受けても、OTHER の前の先端は動かない
+    // SESSION が通知を受けても、OTHER の前の先端は動かない
     assert!(work.stdout(SESSION, &repo).contains("Merge: first"));
     assert!(work.stdout(OTHER, &repo).contains("Merge: first"));
     assert_eq!(work.stdout(SESSION, &repo), "");

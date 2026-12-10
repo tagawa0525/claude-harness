@@ -32,7 +32,7 @@ let
     }
   ];
 
-  # ハーネスを Claude Code の設定に配る設置のコマンド（ADR-0084）。claude-sync と activation が sync を呼ぶ
+  # ハーネスを Claude Code の設定に配布する設置のコマンド（ADR-0084）。claude-sync と activation が sync を呼ぶ
   claude-setup = pkgs.callPackage ../crates/claude-setup/package.nix { };
   claudeSync = pkgs.writeShellScriptBin "claude-sync" ''exec ${claude-setup}/bin/claude-setup sync "$@"'';
   # PreToolUse hook。10 本あった bash hook を Rust 製 1 バイナリ（../crates/claude-hooks）に統合し、
@@ -43,7 +43,7 @@ let
   claudeHooksBinRel = ".claude/bin/claude-hooks";
   # 崩れた日本語の語の検査（ADR-0074、ADR-0085）。hook は package.nix のラッパーが渡す store のパスで起動するので、
   # ~/.claude/bin/ja-terms を読むのは、home-files から `ja-terms check` を直に試す tests/ja-terms.sh と、名前で手で
-  # 起動する利用者。後者は Windows の置き場（~/.claude/bin）と揃え、PATH に頼らない固定パスに置く
+  # 起動するユーザー。後者は Windows の配置先（~/.claude/bin）と揃え、PATH に頼らない固定パスに置く
   ja-terms = pkgs.callPackage ../crates/ja-terms/package.nix { };
   # 旧 bash hook のファイル名。settings.json の登録と ~/.claude/hooks の残骸を掃除するために残す
   legacyHookFiles = [
@@ -84,7 +84,7 @@ in
   home.file.".claude/bin/ja-terms".source = "${ja-terms}/bin/ja-terms";
 
   # claude（CLAUDE.md/commands/skills/scripts）を ~/.claude に手動同期するコマンド
-  # nixos-rebuild を待たずにスキル変更を反映する（bash/fish 共通で使用可）。中身は claude-setup sync（ADR-0084）
+  # nixos-rebuild を待たずにスキル変更を反映する（bash/fish 共通で使用可）。実装は claude-setup sync（ADR-0084）
   home.file.".local/bin/claude-sync".source = "${claudeSync}/bin/claude-sync";
 
   # ===========================================================================
@@ -107,7 +107,7 @@ in
     # 外部スキルのデプロイ（externalSkills）。上流のコピーなので --delete で完全一致させる。
     # claude-sync コマンドは flake input を知らないため、ここ（rebuild）でのみ同期される。
     # --checksum は、store のソースと -a でコピーした先がどちらも mtime 1 になり、既定の判定
-    # （サイズと mtime）では同じサイズの上流の変更を飛ばすため（claude-setup sync も同じ理由で中身を比べる。比べた案は nixfiles の issue 566）
+    # （サイズと mtime）では同じサイズの上流の変更を飛ばすため（claude-setup sync も同じ理由で内容を比べる。比べた案は nixfiles の issue 566）
     ${lib.concatMapStringsSep "\n" (s: ''
       $DRY_RUN_CMD mkdir -p "$CLAUDE_DIR/skills/${s.name}"
       $DRY_RUN_CMD ${pkgs.rsync}/bin/rsync -a --checksum --delete --chmod=u+w "${s.src}/" "$CLAUDE_DIR/skills/${s.name}/"

@@ -57,8 +57,8 @@ let
 in
 # ja-terms の store のパスは、包む側で環境変数として固定する（ルールが実行時に読む）。claude-hooks の Rust のビルドに
 # 埋めると、辞書（prh.yml）や commit-msg の規則を変えるたびに claude-hooks の作り直しとテストが走る。hook は Claude Code が
-# 起動するので、利用者の環境変数や PATH には頼らない。makeBinaryWrapper はシェルを挟まない
-# git は PATH の後ろに足す（利用者の git を先に使い、PATH に git の無い環境から起動した Claude Code でも、Stop の hook の
+# 起動するので、ユーザーの環境変数や PATH には頼らない。makeBinaryWrapper はシェルを挟まない
+# git は PATH の後ろに追加する（ユーザーの git を先に使い、PATH に git の無い環境から起動した Claude Code でも、Stop の hook の
 # 退避と PreToolUse のルールが git を起動できる）
 stdenvNoCC.mkDerivation {
   pname = "claude-hooks";
@@ -76,7 +76,7 @@ stdenvNoCC.mkDerivation {
   '';
   # 包んだ ja-terms と辞書で git merge の本文の崩れた語を、同じ ja-terms で git commit の
   # 件名を止めることと、/code-review の周を数えることを確かめる（ユニットテストは偽の検査を使う）。ja-terms は共通の
-  # 辞書を claude-setup sync が配ったホームの下から読むので、ホームに辞書の無い sandbox ではソースの辞書を環境変数で
+  # 辞書を claude-setup sync が配布したホームの下から読むので、ホームに辞書の無い sandbox ではソースの辞書を環境変数で
   # 渡す（ADR-0097）
   doInstallCheck = true;
   nativeInstallCheckInputs = [

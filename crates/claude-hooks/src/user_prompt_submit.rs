@@ -1,6 +1,6 @@
 //! `claude-hooks user-prompt-submit`: UserPromptSubmit の hook。作業ディレクトリのリポジトリの既定ブランチ（手元の
 //! `refs/heads/<既定>` と origin の追跡ブランチ `refs/remotes/origin/<既定>`）の先端が、同じセッションの前のプロンプトの
-//! 時点から進んでいたら、新しいコミットの件名を標準出力に出す（標準出力はモデルの文脈に足される。#363）。
+//! 時点から進んでいたら、新しいコミットの件名を標準出力に出す（標準出力はモデルの文脈に追加される。#363）。
 //!
 //! - 前の先端は、clone の共通の git ディレクトリの [`STATE_DIR`] に、セッションの ID の名前のファイルで覚える（セッションと
 //!   clone の組ごと。同じ clone の worktree は同じ組）。初めてのプロンプトは覚えるだけで、何も出さない。先端を書き直すとき、
@@ -16,12 +16,12 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// 前の先端の置き場（共通の git ディレクトリの下）
+/// 前の先端の保存先（共通の git ディレクトリの下）
 const STATE_DIR: &str = "claude-prompt-heads";
 /// 出す件名の数
 const MAX_SUBJECTS: usize = 5;
 /// これより長く書き直していない記録は、終わったセッションのものとみなして消す。消した後に戻ったセッションは、次の
-/// プロンプトを初めてのプロンプトとして覚え直す（その 1 回の進みを知らせないだけ）
+/// プロンプトを初めてのプロンプトとして覚え直す（その 1 回の進みを通知しないだけ）
 const STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(30 * 24 * 60 * 60);
 /// 先端が動かないプロンプトで、記録の更新の時刻をこれより古ければ今にする（動かないリポジトリで続くセッションの記録を
 /// [`STALE_AFTER`] で消さないため。プロンプトごとには書かない）
@@ -42,7 +42,7 @@ pub fn main() -> i32 {
     0
 }
 
-/// dir のリポジトリの既定ブランチが、session の前のプロンプトから進んでいれば、その知らせ
+/// dir のリポジトリの既定ブランチが、session の前のプロンプトから進んでいれば、その通知
 fn notice(dir: &Path, session: &str) -> Option<String> {
     // セッションの ID はファイルの名前にする。パスを作れる文字を含むものは覚えない
     if session.is_empty()
@@ -158,7 +158,7 @@ fn new_subjects(dir: &Path, tips: &Tips, previous: &Tips) -> Option<Vec<String>>
     Some(out.lines().map(str::to_string).collect())
 }
 
-/// 知らせ。見出しには、前の先端から動いた ref だけを書く
+/// 通知。見出しには、前の先端から動いた ref だけを書く
 fn render(tips: &Tips, previous: &Tips, subjects: &[String]) -> String {
     let names: Vec<&str> = tips
         .iter()
@@ -247,7 +247,7 @@ fn remove_stale(keep: &Path) {
 
 /// `git <args>` を dir で実行し、成功なら標準出力（末尾の改行を除く）。リポジトリを指す GIT_* を継承しない（git の hook
 /// から起動したセッションでは GIT_DIR が渡り、dir の clone でなくそのリポジトリを引く）。起動できなくても理由を出さない
-/// （[`crate::git::run`] と違い、知らせは補助で、理由を出す置き場が無い）
+/// （[`crate::git::run`] と違い、通知は補助で、理由を出す出力先が無い）
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let out = Command::new("git")
         .args(args)
