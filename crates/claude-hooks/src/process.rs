@@ -1,4 +1,4 @@
-//! 子のプロセスに標準入力で渡して、終わりを受ける。一時の場所を作る（git hook の内容が使う）
+//! 子のプロセスに標準入力で渡して、終わりを受ける。一時の場所を作る（git hook の実装が使う）
 
 use std::io::Write;
 use std::process::{Command, Output, Stdio};

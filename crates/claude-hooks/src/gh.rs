@@ -31,7 +31,7 @@ pub fn gh(dir: &Path, args: &[&str]) -> Result<String, ()> {
 }
 
 /// `gh <args>` を、対象を repo（`<owner>/<repo>`）にして起動し、標準入出力を引き継いで終了コードを返す（スクリプトの
-/// 内容。[`crate::script`]）。cwd のリポジトリに依存しないよう GH_REPO を渡し、GH_HOST も固定する（gh api は GH_REPO の
+/// 実装。[`crate::script`]）。cwd のリポジトリに依存しないよう GH_REPO を渡し、GH_HOST も固定する（gh api は GH_REPO の
 /// ホストより環境の GH_HOST を使う。GH_REPO=github.com/<owner>/<repo> でも GH_HOST のホストへつなぐことを 2026-10-12 に
 /// 確かめた）。起動できなければ理由を標準エラーに出して 1
 pub fn run_for_repo(repo: &str, args: &[&str]) -> i32 {

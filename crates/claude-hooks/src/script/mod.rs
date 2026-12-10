@@ -1,4 +1,4 @@
-//! `claude-hooks script <名前> [引数]...`: スキルが呼ぶ作業手順のスクリプトの内容（ADR-0087）。
+//! `claude-hooks script <名前> [引数]...`: スキルが呼ぶ作業手順のスクリプトの実装（ADR-0087）。
 //! `~/.claude/scripts/` と `~/.claude/skills/<スキル>/scripts/` の同じ名前の sh は、これを exec するだけにする
 //! （スキルの文と PreToolUse のルールはスクリプトの名前で呼び、見分けるので、名前と場所を変えない）
 
@@ -45,10 +45,10 @@ mod usage_report;
 mod wait_step;
 mod worktree_add;
 
-/// スクリプトの内容（引数を受けて終了コードを返す）
+/// スクリプトの実装（引数を受けて終了コードを返す）
 type Script = fn(&[String]) -> i32;
 
-/// サブコマンドの名前と内容。名前の順に並べる（使い方の文の一覧もここから作る。スクリプトを追加する PR どうしが、
+/// サブコマンドの名前と実装。名前の順に並べる（使い方の文の一覧もここから作る。スクリプトを追加する PR どうしが、
 /// 一覧の 1 行で衝突しないように）
 const SCRIPTS: &[(&str, Script)] = &[
     ("base-moved", base_moved::main),

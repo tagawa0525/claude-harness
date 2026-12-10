@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook <名前> [引数]...`: グローバルの git hook の内容（ADR-0086）。hook のファイルは、これを呼ぶだけの
+//! `claude-hooks git-hook <名前> [引数]...`: グローバルの git hook の実装（ADR-0086）。hook のファイルは、これを呼ぶだけの
 //! sh で、nix/git-hooks.nix が置く（Windows の設置は、4 つの hook を移した後。ADR-0086）。終了コードは git に返す
 //! （0 以外は git がコミットを止める）。
 //!

@@ -9,9 +9,9 @@
 //! Usage: claude-hooks pre-tool-use [--rule <name>]...
 //!   --rule を指定するとそのルールだけを評価する（テストが 1 ルールずつ検証するため）
 //!        claude-hooks git-hook <hook の名前> [引数]...
-//!   グローバルの git hook の内容（src/git_hook.rs。ADR-0086）
+//!   グローバルの git hook の実装（src/git_hook.rs。ADR-0086）
 //!        claude-hooks script <名前> [引数]...
-//!   スキルが呼ぶ作業手順のスクリプトの内容（src/script/。ADR-0087）
+//!   スキルが呼ぶ作業手順のスクリプトの実装（src/script/。ADR-0087）
 //!        claude-hooks stop [claude-dir]
 //!   Stop の hook。自動メモリを claude-dir（省くと ~/.claude）の git の ref refs/memory-backup にコミットする（src/stop.rs。
 //!   ADR-0089）。最後の応答を英語と見たら、書き直させるため 2 で終える（退避の失敗が重なっても。ADR-0108）。英語と

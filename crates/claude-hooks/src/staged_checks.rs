@@ -124,7 +124,7 @@ fn git(args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
     }
 }
 
-/// [`git`] の引数を `OsStr` で受けるバージョン（UTF-8 でないパスを欠かさず渡す）
+/// [`git`] の引数を `OsStr` で受ける関数（UTF-8 でないパスを欠かさず渡す）
 fn git_os(args: &[&OsStr], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let shown = || {
         args.iter()

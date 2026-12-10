@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook commit-msg` を、グローバルの core.hooksPath に置いた hook のファイル（内容を呼ぶだけの sh。
+//! `claude-hooks git-hook commit-msg` を、グローバルの core.hooksPath に置いた hook のファイル（実装を呼ぶだけの sh。
 //! ADR-0086）から git commit で呼び、Claude Code のセッションのコミットのメッセージを ja-terms commit-msg に渡すこと、
 //! ローカルの commit-msg、Claude Code の外、fork では渡さないことを確かめる。ja-terms は偽のコマンド
 //! （examples/fake_tool.rs）にする。本物の ja-terms での判定は nix/tests/commit-msg-conventions.sh

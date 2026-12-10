@@ -12,7 +12,7 @@ pub fn run(dir: &Path, args: &[&str], input: Option<&[u8]>) -> Option<Output> {
     run_os(dir, args, input)
 }
 
-/// [`run`] の引数を `OsStr` で受けるバージョン（UTF-8 でないパスを欠かさず git に渡す）
+/// [`run`] の引数を `OsStr` で受ける関数（UTF-8 でないパスを欠かさず git に渡す）
 pub fn run_os<S: AsRef<OsStr>>(dir: &Path, args: &[S], input: Option<&[u8]>) -> Option<Output> {
     if not_a_directory(dir) {
         return None;

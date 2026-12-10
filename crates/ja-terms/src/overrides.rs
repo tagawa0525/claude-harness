@@ -6,7 +6,7 @@
 
 use crate::{Dictionary, Rule};
 
-/// 外れた共通の規則と、それを除外したリポジトリの規則
+/// 除外された共通の規則と、それを除外したリポジトリの規則
 #[derive(Debug)]
 pub struct Overridden<'a> {
     common: &'a Rule,

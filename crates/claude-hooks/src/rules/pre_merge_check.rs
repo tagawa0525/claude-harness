@@ -160,7 +160,7 @@ fn is_docs_only(files: Option<&[String]>) -> bool {
 /// 最後の記録の SHA から rebase だけした head（ADR-0059）なら true。Copilot のレビューの
 /// 有無・到着・内容は見ない。High のある記録は数えない（High を直せば head が変わるので、その head には直して
 /// いない High が残る）。同じ head に記録が複数あれば、最後の記録で決める（回し直して見つけた High を前の記録で
-/// 隠さない）。記録は、書き込める人のコメントだけを数える（第三者が記録を偽ってレビューを除外できないように）。
+/// 隠さない）。記録は、書き込める人のコメントだけを数える（第三者が記録を偽ってレビューを回避できないように）。
 /// `rebase_base` は rebase だけかを比べるときの base（base ブランチの GitHub 上の今の先頭）で、要るときだけ呼ぶ。
 /// None なら比べない。記録を取得できなければ Err、比べられないときは false。decide-next.sh と request-rereview.sh も
 /// `claude-hooks local-review-covers` からこれを使う（記録の読み方を 1 か所に置く）
@@ -1543,7 +1543,7 @@ mod tests {
 
     #[test]
     fn same_lines_at_another_place_in_a_file_main_also_changed_is_not_same() {
-        // 追加行は同じだが、配置先が違う（コンフリクト解決で動かした）
+        // 追加行は同じだが、位置が違う（コンフリクト解決で動かした）
         let (r, old, new) = rebase_case(
             "moved",
             |r| r.write("long.txt", &LONG.replacen("a3\n", "a3\nPR\n", 1)),

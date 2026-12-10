@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
-/// ソースのリポジトリの、~/.claude に配布元のディレクトリ
+/// ソースのリポジトリの、~/.claude への配布元のディレクトリ
 const SOURCE: &str = "claude";
 
 /// 同期の場所（SOURCE と ~/.claude の下の名前）と、既にあるファイルを上書きするか
