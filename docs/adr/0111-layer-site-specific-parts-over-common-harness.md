@@ -119,10 +119,11 @@ CLAUDE.md の重ね方:
 - `claude-setup sync` の層（`--site`、`--no-site`、記録、重ねる処理、同じパスの検査、層の pull）は
   `crates/claude-setup/src/sync.rs`、settings に層の設定を重ねる処理は `crates/claude-setup/src/settings.rs` の
   `layer_site` にある
-- 個人の層のリポジトリを作り、`claude/CLAUDE.md` のツールの節の Slurm の項、`claude/skills/slurm-run/`、
-  `claude/scripts/slurm-*.sh`、`.claude/skills/harness-deploy` の nixfiles の手順のうち環境に固有の部分を移す。
-  `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを
-  移すときに決める
+- 個人の層は tagawa0525/claude-harness-home（public。ユーザー 2026-12-10）。`/slurm-run`、`slurm-*.sh`、その許可を
+  そこへ移し、共通の CLAUDE.md、/delegate、/handoff、/history-rewrite は、計算の手順を「環境の層の CLAUDE.md の「計算」の
+  項」と指すスケジューラによらない書き方にした（ユーザー 2026-12-10）。層の CLAUDE.md の「計算」の項が、計算のスキルと、
+  投げる、待つ、待ち行列を見るコマンドを示す。`.claude/skills/harness-deploy` は、このリポジトリの開発の手順で配布しない
+  ので残す
 - nixfiles は、個人の層を flake の input にせず、各機械で層の clone を 1 度 `--site` で記録する（activation は記録した
   clone を重ねる）
 - 重なりの検査は、Nix の activation が `~/.claude/skills/` に置く外部のスキル（flake の input。`nix/claude-code.nix`）を
@@ -136,4 +137,6 @@ CLAUDE.md の重ね方:
 
 - 層の重ね方、重なりの検査、記録、層の clone のコミットからの配布、settings の重ね方は、`crates/claude-setup/tests/sync.rs` と
   `crates/claude-setup/tests/settings.rs` のテストで確かめる。層を指定しない sync の結果は、前からのテストがそのまま通る
-- 個人の層に移す PR で、共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること
+- 共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること。2026-12-10 の
+  個人の層に移した PR の時点で、残るのは `claude/README.md` の nixfiles の 2 か所（Nix で取り込む経路の説明。README は
+  `~/.claude` に配布しない）と、テストの例の文字列
