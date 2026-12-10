@@ -55,8 +55,12 @@ gh の振る舞い（gh の文書と、ローカルレビューの指摘。2026-
 - GitHub のホストは、github.com と `CLAUDE_HOOKS_GITHUB_HOSTS` の一覧のホスト（`crates/claude-hooks/src/github.rs` の `Hosts`）
 - PR の URL は、ホストが GitHub のホストのものだけを受け、gh を PR のホストに向ける（`GH_HOST=<PR のホスト>`。ADR-0032 の
   「`GH_HOST=github.com` も export する」を変える）
-- gh が返した PR の url（`gh pr view --json url`）は、gh が解いてつないだホストなので、一覧を問わずそのホストを使う。
-  url も `-R` も読めなければ `GH_HOST` を触らず、gh の既定のホストに任せる
+- 一覧のホストは、URL の形（`https://ghe.corp/`）で書いたものもホストとして読み、ホストはポートを除いて比べる
+  （リモートの URL のホストはポートを除いて読むので、既定でないポートの GHE も 1 つの書き方で設定できる）
+- pre-merge-check は、gh が返した PR の url（`gh pr view --json url`）のホストを、gh が解いてつないだホストとして一覧を
+  問わず使う。url も `-R` も読めなければ cwd のリポジトリの url（`gh repo view`）のホスト、それも読めなければ `GH_HOST` を
+  触らず gh の既定のホストに任せる。PR のホストが一覧に無ければ、一覧に足すよう示して止める（止めた後に案内する PR の
+  スクリプトが、一覧に無いホストの URL を受けないため）
 - リモートの判定は、github.com は含むかで見て（ssh の設定の別名 `github.com-work` を数える）、一覧のホストは語ごとの URL の
   ホストが一致するか、その別名（`<ホスト>-…`）のときだけ数える（短いホスト名を、別のホストやパスの一部で数えない）
 - 会社の機械では、`CLAUDE_HOOKS_GITHUB_HOSTS` を、シェルの環境か、Claude Code の settings.json の `env` で設定する
