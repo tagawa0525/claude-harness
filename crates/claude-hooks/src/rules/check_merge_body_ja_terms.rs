@@ -270,7 +270,7 @@ fn lint(check: &str, dir: &Path, message: &str) -> Lint {
         Ok(o) => o,
         Err(Unfinished::NotStarted(e)) => {
             return Lint::Failed(format!(
-                "{check} を起動できません（{e}。Windows では claude-harness の README の「Windows で使う」の手順で ~/.claude/bin に入れる）"
+                "{check} を起動できません（{e}。Nix を使わない機械では claude-harness の README の「Nix を使わずに入れる」の手順で ~/.claude/bin に入れる）"
             ));
         }
         Err(Unfinished::Lost(e)) => {

@@ -360,7 +360,7 @@ fn check(
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 format!(
-                    "辞書の検査（{ja_terms} check）がありません。Linux は home-manager の rebuild、Windows は claude-harness の README の「Windows で使う」の cargo install で入れてください（claude-sync はバイナリを入れない）"
+                    "辞書の検査（{ja_terms} check）がありません。home-manager の機械は rebuild、ほかの機械は claude-harness の README の「Nix を使わずに入れる」の scripts/install.sh で入れてください（claude-sync はバイナリを入れない）"
                 )
             } else {
                 format!("辞書の検査（{ja_terms} check）を起動できません: {e}")

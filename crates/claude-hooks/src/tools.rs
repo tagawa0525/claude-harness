@@ -3,7 +3,7 @@
 
 /// var の環境変数のパスが先（空の値はパスでない）。Linux では package.nix のラッパーが store のパスを固定する（hook は
 /// Claude Code やユーザーの端末の git が起動するので、ユーザーの PATH に頼らない）。無ければ、Nix のラッパーの無い
-/// Windows（`cargo install --root ~/.claude` で ~/.claude/bin に入れる。README の「Windows で使う」）は name で起動する
+/// Windows（`cargo install --root ~/.claude` で ~/.claude/bin に入れる。README の「Nix を使わずに入れる」）は name で起動する
 /// （Windows の起動は、PATH の前に claude-hooks のディレクトリとシステムのディレクトリを探すので、隣に入れたものが先に
 /// 見つかる）。Linux で環境変数が無いのは cargo で直接ビルドしたもので、None を返す（PATH の別のバージョンで判定
 /// しない）。None のときの扱いは呼び出し元が決める
