@@ -51,11 +51,12 @@ fn source_hint(rel: &str, site: Option<&Path>) -> String {
     let Some(site) = site else {
         return common;
     };
-    let in_site = site.join("claude").join(rel);
-    if !in_site.exists() {
+    // skills と scripts は、いちばん上の名前（スキルのディレクトリ）が層にあれば層のもの（新しく作るファイルも層で直す）
+    let unit: String = rel.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+    if !site.join("claude").join(&unit).exists() {
         return common;
     }
-    let layer = format!("環境の層の {}", in_site.display());
+    let layer = format!("環境の層の {}", site.join("claude").join(rel).display());
     if rel == "CLAUDE.md" {
         format!("共通の分は {common}、環境の層の分は {layer}")
     } else {
