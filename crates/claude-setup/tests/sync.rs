@@ -1279,3 +1279,19 @@ fn a_local_branch_named_like_the_origin_branch_is_not_exported() {
     home.sync_default();
     assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
+
+#[test]
+fn a_recorded_layer_whose_git_fails_stops_instead_of_delivering_its_working_tree() {
+    // safe.directory の拒否や壊れた .git で git が失敗したとき、origin が無いとみなして書きかけを配布しない
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude/scripts/run.sh"), "draft");
+    std::fs::rename(site.join(".git"), home.0.join("site-git")).unwrap();
+    write(&site.join(".git"), "gitdir: /nonexistent\n");
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
