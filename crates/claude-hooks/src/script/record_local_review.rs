@@ -99,7 +99,7 @@ pub fn main(args: &[String]) -> i32 {
     }
 
     let head = match crate::gh::output_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "pr",
             "view",
@@ -124,7 +124,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     }
     let Ok(can_push) = crate::gh::output_for_repo(
-        &pr.repo,
+        &pr,
         &["api", "repos/{owner}/{repo}", "--jq", ".permissions.push"],
     ) else {
         eprintln!(
@@ -174,7 +174,7 @@ pub fn main(args: &[String]) -> i32 {
                 short(&head)
             ),
         };
-        let canonical = format!("https://github.com/{}/pull/{}", pr.repo, pr.number);
+        let canonical = pr.url();
         let scripts = super::claude_root()
             .join("skills/gh-pr-review/scripts")
             .display()
@@ -244,7 +244,7 @@ pub fn main(args: &[String]) -> i32 {
             body.push_str(&format!("\n- {finding}"));
         }
     }
-    let code = crate::gh::run_for_repo(&pr.repo, &["pr", "comment", &pr.number, "--body", &body]);
+    let code = crate::gh::run_for_repo(&pr, &["pr", "comment", &pr.number, "--body", &body]);
     if code != 0 {
         return code;
     }
@@ -381,8 +381,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
             sessions.iter().cloned().collect::<Vec<_>>().join("、")
         ));
     };
-    let Ok(diff) =
-        crate::gh::output_for_repo(&pr.repo, &["pr", "diff", &pr.number, "--color", "never"])
+    let Ok(diff) = crate::gh::output_for_repo(pr, &["pr", "diff", &pr.number, "--color", "never"])
     else {
         return Read::Unknown(format!("PR #{} の差分を gh で取れない", pr.number));
     };
@@ -392,7 +391,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
         None
     } else {
         crate::gh::output_for_repo(
-            &pr.repo,
+            pr,
             &[
                 "pr",
                 "view",

@@ -28,7 +28,7 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("{USAGE}");
         return 1;
     }
-    let canonical = format!("https://github.com/{}/pull/{}", pr.repo, pr.number);
+    let canonical = pr.url();
     let scripts = super::claude_root()
         .join("skills/gh-pr-review/scripts")
         .display()
@@ -39,7 +39,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     };
     let head = crate::gh::output_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "pr",
             "view",
@@ -61,7 +61,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     // 記録の後に rebase だけしたかは、pre-merge-check と同じく cwd の clone のコミットで比べる
     let covered = std::env::current_dir().map_err(|_| ()).and_then(|dir| {
-        crate::rules::local_review_covers_for_pr(&dir, &pr.repo, &pr.number, &head)
+        crate::rules::local_review_covers_for_pr(&dir, &pr.host, &pr.repo, &pr.number, &head)
     });
     for notice in crate::output::take_notices() {
         eprintln!("{notice}");
@@ -89,7 +89,7 @@ pub fn main(args: &[String]) -> i32 {
 
     let reviewer = format!("reviewers[]={REVIEWER}");
     let post = crate::gh::quiet_stdout_output_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "api",
             "-X",

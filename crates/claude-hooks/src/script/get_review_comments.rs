@@ -73,7 +73,7 @@ pub fn main(args: &[String]) -> i32 {
 /// gh が失敗すれば、その終了コード（理由は標準エラーに出す）
 pub fn comments(pr: &pr_url::Pr, unresolved_only: bool) -> Result<Vec<Value>, i32> {
     let stdout = crate::gh::output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "graphql",

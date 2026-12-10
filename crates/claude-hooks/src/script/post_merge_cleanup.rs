@@ -1131,20 +1131,18 @@ fn push_repos(remote: &str) -> Result<Vec<String>, String> {
 }
 
 /// gh が既定のリポジトリを決められそうか。gh は git remote -v の GitHub の URL か GH_REPO（空なら使わない）から
-/// 決め、決められないと gh pr list は -R なしではいつも失敗する。URL はホストの一致（on_github）でなく、github.com を
-/// 含むか（大文字と小文字を区別しない）で見る。gh は ssh の設定から別名（github.com-work）の実のホストを読むので、
+/// 決め、決められないと gh pr list は -R なしではいつも失敗する。URL はホストの一致（on_github）でなく、GitHub のホストを
+/// 含むか（[`crate::github::mentions`]）で見る。gh は ssh の設定から別名（github.com-work）の実のホストを読むので、
 /// ホストの一致では探さずに消しうる。決められない URL を含めても、gh が失敗して残す側に倒れる
 fn gh_has_default() -> bool {
     std::env::var_os("GH_REPO").is_some_and(|v| !v.is_empty())
-        || git(&["remote", "-v"])
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .contains("github.com")
+        || crate::github::mentions(&git(&["remote", "-v"]).unwrap_or_default())
 }
 
 /// repo（None なら gh の既定のリポジトリ）で、branch を filter（--head か --base）にした state（open か merged）の PR
 /// の field の値（gh の返す新しい順。空行を除く）。gh pr list が失敗すれば、その標準エラー。-R の owner/name のホストは
-/// 環境の GH_HOST で決まるので、push 先の URL から読んだ github.com に固定する（crate::gh の for_repo と同じ）
+/// 環境の GH_HOST で決まるので、push 先の URL から読んだホスト（[`github_repo`] の値の先頭。無ければ github.com）に
+/// 固定する（crate::gh の for_repo と同じ）
 fn prs(
     repo: Option<&str>,
     filter: &str,
@@ -1155,7 +1153,7 @@ fn prs(
     let mut cmd = gh();
     cmd.args(["pr", "list"]);
     if let Some(repo) = repo {
-        cmd.args(["-R", repo]).env("GH_HOST", "github.com");
+        cmd.args(["-R", repo]).env("GH_HOST", repo_host(repo));
     }
     let jq = format!(".[].{field}");
     cmd.args([
@@ -1289,22 +1287,37 @@ fn host_and_path(url: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// リモートの URL のホストが GitHub か（大文字と小文字は区別しない）
+/// リモートの URL のホストが GitHub（github.com か GH_HOST のホスト。[`crate::github::is_host`]）か
 fn on_github(url: &str) -> bool {
-    host_and_path(url).is_some_and(|(host, _)| host.eq_ignore_ascii_case("github.com"))
+    host_and_path(url).is_some_and(|(host, _)| crate::github::is_host(host))
 }
 
-/// リモートの URL が GitHub のリポジトリを指すなら、その owner/name
+/// リモートの URL が GitHub のリポジトリを指すなら、gh の `-R` の形（github.com なら owner/name、ほかのホストなら
+/// host/owner/name）
 fn github_repo(url: &str) -> Option<String> {
     if !on_github(url) {
         return None;
     }
-    let (_, path) = host_and_path(url)?;
+    let (host, path) = host_and_path(url)?;
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     match path.split('/').collect::<Vec<_>>().as_slice() {
-        [owner, name] if !owner.is_empty() && !name.is_empty() => Some(format!("{owner}/{name}")),
+        [owner, name] if !owner.is_empty() && !name.is_empty() => {
+            Some(if host.eq_ignore_ascii_case(crate::github::DEFAULT_HOST) {
+                format!("{owner}/{name}")
+            } else {
+                format!("{}/{owner}/{name}", host.to_ascii_lowercase())
+            })
+        }
         _ => None,
+    }
+}
+
+/// [`github_repo`] の値のホスト（owner/name なら github.com）
+fn repo_host(repo: &str) -> &str {
+    match repo.split('/').collect::<Vec<_>>().as_slice() {
+        [host, _, _] => host,
+        _ => crate::github::DEFAULT_HOST,
     }
 }
 

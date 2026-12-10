@@ -84,7 +84,7 @@ pub fn main(args: &[String]) -> i32 {
     };
 
     let stdout = match crate::gh::output_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "api",
             "graphql",
@@ -160,7 +160,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     }
     crate::gh::run_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "api",
             "graphql",

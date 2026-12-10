@@ -65,7 +65,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     // 周回を数え直した印（reset-rounds のコメント）。最後の印より後の要求だけを数える。取れなければ、印を見落とさない
     // よう止める
     let Ok(resets) = crate::gh::output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
@@ -103,7 +103,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     if review_count > 0 {
         // 取れなければ、応答が無いとみなさずに止める（届いたレビューの指摘を判定から落とす）
         let Ok(out) = crate::gh::output_for_repo(
-            &pr.repo,
+            pr,
             &[
                 "api",
                 &format!("repos/{{owner}}/{{repo}}/pulls/{number}/reviews/{review_id}"),
@@ -121,7 +121,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     }
 
     let head = crate::gh::output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "pr",
             "view",
@@ -183,7 +183,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     let inline: u64 = field("INLINE_COMMENTS").parse().unwrap_or(0);
     let suppressed: u64 = field("SUPPRESSED_COMMENTS").parse().unwrap_or(0);
     let missed: u64 = field("PREVIOUSLY_MISSED").parse().unwrap_or(0);
-    let canonical = format!("https://github.com/{}/pull/{number}", pr.repo);
+    let canonical = pr.url();
     // 判定の次の行に次の一手を、Copilot の指摘が既にあるのに Copilot を待たずに終えるときは台帳の確認を出す。指摘は
     // 今の周の応答でなくても（要求の後のレビューが未着でも）、前の周のものが台帳に載っているはず
     let next = |line: &mut dyn FnMut(String), verdict: &str| {
@@ -310,7 +310,7 @@ fn yes_no(b: bool) -> &'static str {
 /// パスも数える（src/ から docs/ への移動は filename だけだと文書だけに見える）
 fn docs_only(pr: &pr_url::Pr) -> bool {
     let Some(out) = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
@@ -338,7 +338,7 @@ fn local_review_covers(pr: &pr_url::Pr, head: &str) -> Option<bool> {
     let status = std::process::Command::new(&bin)
         .args(["local-review-covers", &pr.repo, &pr.number, head])
         .env("GH_REPO", &pr.repo)
-        .env("GH_HOST", "github.com")
+        .env("GH_HOST", &pr.host)
         .status();
     let install = "home-manager の rebuild（Windows は claude-harness の README の「Windows で使う」の cargo install）";
     match status.map(crate::child::exit_code) {

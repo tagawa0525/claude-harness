@@ -35,9 +35,9 @@ static TRANSIENT: LazyLock<Regex> = LazyLock::new(|| {
 static COPILOT_INTERNAL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Download ccrcli|Download autofind cli").unwrap());
 
-/// gh を起動する。PR の URL を渡されたら、そのリポジトリに向ける
+/// gh を起動する。PR の URL を渡されたら、そのホストのリポジトリに向ける
 struct Gh {
-    repo: Option<String>,
+    pr: Option<pr_url::Pr>,
 }
 
 impl Gh {
@@ -45,8 +45,8 @@ impl Gh {
         let gh = crate::staged_checks::find_on_path("gh").unwrap_or_else(|| "gh".into());
         let mut cmd = Command::new(gh);
         cmd.args(args);
-        if let Some(repo) = &self.repo {
-            cmd.env("GH_REPO", repo).env("GH_HOST", "github.com");
+        if let Some(pr) = &self.pr {
+            cmd.env("GH_REPO", &pr.repo).env("GH_HOST", &pr.host);
         }
         cmd
     }
@@ -106,7 +106,7 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn diagnose(target: &str) -> Result<(), i32> {
-    let mut gh = Gh { repo: None };
+    let mut gh = Gh { pr: None };
     let mut target = target.to_string();
     // NEXT に書く gh の手順を、診断したのと同じリポジトリに向ける
     let mut repo_flag = String::new();
@@ -116,9 +116,9 @@ fn diagnose(target: &str) -> Result<(), i32> {
             eprintln!("{why}");
             1
         })?;
-        repo_flag = format!(" -R {}", pr.repo);
+        repo_flag = format!(" -R {}", pr.spec());
         target = pr.number.clone();
-        gh.repo = Some(pr.repo);
+        gh.pr = Some(pr);
     }
     let mut pr_number = String::new();
     let mut head_sha = String::new();

@@ -1,22 +1,27 @@
 //! スクリプトが対象の PR を URL で受けるための解析。cwd のリポジトリに依らずその PR を読み書きするため、gh には
-//! URL のリポジトリを渡す（[`crate::gh::run_for_repo`]）。番号だけだと cwd のリポジトリの PR として読まれ、cd の付け忘れで別の
+//! URL のホストとリポジトリを渡す（[`crate::gh::run_for_repo`]）。番号だけだと cwd のリポジトリの PR として読まれ、cd の付け忘れで別の
 //! リポジトリの PR を読み書きする（ADR-0032）
 //!
-//! pre-merge-check も、gh が解いた PR の url からリポジトリを取るのに使う
+//! pre-merge-check も、gh が解いた PR の url からホストとリポジトリを取るのに使う
 
 use regex::Regex;
 use std::sync::LazyLock;
 
-/// owner と repo は GitHub の名前に使える文字だけを受ける。案内のコマンド（`-R` など）にそのまま書くので、`;` や空白を
-/// 通さない。PR の下のページ（`/files`）と通知のクエリの付いた URL も、同じ PR を指すので受ける
+/// ホストは GitHub のホスト（github.com か GH_HOST の GitHub Enterprise のホスト。[`crate::github::is_host`]）だけを、
+/// 解析の後に受ける（GitHub でないホストの URL を、GH_HOST に入れて gh に渡さない）。owner と repo は GitHub の名前に
+/// 使える文字だけを受ける。案内のコマンド
+/// （`-R` など）にそのまま書くので、`;` や空白を通さない。PR の下のページ（`/files`）と通知のクエリの付いた URL も、
+/// 同じ PR を指すので受ける
 static PR_URL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"^https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/([0-9]+)(/[^?#]*)?(\?[^#]*)?(#(.*))?$",
+        r"^https://([A-Za-z0-9.-]+(?::[0-9]+)?)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/([0-9]+)(/[^?#]*)?(\?[^#]*)?(#(.*))?$",
     )
     .unwrap()
 });
 
 pub struct Pr {
+    /// ホスト（`github.com` か GitHub Enterprise のホスト。小文字）
+    pub host: String,
     /// `<owner>/<repo>`
     pub repo: String,
     pub number: String,
@@ -24,7 +29,34 @@ pub struct Pr {
     pub fragment: Option<String>,
 }
 
-/// `https://github.com/<owner>/<repo>/pull/<番号>[/<ページ>][?<クエリ>]` を解析する。`#` の付いた URL は拒む
+impl Pr {
+    /// `#` 以降と下のページを除いた PR の URL
+    pub fn url(&self) -> String {
+        format!("https://{}/{}/pull/{}", self.host, self.repo, self.number)
+    }
+
+    /// gh の `-R` に渡すリポジトリ（`[HOST/]OWNER/REPO`）。github.com ならホストを省く。省くと gh は GH_HOST の
+    /// ホストを使うので、GitHub Enterprise の PR はホストを書く
+    pub fn spec(&self) -> String {
+        if self.host == crate::github::DEFAULT_HOST {
+            self.repo.clone()
+        } else {
+            format!("{}/{}", self.host, self.repo)
+        }
+    }
+
+    /// 案内に書く、PR のホストの API を呼ぶ gh のコマンド。gh api は `-R` を受けず GH_HOST のホストにつなぐので、
+    /// GitHub Enterprise の PR は `--hostname` を書く
+    pub fn api_command(&self) -> String {
+        if self.host == crate::github::DEFAULT_HOST {
+            "gh api".to_string()
+        } else {
+            format!("gh api --hostname {}", self.host)
+        }
+    }
+}
+
+/// `https://<ホスト>/<owner>/<repo>/pull/<番号>[/<ページ>][?<クエリ>]` を解析する。`#` の付いた URL は拒む
 /// （コメントの URL を渡した呼び出しが、別に渡す comment_id と食い違っても気付けないため）。受けられなければ、
 /// 標準エラーに出す理由を返す
 pub fn parse(url: &str) -> Result<Pr, String> {
@@ -42,23 +74,27 @@ pub fn parse(url: &str) -> Result<Pr, String> {
 pub fn parse_allowing_fragment(url: &str) -> Result<Pr, String> {
     let not_a_pr_url = || {
         format!(
-            "ERROR: 対象は PR の URL（https://github.com/<owner>/<repo>/pull/<番号>）で渡してください: '{url}'"
+            "ERROR: 対象は PR の URL（https://<ホスト>/<owner>/<repo>/pull/<番号>。ホストは github.com か GH_HOST のホスト）で渡してください: '{url}'"
         )
     };
     let Some(caps) = PR_URL.captures(url) else {
         return Err(not_a_pr_url());
     };
+    if !crate::github::is_host(&caps[1]) {
+        return Err(not_a_pr_url());
+    }
     // `.` と `..` は gh api の {owner}/{repo} に入り、API のパスを上に辿る（# の検査より先に見る）
-    if [&caps[1], &caps[2]]
+    if [&caps[2], &caps[3]]
         .iter()
         .any(|name| *name == "." || *name == "..")
     {
         return Err(not_a_pr_url());
     }
     Ok(Pr {
-        repo: format!("{}/{}", &caps[1], &caps[2]),
-        number: caps[3].to_string(),
-        fragment: caps.get(7).map(|m| m.as_str().to_string()),
+        host: caps[1].to_ascii_lowercase(),
+        repo: format!("{}/{}", &caps[2], &caps[3]),
+        number: caps[4].to_string(),
+        fragment: caps.get(8).map(|m| m.as_str().to_string()),
     })
 }
 
