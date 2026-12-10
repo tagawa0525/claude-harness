@@ -1,6 +1,6 @@
 ---
 type: ADR
-status: proposed
+status: accepted
 date: 2026-12-10
 requires: [ADR-0084, ADR-0091, ADR-0094]
 supersedes: []
@@ -134,7 +134,6 @@ CLAUDE.md の重ね方:
 
 ### 確認
 
-- 層を指定しない sync の結果が、今の sync の結果と同じであること（テスト）
-- 層の CLAUDE.md が共通の CLAUDE.md の後ろにつながり、層のスキルとスクリプトが置かれ、同じ名前があれば止まること（テスト）
-- 層から消したファイルが、次の sync で `~/.claude` から消えること（テスト）
-- 共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること
+- 層の重ね方、重なりの検査、記録、層の clone のコミットからの配布、settings の重ね方は、`crates/claude-setup/tests/sync.rs` と
+  `crates/claude-setup/tests/settings.rs` のテストで確かめる。層を指定しない sync の結果は、前からのテストがそのまま通る
+- 個人の層に移す PR で、共通のハーネスの `claude/` を `r995`、`/mnt/r995`、`nixfiles` で検索し、残したものに理由があること
