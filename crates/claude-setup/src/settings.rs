@@ -204,14 +204,14 @@ fn layer_site(
                     .as_object_mut()
                     .ok_or_else(|| not_object("env"))?;
                 for (name, value) in env {
+                    if !value.is_string() {
+                        return Err(wrong_type(&format!("env.{name}"), "文字列"));
+                    }
                     if common_env.get(name).is_some_and(|common| common != value) {
                         return Err(format!(
                             "❌ {} の env.{name} が、共通の設定の値を変えます。層は共通の値を置き換えないので、書き換えずに止めます",
                             path.display()
                         ));
-                    }
-                    if !value.is_string() {
-                        return Err(wrong_type(&format!("env.{name}"), "文字列"));
                     }
                     target.insert(name.clone(), value.clone());
                 }
