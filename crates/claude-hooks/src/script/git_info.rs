@@ -85,7 +85,7 @@ pub fn main(_args: &[String]) -> i32 {
 
     println!();
     println!("🔗 関連PR:");
-    if !git(&["remote", "-v"]).contains("github.com") {
+    if !crate::github::mentions(&git(&["remote", "-v"])) {
         println!("   (GitHub リモートなし)");
     } else {
         match crate::staged_checks::find_on_path("gh") {

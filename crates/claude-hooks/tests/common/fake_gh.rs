@@ -72,6 +72,8 @@ impl FakeGh {
             // 呼んだ側の環境の対象（GH_REPO、GH_HOST）に向かず、URL のリポジトリに向くことを確かめる
             .env("GH_REPO", "other/repo")
             .env("GH_HOST", "ghe.example.com")
+            // GitHub のホストの一覧は、テストを実行する人の環境（GitHub Enterprise の機械）によらず、要るテストだけが渡す
+            .env_remove("CLAUDE_HOOKS_GITHUB_HOSTS")
             .env("FAKE_GH_LOG", self.root.join("gh.log"))
             .env("FAKE_GH_ENV", self.root.join("gh-env.log"))
             .env("FAKE_GH_ENV_NAMES", "GH_REPO,GH_HOST")

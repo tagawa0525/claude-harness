@@ -82,8 +82,8 @@ pub fn main(args: &[String]) -> i32 {
             return 5;
         }
     };
-    let canonical = format!("https://github.com/{}/pull/{}", pr.repo, pr.number);
-    match crate::gh::quiet_status_for_repo(&pr.repo, &["auth", "status"]) {
+    let canonical = pr.url();
+    match crate::gh::quiet_status_for_repo(&pr, &["auth", "status"]) {
         Err(_) => {
             println!("ERROR: gh コマンドが見つかりません");
             return 4;
@@ -95,7 +95,7 @@ pub fn main(args: &[String]) -> i32 {
         Ok(_) => {}
     }
     // 待つ間の取得の失敗は待ちの続きとして扱うので、PR が在るかはここで 1 度だけ確かめる
-    if crate::gh::quiet_output_for_repo(&pr.repo, &["pr", "view", &pr.number, "--json", "number"])
+    if crate::gh::quiet_output_for_repo(&pr, &["pr", "view", &pr.number, "--json", "number"])
         .is_none()
     {
         println!(
@@ -217,11 +217,13 @@ pub fn main(args: &[String]) -> i32 {
                     if head.is_empty() {
                         println!(
                             "ERROR: check の状態を {MAX_UNKNOWN} 回続けて取得できません。理由は gh pr view {} -R {} --json headRefOid で確かめてください",
-                            pr.number, pr.repo
+                            pr.number,
+                            pr.spec()
                         );
                     } else {
                         println!(
-                            "ERROR: check の状態を {MAX_UNKNOWN} 回続けて取得できません。理由は gh api repos/{repo}/commits/{head}/check-runs と gh api repos/{repo}/commits/{head}/status で確かめてください",
+                            "ERROR: check の状態を {MAX_UNKNOWN} 回続けて取得できません。理由は {api} repos/{repo}/commits/{head}/check-runs と {api} repos/{repo}/commits/{head}/status で確かめてください",
+                            api = pr.api_command(),
                             repo = pr.repo
                         );
                     }
@@ -259,7 +261,7 @@ fn intervals(var: &str, default: &str) -> Vec<u64> {
 /// OtherHead（check は見ない）
 fn state(pr: &pr_url::Pr, want: Option<&str>) -> (String, State) {
     let head = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "pr",
             "view",
@@ -281,7 +283,7 @@ fn state(pr: &pr_url::Pr, want: Option<&str>) -> (String, State) {
     // check の多い PR で取りこぼさないよう全ページを見る。--paginate に配列を返す --jq を渡すと不正な JSON に
     // なるので、1 件ずつ出させる
     let runs = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
@@ -298,7 +300,7 @@ fn state(pr: &pr_url::Pr, want: Option<&str>) -> (String, State) {
     });
     // コミットの status（外部の CI）。pending のほかは終わったものとして、state を結論にする
     let statuses = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             &format!("repos/{{owner}}/{{repo}}/commits/{head}/status"),

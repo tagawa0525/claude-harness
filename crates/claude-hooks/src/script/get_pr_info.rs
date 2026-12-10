@@ -15,7 +15,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     };
     let stdout =
-        match crate::gh::output_for_repo(&pr.repo, &["pr", "view", &pr.number, "--json", FIELDS]) {
+        match crate::gh::output_for_repo(&pr, &["pr", "view", &pr.number, "--json", FIELDS]) {
             Ok(stdout) => stdout,
             Err(code) => return code,
         };

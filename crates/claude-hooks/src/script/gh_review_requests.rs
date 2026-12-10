@@ -25,13 +25,13 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     }
     let args = args_for(&pr.number);
-    crate::gh::run_for_repo(&pr.repo, &args.each_ref().map(String::as_str))
+    crate::gh::run_for_repo(&pr, &args.each_ref().map(String::as_str))
 }
 
 /// PR の Copilot 宛てのレビューの要求の時刻（古い順）。取得に失敗すれば gh の終了コード（gh の標準エラーは引き継ぐ）
 pub fn request_times(pr: &pr_url::Pr) -> Result<Vec<String>, i32> {
     let args = args_for(&pr.number);
-    let out = crate::gh::output_for_repo(&pr.repo, &args.each_ref().map(String::as_str))?;
+    let out = crate::gh::output_for_repo(pr, &args.each_ref().map(String::as_str))?;
     Ok(String::from_utf8_lossy(&out)
         .lines()
         .filter(|l| !l.is_empty())

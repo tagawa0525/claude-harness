@@ -206,7 +206,7 @@ pub fn main(args: &[String]) -> i32 {
     let Some(remotes) = git(dir, &["remote", "-v"]) else {
         return failed("git remote -v");
     };
-    if remotes.contains("github.com") {
+    if crate::github::mentions(&remotes) {
         eprintln!(
             "ERROR: GitHub リモートがあります。/gh-pr-create と /gh-pr-merge の流れを使ってください"
         );

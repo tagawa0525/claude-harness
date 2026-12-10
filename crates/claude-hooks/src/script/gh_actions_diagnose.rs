@@ -35,9 +35,9 @@ static TRANSIENT: LazyLock<Regex> = LazyLock::new(|| {
 static COPILOT_INTERNAL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"Download ccrcli|Download autofind cli").unwrap());
 
-/// gh を起動する。PR の URL を渡されたら、そのリポジトリに向ける
+/// gh を起動する。PR の URL を渡されたら、そのホストのリポジトリに向ける
 struct Gh {
-    repo: Option<String>,
+    pr: Option<pr_url::Pr>,
 }
 
 impl Gh {
@@ -45,8 +45,8 @@ impl Gh {
         let gh = crate::staged_checks::find_on_path("gh").unwrap_or_else(|| "gh".into());
         let mut cmd = Command::new(gh);
         cmd.args(args);
-        if let Some(repo) = &self.repo {
-            cmd.env("GH_REPO", repo).env("GH_HOST", "github.com");
+        if let Some(pr) = &self.pr {
+            cmd.env("GH_REPO", &pr.repo).env("GH_HOST", &pr.host);
         }
         cmd
     }
@@ -106,19 +106,27 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn diagnose(target: &str) -> Result<(), i32> {
-    let mut gh = Gh { repo: None };
+    let mut gh = Gh { pr: None };
     let mut target = target.to_string();
     // NEXT に書く gh の手順を、診断したのと同じリポジトリに向ける
     let mut repo_flag = String::new();
     // URL らしい引数は、解けなければブランチ名とみなさずに止める（cwd のリポジトリで空の結果を返さない）
-    if target.contains("://") || target.contains("github.com/") {
+    // スキームの無い URL は、github.com のほか、HOST/OWNER/REPO/pull/<番号> の形で HOST が GitHub のホストのもの
+    // （ブランチ名の revert/pull/1、release-1.2/pull/5、ghe/pull/42 は URL とみなさない）
+    let hosts = crate::github::Hosts::from_env();
+    let schemeless_pr_url = matches!(
+        target.split('/').collect::<Vec<_>>().as_slice(),
+        [host, _, _, "pull", number, ..]
+            if hosts.is_host(host) && number.starts_with(|c: char| c.is_ascii_digit())
+    );
+    if target.contains("://") || target.contains("github.com/") || schemeless_pr_url {
         let pr = pr_url::parse_allowing_fragment(&target).map_err(|why| {
             eprintln!("{why}");
             1
         })?;
-        repo_flag = format!(" -R {}", pr.repo);
+        repo_flag = format!(" -R {}", pr.spec());
         target = pr.number.clone();
-        gh.repo = Some(pr.repo);
+        gh.pr = Some(pr);
     }
     let mut pr_number = String::new();
     let mut head_sha = String::new();

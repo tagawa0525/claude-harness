@@ -27,7 +27,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     }
     crate::gh::run_for_repo(
-        &pr.repo,
+        &pr,
         &[
             "api",
             &format!(

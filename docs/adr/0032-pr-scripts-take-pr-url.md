@@ -5,7 +5,7 @@ date: 2026-10-12
 requires: []
 supersedes: []
 superseded-by:
-issues: ["#339"]
+issues: ["#339", "#466"]
 ---
 
 # ADR-0032: PR のスクリプトは PR の URL で対象を受け、cwd のリポジトリに頼らない
@@ -38,7 +38,8 @@ CLAUDE.md に「PR のリポジトリの worktree で実行する」と書いた
 - `gh` は `GH_REPO` を `gh pr` の対象にも `gh api` の `{owner}` / `{repo}` にも使う（git のリポジトリの外でも効くことを
   2026-10-12 に `GH_REPO=cli/cli gh api 'repos/{owner}/{repo}'` と `gh api graphql -F owner='{owner}'` で確かめた）。
   スクリプトの中の個々の呼び出しを書き換えずに、cwd への依存をまとめて断てる
-- `GH_HOST=github.com` も export する。`gh api` は `GH_REPO` のホストより環境の `GH_HOST` を使う
+- `GH_HOST` に PR の URL のホスト（github.com か GitHub Enterprise のホスト。受けるホストは ADR-0113）も export する。
+  `gh api` は `GH_REPO` のホストより環境の `GH_HOST` を使う
   （`GH_HOST=ghe.example.com GH_REPO=github.com/cli/cli gh api …` が ghe.example.com へつなぐことを 2026-10-12 に確かめた）
 - 案内と下請けのスクリプトには、受けた URL からページ・クエリ・`#` 以降を除いた PR の URL を渡す
 - 対象が URL で決まるので、`gh-wait-review.sh` の「cwd に GitHub のリモートが無ければ `SKIP`」の判定は外す。残すと、
@@ -76,3 +77,8 @@ CLAUDE.md に「PR のリポジトリの worktree で実行する」と書いた
 
 - `.claude/tests/scripts/gh-pr-review.sh` で、各スクリプトが URL の無い呼び出しを使い方の表示で拒むこと、`gh` が
   URL のリポジトリを `GH_REPO` で受けること、GitHub のリモートの無い cwd でも `gh-wait-review.sh` が待つこと
+
+## 変更
+
+- 2026-12-10: gh に渡す `GH_HOST` を、PR の URL のホストにした。前は「`GH_HOST=github.com` も export する」。会社の環境の
+  GitHub Enterprise の PR も同じスクリプトで扱うため（#466。GitHub Enterprise のホストの受け方は ADR-0113）

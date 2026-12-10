@@ -79,9 +79,9 @@ pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
     )
 }
 
-/// リモートのいずれかが github.com を指すか（PR フローの適用対象か）
+/// リモートのいずれかが GitHub（github.com か CLAUDE_HOOKS_GITHUB_HOSTS のホスト。[`crate::github`]）を指すか（PR フローの適用対象か）
 pub fn has_github_remote(dir: &Path) -> bool {
-    git(dir, &["remote", "-v"]).is_some_and(|s| s.contains("github.com"))
+    git(dir, &["remote", "-v"]).is_some_and(|s| crate::github::mentions(&s))
 }
 
 /// 他人のプロジェクトの fork（上流に PR を出す worktree）か。`upstream` リモートの有無で判定する。

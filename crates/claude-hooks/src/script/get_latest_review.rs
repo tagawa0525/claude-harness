@@ -79,7 +79,7 @@ pub fn summary(pr: &pr_url::Pr) -> Result<String, i32> {
     // Copilot のレビューを提出の順に全件（周回の数に全件が要る）。--paginate に配列を返す --jq を渡すと、ページごとの
     // 配列がつながって不正な JSON になるので、要素を 1 つずつ出させて読む
     let stdout = crate::gh::output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
@@ -112,7 +112,7 @@ pub fn summary(pr: &pr_url::Pr) -> Result<String, i32> {
     let review_id = latest["id"].as_u64().unwrap_or_default();
     let inline = {
         let stdout = crate::gh::output_for_repo(
-            &pr.repo,
+            pr,
             &[
                 "api",
                 "--paginate",

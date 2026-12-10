@@ -32,7 +32,7 @@ PR のレビューコメントを確認し、対応する。件数・状態・�
 
 ## Step 1: 対象の特定
 
-スクリプトには PR の URL（`https://github.com/{owner}/{repo}/pull/{n}`。以下 `{pr_url}`）を渡す。
+スクリプトには PR の URL（`https://{host}/{owner}/{repo}/pull/{n}`。`{host}` は github.com か `CLAUDE_HOOKS_GITHUB_HOSTS` のホスト。以下 `{pr_url}`）を渡す。
 
 - コメント URL（`…/pull/{n}#discussion_r{id}`）→ そのまま渡し、出力の `comment_id` のコメントだけに対応する。
   `{pr_url}` は出力の `url`

@@ -44,6 +44,16 @@ home-manager の構成で `claude-harness.homeManagerModules.default` を import
 - symlink を作れること（開発者モードか `SeCreateSymbolicLinkPrivilege`）。無いと `worktree-add` の `.worktreelink` が使えない
 - Git for Windows は新しい版にする。`commit-refs` の履歴の書き換えが使う `git fast-export --signed-commits` を、2.47.1 は知らない（2.56.1 では動いた。最小の版は確かめていない）
 
+## GitHub Enterprise で使う
+
+hook とスクリプトは、github.com と、環境変数 `CLAUDE_HOOKS_GITHUB_HOSTS`（カンマか空白で区切ったホストの一覧）の
+ホストを GitHub とみなす（ADR-0113）。GitHub Enterprise の機械では、`gh auth login --hostname <ホスト>` でログインし、
+`CLAUDE_HOOKS_GITHUB_HOSTS` にそのホストを設定する（シェルの環境か、settings.json の `env`）。設定しないと、リモートが
+GitHub を指すかの判定（PR の流れを使うか）と、PR の URL の受け付けが、そのホストを GitHub とみなさない。
+
+gh の `GH_HOST` は機械全体に設定しない。設定すると、gh はそのホストに合わないリモートのリポジトリ（同じ機械の
+github.com のリポジトリ）を解けなくなる。
+
 ## 経緯
 
 2026-11-12 に nixfiles から切り出した。履歴はハーネスのパスだけを残して引き継いでいる。切り出しの決定は nixfiles の

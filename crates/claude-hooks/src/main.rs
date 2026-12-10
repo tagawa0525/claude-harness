@@ -30,6 +30,7 @@ mod gh;
 mod git;
 mod git_args;
 mod git_hook;
+mod github;
 mod gitleaks;
 mod input;
 mod interrupt;
@@ -70,9 +71,14 @@ fn local_review_covers(args: &[String]) -> ! {
     let [repo, number, head] = args else {
         usage();
     };
-    let covered = std::env::current_dir()
-        .map_err(|_| ())
-        .and_then(|dir| rules::local_review_covers_for_pr(&dir, repo, number, head));
+    // ホストは呼んだ側（decide-next）が GH_HOST で渡す。無ければ GH_HOST を触らず gh の既定に任せる
+    let host = std::env::var("GH_HOST")
+        .ok()
+        .filter(|h| !h.is_empty())
+        .map(|h| h.to_ascii_lowercase());
+    let covered = std::env::current_dir().map_err(|_| ()).and_then(|dir| {
+        rules::local_review_covers_for_pr(&dir, host.as_deref(), repo, number, head)
+    });
     // gh や git を起動できなかった理由（output::notice）は、覆われていないときの終了コード 1 と見分けられるよう標準エラーに出す
     for notice in output::take_notices() {
         eprintln!("{notice}");

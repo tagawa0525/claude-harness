@@ -1113,12 +1113,13 @@ fn push_repos(remote: &str) -> Result<Vec<String>, String> {
     .unwrap_or_default();
     let rewritten = git(&["remote", "get-url", "--push", "--all", remote]).unwrap_or_default();
     let mut repos: Vec<String> = Vec::new();
+    let hosts = crate::github::Hosts::from_env();
     for url in configured.lines().chain(rewritten.lines()) {
-        match github_repo(url) {
+        match github_repo(url, &hosts) {
             // GitHub の owner と name は大文字と小文字を区別しない
             Some(repo) if !repos.iter().any(|r| r.eq_ignore_ascii_case(&repo)) => repos.push(repo),
             Some(_) => {}
-            None if on_github(url) => {
+            None if on_github(url, &hosts) => {
                 return Err(format!(
                     "{remote} の URL（{}）から GitHub のリポジトリを読めない",
                     shown_url(url)
@@ -1131,20 +1132,18 @@ fn push_repos(remote: &str) -> Result<Vec<String>, String> {
 }
 
 /// gh が既定のリポジトリを決められそうか。gh は git remote -v の GitHub の URL か GH_REPO（空なら使わない）から
-/// 決め、決められないと gh pr list は -R なしではいつも失敗する。URL はホストの一致（on_github）でなく、github.com を
-/// 含むか（大文字と小文字を区別しない）で見る。gh は ssh の設定から別名（github.com-work）の実のホストを読むので、
+/// 決め、決められないと gh pr list は -R なしではいつも失敗する。URL はホストの一致（on_github）でなく、GitHub のホストを
+/// 含むか（[`crate::github::mentions`]）で見る。gh は ssh の設定から別名（github.com-work）の実のホストを読むので、
 /// ホストの一致では探さずに消しうる。決められない URL を含めても、gh が失敗して残す側に倒れる
 fn gh_has_default() -> bool {
     std::env::var_os("GH_REPO").is_some_and(|v| !v.is_empty())
-        || git(&["remote", "-v"])
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .contains("github.com")
+        || crate::github::mentions(&git(&["remote", "-v"]).unwrap_or_default())
 }
 
 /// repo（None なら gh の既定のリポジトリ）で、branch を filter（--head か --base）にした state（open か merged）の PR
 /// の field の値（gh の返す新しい順。空行を除く）。gh pr list が失敗すれば、その標準エラー。-R の owner/name のホストは
-/// 環境の GH_HOST で決まるので、push 先の URL から読んだ github.com に固定する（crate::gh の for_repo と同じ）
+/// 環境の GH_HOST で決まるので、push 先の URL から読んだホスト（[`github_repo`] の値の先頭。無ければ github.com）に
+/// 固定する（crate::gh の for_repo と同じ）
 fn prs(
     repo: Option<&str>,
     filter: &str,
@@ -1155,7 +1154,7 @@ fn prs(
     let mut cmd = gh();
     cmd.args(["pr", "list"]);
     if let Some(repo) = repo {
-        cmd.args(["-R", repo]).env("GH_HOST", "github.com");
+        cmd.args(["-R", repo]).env("GH_HOST", repo_host(repo));
     }
     let jq = format!(".[].{field}");
     cmd.args([
@@ -1267,44 +1266,37 @@ fn commands(found: &[(String, Vec<String>)], branch: &str, remote: &str, default
     lines.join("\n")
 }
 
-/// URL のホストとパス（`<scheme>://[<user>@]<host>[:<port>]/<path>` の形と、git の scp の形 `[<user>@]<host>:<path>`）
-fn host_and_path(url: &str) -> Option<(&str, &str)> {
-    match url.split_once("://") {
-        Some((_, rest)) => {
-            let (authority, path) = rest.split_once('/')?;
-            let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-            Some((host.split_once(':').map_or(host, |(h, _)| h), path))
-        }
-        None => {
-            // git は、最初の / より前に : があるものを scp の形と読む（無ければローカルのパス）
-            let (authority, path) = url.split_once(':')?;
-            if authority.contains('/') {
-                return None;
-            }
-            Some((
-                authority.rsplit_once('@').map_or(authority, |(_, h)| h),
-                path,
-            ))
-        }
-    }
+/// リモートの URL のホストが GitHub（github.com か一覧のホスト。[`crate::github::Hosts`]）か
+fn on_github(url: &str, hosts: &crate::github::Hosts) -> bool {
+    crate::github::host_and_path(url).is_some_and(|(host, _)| hosts.is_host(host))
 }
 
-/// リモートの URL のホストが GitHub か（大文字と小文字は区別しない）
-fn on_github(url: &str) -> bool {
-    host_and_path(url).is_some_and(|(host, _)| host.eq_ignore_ascii_case("github.com"))
-}
-
-/// リモートの URL が GitHub のリポジトリを指すなら、その owner/name
-fn github_repo(url: &str) -> Option<String> {
-    if !on_github(url) {
+/// リモートの URL が GitHub のリポジトリを指すなら、gh の `-R` の形（github.com なら owner/name、ほかのホストなら
+/// host/owner/name）
+fn github_repo(url: &str, hosts: &crate::github::Hosts) -> Option<String> {
+    if !on_github(url, hosts) {
         return None;
     }
-    let (_, path) = host_and_path(url)?;
+    let (host, path) = crate::github::host_and_path(url)?;
     let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     match path.split('/').collect::<Vec<_>>().as_slice() {
-        [owner, name] if !owner.is_empty() && !name.is_empty() => Some(format!("{owner}/{name}")),
+        [owner, name] if !owner.is_empty() && !name.is_empty() => {
+            Some(if host.eq_ignore_ascii_case(crate::github::DEFAULT_HOST) {
+                format!("{owner}/{name}")
+            } else {
+                format!("{}/{owner}/{name}", host.to_ascii_lowercase())
+            })
+        }
         _ => None,
+    }
+}
+
+/// [`github_repo`] の値のホスト（owner/name なら github.com）
+fn repo_host(repo: &str) -> &str {
+    match repo.split('/').collect::<Vec<_>>().as_slice() {
+        [host, _, _] => host,
+        _ => crate::github::DEFAULT_HOST,
     }
 }
 
@@ -1324,7 +1316,8 @@ fn shown_url(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{github_repo, on_github, shown_url};
+    use super::{github_repo, on_github, repo_host, shown_url};
+    use crate::github::Hosts;
 
     #[test]
     fn shown_url_drops_the_userinfo_of_urls_with_a_scheme() {
@@ -1353,12 +1346,13 @@ mod tests {
 
     #[test]
     fn on_github_matches_the_host_not_a_substring() {
-        assert!(on_github("https://github.com/octo"));
-        assert!(on_github("git@GitHub.com:octo"));
+        assert!(on_github("https://github.com/octo", &Hosts::with("")));
+        assert!(on_github("git@GitHub.com:octo", &Hosts::with("")));
         assert!(!on_github(
-            "https://github.com.mirror.example/octo/repo.git"
+            "https://github.com.mirror.example/octo/repo.git",
+            &Hosts::with("")
         ));
-        assert!(!on_github("/srv/github.com/repo.git"));
+        assert!(!on_github("/srv/github.com/repo.git", &Hosts::with("")));
     }
 
     #[test]
@@ -1376,7 +1370,11 @@ mod tests {
             "ssh://git@github.com:22/octo/repo",
             "https://GitHub.com/octo/repo",
         ] {
-            assert_eq!(github_repo(url).as_deref(), Some("octo/repo"), "{url}");
+            assert_eq!(
+                github_repo(url, &Hosts::with("")).as_deref(),
+                Some("octo/repo"),
+                "{url}"
+            );
         }
     }
 
@@ -1390,7 +1388,36 @@ mod tests {
             "https://github.com/octo/repo/extra",
             "git@github.com:repo.git",
         ] {
-            assert_eq!(github_repo(url), None, "{url}");
+            assert_eq!(github_repo(url, &Hosts::with("")), None, "{url}");
         }
+    }
+
+    #[test]
+    fn github_repo_writes_the_host_of_a_listed_enterprise_host() {
+        let hosts = Hosts::with("ghe.example.com");
+        for url in [
+            "git@ghe.example.com:octo/repo.git",
+            "https://GHE.example.com/octo/repo",
+        ] {
+            assert_eq!(
+                github_repo(url, &hosts).as_deref(),
+                Some("ghe.example.com/octo/repo"),
+                "{url}"
+            );
+        }
+        assert_eq!(
+            github_repo("git@ghe.example.com:octo/repo.git", &Hosts::with("")),
+            None
+        );
+        assert_eq!(
+            github_repo("git@github.com:octo/repo.git", &hosts).as_deref(),
+            Some("octo/repo")
+        );
+    }
+
+    #[test]
+    fn repo_host_is_the_host_of_the_repository_or_github_com() {
+        assert_eq!(repo_host("ghe.example.com/octo/repo"), "ghe.example.com");
+        assert_eq!(repo_host("octo/repo"), "github.com");
     }
 }

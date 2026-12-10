@@ -126,7 +126,7 @@ pub fn main(args: &[String]) -> i32 {
     // ブランチの上流のリモートへ行き、起点の origin/* が更新されない）
     if from.is_none()
         && !has_local(branch)
-        && remotes.contains("github.com")
+        && crate::github::mentions(&remotes)
         && git(here, &["remote", "get-url", "origin"]).is_some()
         && !git_inherit(here, &["fetch", "-q", "origin"])
     {
@@ -234,7 +234,7 @@ pub fn main(args: &[String]) -> i32 {
     // fork の運用（GitHub のリモートが複数）では、gh の解決先が worktree に引き継がれないことがある
     let github_remotes: std::collections::BTreeSet<&str> = remotes
         .lines()
-        .filter(|l| l.contains("github.com") && l.contains("(fetch)"))
+        .filter(|l| crate::github::mentions(l) && l.contains("(fetch)"))
         .filter_map(|l| l.split_whitespace().next())
         .collect();
     if github_remotes.len() >= 2 {

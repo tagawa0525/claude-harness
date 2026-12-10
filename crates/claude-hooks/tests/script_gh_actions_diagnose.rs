@@ -51,6 +51,100 @@ fn a_transient_api_failure_of_a_pr_url_suggests_one_rerun_in_that_repository() {
 }
 
 #[test]
+fn a_ghe_pr_url_is_diagnosed_and_rerun_on_its_host() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-actions-diagnose",
+        &["https://ghe2.example.com/octo/repo/pull/7"],
+        &[
+            (PR, 0),
+            (RUN_FAIL, 0),
+            (JOBS_FAIL, 0),
+            ("##[error]Request failed: HTTP 502\n", 0),
+            ("", 0),
+            ("[]", 0),
+        ],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe2.example.com")],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(
+        text.contains("gh run rerun 100 -R ghe2.example.com/octo/repo"),
+        "{text}"
+    );
+    assert!(
+        fake.env()
+            .lines()
+            .all(|l| l == "GH_REPO=octo/repo" || l == "GH_HOST=ghe2.example.com"),
+        "{}",
+        fake.env()
+    );
+}
+
+#[test]
+fn a_ghe_pr_url_without_a_scheme_stops_instead_of_reading_it_as_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-actions-diagnose",
+        &["ghe2.example.com/octo/repo/pull/7"],
+        &[("[]", 0)],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe2.example.com")],
+    );
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert!(stderr(&out).contains("PR の URL"), "{}", stderr(&out));
+    assert_eq!(fake.log(), "");
+}
+
+#[test]
+fn a_branch_name_that_contains_pull_is_diagnosed_as_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls(
+        "gh-actions-diagnose",
+        &["revert/pull/123-fix"],
+        &[("[]", 0), ("", 1)],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("BRANCH: revert/pull/123-fix\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn a_branch_name_with_a_dot_before_pull_is_diagnosed_as_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls(
+        "gh-actions-diagnose",
+        &["release-1.2/pull/5-fix"],
+        &[("[]", 0), ("", 1)],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("BRANCH: release-1.2/pull/5-fix\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn a_branch_that_starts_with_a_listed_host_but_is_not_a_pr_url_is_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-actions-diagnose",
+        &["ghe/pull/42"],
+        &[("[]", 0), ("", 1)],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe")],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("BRANCH: ghe/pull/42\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
 fn no_run_is_none_and_unreachable_checks_are_unavailable() {
     let fake = FakeGh::new();
     let out = fake.run_calls("gh-actions-diagnose", &["feat/x"], &[("[]", 0), ("", 1)]);

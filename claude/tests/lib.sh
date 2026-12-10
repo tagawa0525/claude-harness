@@ -22,6 +22,8 @@ mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
 export GIT_CONFIG_NOSYSTEM=1
 export GH_CONFIG_DIR="$HOME/.config/gh"
+# GitHub のホストの一覧（ADR-0113）は、テストを実行する人の環境（GitHub Enterprise の機械）によらない
+unset CLAUDE_HOOKS_GITHUB_HOSTS
 git config --global user.name test
 git config --global user.email test@example.com
 git config --global init.defaultBranch main

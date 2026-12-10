@@ -60,10 +60,10 @@ pub fn main(args: &[String]) -> i32 {
             return 5;
         }
     };
-    let canonical = format!("https://github.com/{}/pull/{}", pr.repo, pr.number);
+    let canonical = pr.url();
 
     // PR の解決や待ちの失敗を「PR が無い」と混同しないよう、gh を使えるかを先に確かめる
-    match crate::gh::quiet_status_for_repo(&pr.repo, &["auth", "status"]) {
+    match crate::gh::quiet_status_for_repo(&pr, &["auth", "status"]) {
         Err(_) => {
             println!("ERROR: gh コマンドが見つかりません");
             return 4;
@@ -76,7 +76,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     // 待つ間の取得は gh の失敗を 0 件として扱うので、PR が在るかはここで 1 度だけ確かめ、「PR が無い」が時間切れに
     // 化けないようにする
-    if crate::gh::quiet_output_for_repo(&pr.repo, &["pr", "view", &pr.number, "--json", "number"])
+    if crate::gh::quiet_output_for_repo(&pr, &["pr", "view", &pr.number, "--json", "number"])
         .is_none()
     {
         println!(
@@ -142,7 +142,7 @@ fn copilot_checks(pr: &pr_url::Pr) -> String {
         return "unknown".to_string();
     };
     let Some(out) = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
@@ -181,7 +181,7 @@ fn unresolved_threads(pr: &pr_url::Pr) -> String {
 /// PR の今の head。取れないか空なら None
 fn head(pr: &pr_url::Pr) -> Option<String> {
     let out = crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "pr",
             "view",
@@ -239,7 +239,7 @@ fn intervals(var: &str, default: &str) -> Vec<u64> {
 
 /// PR のレビューの一覧。取れなければ空の一覧として、待ちを続ける
 fn reviews(pr: &pr_url::Pr) -> Vec<Value> {
-    crate::gh::quiet_output_for_repo(&pr.repo, &["pr", "view", &pr.number, "--json", "reviews"])
+    crate::gh::quiet_output_for_repo(pr, &["pr", "view", &pr.number, "--json", "reviews"])
         .and_then(|out| serde_json::from_slice::<Value>(&out).ok())
         .and_then(|v| v["reviews"].as_array().cloned())
         .unwrap_or_default()
@@ -293,7 +293,7 @@ fn copilot_run_failed(pr: &pr_url::Pr) -> bool {
     // チェックの多い PR で取りこぼさないよう全ページを見る。--paginate に配列を返す --jq を渡すと不正な JSON に
     // なるので、名前を 1 つずつ出させる
     crate::gh::quiet_output_for_repo(
-        &pr.repo,
+        pr,
         &[
             "api",
             "--paginate",
