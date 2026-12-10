@@ -210,6 +210,9 @@ fn layer_site(
                             path.display()
                         ));
                     }
+                    if !value.is_string() {
+                        return Err(wrong_type(&format!("env.{name}"), "文字列"));
+                    }
                     target.insert(name.clone(), value.clone());
                 }
             }
