@@ -998,13 +998,19 @@ fn without_arguments_a_draft_the_site_does_not_deliver_does_not_stop() {
 }
 
 #[test]
-fn without_arguments_a_draft_of_the_site_settings_stops() {
-    // claude-setup settings は層の claude-settings.json を作業ツリーから読むので、書きかけを配らない
+fn a_draft_of_the_site_settings_is_not_applied() {
+    // 記録した層の clone は origin の既定のブランチのコミットから配るので、書きかけの settings は settings.json に入らない
     let home = Home::new();
     let _other = clones(&home);
     let site = site_clone(&home);
-    write(&site.join("claude-settings.json"), "{}");
-    home.stops(&format!("claude-sync --site {}", site.display()));
+    write(
+        &site.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(draft:*)"]}}"#,
+    );
+    home.sync_default();
+    let out = home.settings(r#"{"permissions": {"allow": ["Read"]}}"#);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(!read(&home.dest("settings.json")).contains("draft"));
 }
 
 #[test]
@@ -1019,8 +1025,8 @@ fn a_site_file_inside_a_common_skill_directory_stops() {
 }
 
 #[test]
-fn with_a_source_a_draft_in_the_remembered_site_clone_stops_without_pulling() {
-    // home-manager の activation はソースを渡すので層を pull しないが、書きかけの層は配らない
+fn with_a_source_a_draft_in_the_remembered_site_clone_is_not_delivered() {
+    // home-manager の activation（ソースを渡す同期）は、層の clone で作業中でも止まらず、コミット済みの層を配る
     let home = Home::new();
     let _other = clones(&home);
     let src = home.0.join("src");
@@ -1028,21 +1034,23 @@ fn with_a_source_a_draft_in_the_remembered_site_clone_stops_without_pulling() {
     let site = site_clone(&home);
     write(&site.join("claude/scripts/run.sh"), "draft");
     let out = home.sync(Some(&src));
-    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(out.status.success(), "{}", stderr(&out));
     assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
 
 #[test]
-fn with_a_source_a_remembered_site_clone_off_its_default_branch_stops() {
+fn a_site_clone_on_another_branch_delivers_its_origin_default_branch() {
     let home = Home::new();
     let _other = clones(&home);
     let src = home.0.join("src");
     write(&src.join("claude/CLAUDE.md"), "# common\n");
     let site = site_clone(&home);
     home.git(&site, &["switch", "-q", "-c", "feat/x"]);
+    write(&site.join("claude/scripts/run.sh"), "feature");
+    home.git(&site, &["commit", "-qam", "feature"]);
     let out = home.sync(Some(&src));
-    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
-    assert!(stderr(&out).contains("feat/x"), "{}", stderr(&out));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
 
 #[test]
@@ -1064,16 +1072,15 @@ fn changing_the_site_says_to_run_settings_again() {
 }
 
 #[test]
-fn a_draft_in_the_site_clone_stops_before_the_common_clone_is_pulled() {
+fn an_unpushed_commit_in_the_site_clone_is_not_delivered() {
+    // 配るのは origin の既定のブランチ（レビューしてマージしたもの）
     let home = Home::new();
-    let other = clones(&home);
+    let _other = clones(&home);
     let site = site_clone(&home);
-    advance(&home, &other, "v2");
-    write(&site.join("claude/scripts/run.sh"), "draft");
-    let out = home.sync(None);
-    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
-    // 共通の clone を進めないので、止めた後も前の状態を同期し直せる
-    assert_eq!(read(&home.clone_dir().join("claude/CLAUDE.md")), "v1");
+    write(&site.join("claude/scripts/run.sh"), "unpushed");
+    home.git(&site, &["commit", "-qam", "unpushed"]);
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
 
 #[cfg(unix)]
@@ -1088,6 +1095,69 @@ fn a_site_in_the_nix_store_is_not_recorded() {
         "--site".as_ref(),
         "/nix/store/0000-site".as_ref(),
     ]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
+}
+
+impl Home {
+    /// `claude-setup settings --static <statics>`
+    fn settings(&self, statics: &str) -> Output {
+        let path = self.0.join("static.json");
+        std::fs::write(&path, statics).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_claude-setup"));
+        self.env(&mut command);
+        command
+            .arg("settings")
+            .arg("--static")
+            .arg(&path)
+            .output()
+            .unwrap()
+    }
+}
+
+#[test]
+fn a_site_skill_already_in_claude_that_sync_did_not_deliver_stops() {
+    // ユーザーが置いたスキルか、Nix の外部のスキルを、層が黙って上書きしない
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&home.dest("skills/run/SKILL.md"), "user skill");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("skills/run"), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "user skill");
+}
+
+#[test]
+fn a_site_skill_the_last_sync_delivered_is_updated() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    write(&site.join("claude/skills/run/SKILL.md"), "site skill v2");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "site skill v2");
+}
+
+#[test]
+fn an_empty_or_flag_like_site_value_is_a_usage_error() {
+    let home = Home::new();
+    let (src, _site) = common_and_site(&home);
+    for value in ["", "--no-site"] {
+        let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), value.as_ref()]);
+        assert_eq!(out.status.code(), Some(2), "{value:?}: {}", stderr(&out));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_into_the_nix_store_is_not_recorded_as_a_site() {
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let link = home.0.join("result");
+    std::os::unix::fs::symlink("/nix/store/0000-site", &link).unwrap();
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), link.as_os_str()]);
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
 }
