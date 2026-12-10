@@ -46,9 +46,12 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
      claude-sync も実行しない。マージした変更が `claude/` だけでも、そのスキルが lock にまだ入っていない hook の変更と対に
      なっている（hook が照合する文字列を変えた前の PR の続き）ときは、先に入れると新しいスキルを前の hook が拒否するので、
      rebuild が通るまで claude-sync を実行しない
-   - 層の記録が無かったなら、rebuild の後（`--site` を知る claude-setup が入った後）で、層の clone を書きかけの無い main に
-     してから `claude-sync --site ~/nix/claude-harness-home` で記録し、層の許可を settings.json に入れるため rebuild をもう 1 度
-     実行する（`--site` の回は作業ツリーを配布し、記録した後の同期は origin/HEAD の指すブランチを配布する）。共通に同じ名前の
+   - 層の記録が無かったなら、rebuild が通った後（`--site` を知る claude-setup が入り、lock が main に進んだ後）で、層の clone を書きかけの無い main に
+     してから `claude-sync --site ~/nix/claude-harness-home` で記録する（`--site` の回は作業ツリーを配布し、記録した後の同期は
+     origin/HEAD の指すブランチを配布する）。層の許可を settings.json に入れるため、今の home-manager の generation の
+     activation を `~/.local/state/home-manager/gcroots/current-home/activate` で実行し直す（sudo は要らない。rebuild を
+     もう 1 度実行しても、構成が同じなので activation は走らない）。activation は lock のバージョンの共通のハーネスを同期し直すので、
+     rebuild が止まって claude-sync だけを先に実行した間は実行しない（先に入れた main のバージョンが lock のバージョンに戻る）。共通に同じ名前の
      スキルが残っている間（層に移す PR を配備する前）に記録すると、同期が重なりで止まる
 3. 確かめる
 
@@ -78,6 +81,6 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
 
 - NixOS の機械は、次の `nix-rebuild update`（毎日の自動更新を含む）で lock が進み、activation が `claude-setup sync` を呼ぶ。
   層を記録していない機械（共通から Slurm を除いた PR #471 の後に初めて更新する機械。r995 を含む）は、その更新で /slurm-run と
-  slurm-*.sh を失うので、更新の後に、その機械で手順 2 の最後の項（層の記録と、もう 1 度の rebuild）を行う。記録が済むまでの
+  slurm-*.sh を失うので、更新の後に、その機械で手順 2 の最後の項（層の記録と、activation の再実行）を行う。記録が済むまでの
   間は、共通の CLAUDE.md のとおり、重い計算はユーザーに確かめてから始める
 - Windows の機械は /harness-install の更新の手順
