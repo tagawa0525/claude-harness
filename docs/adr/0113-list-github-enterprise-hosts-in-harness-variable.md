@@ -62,7 +62,7 @@ gh の振る舞い（gh の文書と、ローカルレビューの指摘。2026-
 - pre-merge-check は、gh が返した PR の url（`gh pr view --json url`）のホストを、gh が解いてつないだホストとして一覧を
   問わず使う。url を読めなければ `-R` のホスト、ホストの無い `-R`（`OWNER/REPO`）なら gh と同じく GH_HOST か
   github.com、`-R` も無ければ cwd のリポジトリの url（`gh repo view`）のホスト。どれも読めなければ `GH_HOST` を触らず
-  gh の既定のホストに任せる。PR のホストが一覧に無ければ、一覧に足すよう示して止め、`/gh-actions-check` の案内を書かない
+  gh の既定のホストに任せる。PR のホストが一覧に無ければ、一覧に追加するよう示して止め、`/gh-actions-check` の案内を書かない
   （止めた後に案内する PR のスクリプトが、一覧に無いホストの URL を受けないため）。案内の URL は PR の url のポートを残す
 - リモートの判定は、github.com は含むかで見て（ssh の設定の別名 `github.com-work` を数える）、一覧のホストは語ごとの URL の
   ホストが一致するか、scp の形の ssh の別名（`<ホスト>-<. を含まない名前>`）のときだけ数える（短いホスト名を、別の
@@ -81,7 +81,7 @@ proposed）、PR の流れを GHE で動かすことを先に済ませるため�
 - GHE の機械では、`gh auth login --hostname <ホスト>` と `CLAUDE_HOOKS_GITHUB_HOSTS` の設定が要る（README の
   「GitHub Enterprise で使う」）。設定しないと、GHE のリモートを GitHub のリモートとみなさず、GHE の PR の URL を拒む
 - pre-merge-check の API の呼び出しは、PR のホストを `GH_HOST` で渡す（`gh::gh_on`）
-- http で配る GHE は受けない（PR の URL は `https://` だけを読む。会社の GHE が http なら、そのときに足す）
+- http で配る GHE は受けない（PR の URL は `https://` だけを読む。会社の GHE が http なら、そのときに対応する）
 - pre-merge-check は、PR の url も `-R` も無いとき、cwd のリポジトリに `gh repo view` を url、owner、name の 3 回呼ぶ。
   1 回にまとめると sh のテストの偽の gh の応答を作り直すことになるので、まとめていない
 
