@@ -83,6 +83,8 @@ pub enum Site<'a> {
     Recorded,
     /// この層を使い、記録する
     Use(&'a Path),
+    /// この層の作業ツリーをこの回だけ配り、記録は変えない（書きかけの層の worktree を試す）
+    Try(&'a Path),
     /// 記録を消し、層なしで同期する
     Forget,
 }
@@ -116,7 +118,7 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new"));
     let _ = fs::remove_dir_all(&snapshot_new);
     if let Some(dir) = &site_dir {
-        if matches!(site, Site::Recorded) && dir.join(".git").exists() {
+        if matches!(site, Site::Recorded) && has_origin(dir) {
             export_origin_default(dir, source.is_none(), &snapshot_new)?;
         } else {
             copy_working_tree(dir, &snapshot_new)?;
@@ -215,13 +217,20 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     replace_with(&to.join(MANIFEST), |tmp| fs::write(tmp, &text))
         .map_err(|e| io_stop(&to.join(MANIFEST), &e))?;
     // コピーを置き換える（settings が読む。層が無ければ消す）
+    // 古いコピーを脇に退けてから新しいコピーを置き、その後で古いコピーを消す（置けなかったとき、コピーが無い状態を残さない）
     let snapshot = to.join(SITE_SNAPSHOT);
+    let snapshot_old = to.join(format!("{SITE_SNAPSHOT}.old"));
+    let _ = fs::remove_dir_all(&snapshot_old);
     if snapshot.exists() {
-        fs::remove_dir_all(&snapshot).map_err(|e| io_stop(&snapshot, &e))?;
+        fs::rename(&snapshot, &snapshot_old).map_err(|e| io_stop(&snapshot, &e))?;
     }
-    if snapshot_new.exists() {
-        fs::rename(&snapshot_new, &snapshot).map_err(|e| io_stop(&snapshot, &e))?;
+    if snapshot_new.exists()
+        && let Err(e) = fs::rename(&snapshot_new, &snapshot)
+    {
+        let _ = fs::rename(&snapshot_old, &snapshot);
+        return Err(io_stop(&snapshot, &e));
     }
+    let _ = fs::remove_dir_all(&snapshot_old);
     record_site(&to, &site)?;
     if !matches!(site, Site::Recorded) {
         println!(
@@ -241,6 +250,9 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
 fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
     match site {
         Site::Forget => Ok(None),
+        Site::Try(dir) => std::path::absolute(dir)
+            .map(Some)
+            .map_err(|e| read_stop(dir, &e)),
         Site::Use(dir) => {
             let dir = std::path::absolute(dir).map_err(|e| read_stop(dir, &e))?;
             // nix store の層は記録しない。activation が store の層を渡すと clone の記録を上書きし、GC の後に同期が止まる。
@@ -290,7 +302,7 @@ pub fn recorded_site(to: &Path) -> Result<Option<PathBuf>, Stop> {
 fn record_site(to: &Path, site: &Site) -> Result<(), Stop> {
     let record = to.join(SITE_RECORD);
     match site {
-        Site::Recorded => Ok(()),
+        Site::Recorded | Site::Try(_) => Ok(()),
         Site::Forget => match fs::remove_file(&record) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io_stop(&record, &e)),
             _ => Ok(()),
@@ -346,28 +358,51 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     Err(stop(&lines))
 }
 
-/// 記録した層の clone の、origin の既定のブランチのコミットを dest に書き出す（作業ツリーと index は触らない）。fetch なら
-/// 先に origin を fetch する（引数なしの同期。activation はネットワークにつながず、手元の origin の ref を使う）
+/// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配る）
+fn has_origin(dir: &Path) -> bool {
+    dir.join(".git").exists() && git_quiet(dir, &["remote", "get-url", "origin"]).is_some()
+}
+
+/// 記録した層の clone の、origin の既定のブランチのコミットの claude と claude-settings.json を dest に書き出す（clone の
+/// 作業ツリーと index は触らない）。fetch なら先に origin を fetch する（引数なしの同期。activation はネットワークに
+/// つながず、手元の origin の ref を使う）。既定のブランチは origin/HEAD から決め、無ければ推さずに止める
 fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), Stop> {
     let shown = repo.display();
+    // activation の PATH に git が無いと、下の git の失敗は何も出さないので、理由を先に出す
+    if let Err(e) = Command::new("git").arg("--version").output() {
+        return Err(stop(&[format!(
+            "❌ git を起動できません（{e}）。環境の層 {shown} のコミットを書き出せないので、ここで止めます"
+        )]));
+    }
     if fetch && git_out(repo, &["fetch", "-q", "origin"]).is_none() {
         return Err(stop(&[format!(
             "❌ 環境の層 {shown} を git fetch できません（上の git の出力を参照）。古い層を配らないよう、ここで止めます"
         )]));
     }
-    let rev = git_quiet(
+    let Some(rev) = git_quiet(
         repo,
         &["symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"],
     )
-    .filter(|r| !r.is_empty())
-    .unwrap_or_else(|| "origin/main".to_string());
+    .filter(|r| !r.is_empty()) else {
+        return Err(stop(&[
+            format!(
+                "❌ 環境の層 {shown} の origin の既定のブランチ（refs/remotes/origin/HEAD）が分かりません。別のブランチを配らないよう、推さずに止めます"
+            ),
+            format!("   git -C {shown} remote set-head origin -a で決めてから、もう一度実行します"),
+        ]));
+    };
     fs::create_dir_all(dest).map_err(|e| io_stop(dest, &e))?;
-    // 別の index に読み、その index から dest の下に書き出す（clone の index と作業ツリーを変えない）
-    let index = dest.join(".index");
+    // claude だけを別の index に読み、dest/claude の下に書き出す。index は dest の外に置く（層の追跡したファイルと
+    // 名前がぶつからない）
+    let index = dest.with_extension("index");
     let prefix = format!("{}/", dest.display().to_string().replace('\\', "/"));
     let exported = git(repo)
         .env("GIT_INDEX_FILE", &index)
-        .args(["read-tree", &rev])
+        .args([
+            "read-tree",
+            &format!("--prefix={SOURCE}/"),
+            &format!("{rev}:{SOURCE}"),
+        ])
         .stderr(Stdio::inherit())
         .status()
         .is_ok_and(|s| s.success())
@@ -380,8 +415,24 @@ fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), St
     let _ = fs::remove_file(&index);
     if !exported {
         return Err(stop(&[format!(
-            "❌ 環境の層 {shown} の {rev} を書き出せません（上の git の出力を参照）。ここで止めます"
+            "❌ 環境の層 {shown} の {rev} の {SOURCE} を書き出せません（上の git の出力を参照）。ここで止めます"
         )]));
+    }
+    // 層の設定は、コミットにあるときだけ書き出す
+    let settings_rev = format!("{rev}:{SITE_SETTINGS}");
+    if git_quiet(repo, &["cat-file", "-e", &settings_rev]).is_some() {
+        let out = git(repo)
+            .args(["show", &settings_rev])
+            .stderr(Stdio::inherit())
+            .output()
+            .map_err(|e| read_stop(repo, &e))?;
+        if !out.status.success() {
+            return Err(stop(&[format!(
+                "❌ 環境の層 {shown} の {settings_rev} を読めません（上の git の出力を参照）"
+            )]));
+        }
+        let path = dest.join(SITE_SETTINGS);
+        fs::write(&path, &out.stdout).map_err(|e| io_stop(&path, &e))?;
     }
     println!(
         "📥 {shown}: {rev} {}",

@@ -49,8 +49,8 @@ home-manager の構成で `claude-harness.homeManagerModules.default` を import
 特定の環境（ホスト名、計算機の待ち行列、配備の手順）に固有の文と値は、このリポジトリに置かず、同じ形の `claude/`
 （`CLAUDE.md`、`skills/`、`scripts/`）を持つ別のリポジトリ（環境の層）に置く（ADR-0111）。`claude-setup sync --site <層の clone>`
 で 1 度渡すと記録され、その後の同期（`claude-sync`、home-manager の activation）は共通のハーネスの上に層を重ねる。
-記録した層が clone なら、作業ツリーでなく origin の既定のブランチのコミットを配る（書きかけを試すときは、その回だけ
-`--site <worktree>` を渡す）。層の
+記録した層が origin を持つ clone なら、作業ツリーでなく origin の既定のブランチのコミットを配る（書きかけを試すときは
+`claude-setup sync --try-site <worktree>`。その回だけ配り、記録は変えない）。層の
 `CLAUDE.md` は共通の `CLAUDE.md` の後ろにつながり、層の `skills/` と `scripts/` は追加される。共通と同じパスのファイルが
 層にあれば、同期は何も変えずに止まる。層を外すときは `claude-setup sync --no-site`。
 

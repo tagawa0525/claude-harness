@@ -20,7 +20,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: claude-setup sync [source-repo] [--site <site-repo> | --no-site]
+const USAGE: &str = "Usage: claude-setup sync [source-repo] [--site <site-repo> | --try-site <dir> | --no-site]
        claude-setup settings --static <json> [--pre-tool-use <binary>] [--stop <binary>] [--user-prompt-submit <binary>] [--legacy <file-name>]...
        claude-setup git-hooks --bin <claude-hooks>
        claude-setup git-attributes --from <file>";
@@ -116,6 +116,12 @@ fn sync_options(args: &[OsString]) -> Option<(Option<&Path>, sync::Site<'_>)> {
                     .next()
                     .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))?;
                 sync::Site::Use(Path::new(value))
+            }
+            Some("--try-site") => {
+                let value = args
+                    .next()
+                    .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))?;
+                sync::Site::Try(Path::new(value))
             }
             Some("--no-site") => sync::Site::Forget,
             _ if source.is_none() => {

@@ -83,9 +83,12 @@ CLAUDE.md の重ね方:
   渡さない（nix store の層を記録すると clone の記録を上書きし、GC の後に同期が止まるので、store のパスは記録を拒む）。
   `--no-site` で記録を消す。記録した層が無くなれば、黙って層を外さずに止める。層を変えた sync は、settings の再実行を
   知らせる
-- 記録した層の clone は、作業ツリーでなく origin の既定のブランチのコミットから配る（案 R1。ユーザー 2026-12-10）。
-  引数なしの sync は層を `git fetch` してから、activation は手元の origin の ref から配る。`--site` で渡した層と clone で
-  ない層は、作業ツリーのまま配る（書きかけの層をその回だけ試すため）。配った層は `~/.claude/.claude-sync-site-snapshot` に
+- 記録した層が origin の remote を持つ clone なら、作業ツリーでなく origin の既定のブランチのコミットの `claude/` と
+  `claude-settings.json` を配る（案 R1。ユーザー 2026-12-10）。既定のブランチは `origin/HEAD` で決め、無ければ推さずに
+  止める。引数なしの sync は層を `git fetch` してから、activation は手元の origin の ref から配る。`--site` で渡した回と、
+  origin を持たない層は、作業ツリーのまま配る。書きかけの層の worktree は `--try-site <dir>` でその回だけ配り、記録は
+  変えない（`--site` で試すと記録が worktree に置き換わり、worktree を消した後に activation が止まる）。
+  activation の PATH に git があるとは限らないので、claude-setup は git を PATH に入れて包む（`package.nix`）。配った層は `~/.claude/.claude-sync-site-snapshot` に
   コピーし、`claude-setup settings` もそのコピーの `claude-settings.json` を読む（sync と settings が同じ版を使う）
 - 層のスキルとスクリプトの名前が、`~/.claude` に既にあって前の同期が配っていないもの（ユーザーが置いたスキル、Nix の
   activation が置く外部のスキル）と重なれば止める
