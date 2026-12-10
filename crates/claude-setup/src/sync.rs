@@ -25,12 +25,12 @@
 //! 上に重ねる。層の CLAUDE.md は共通の CLAUDE.md の後ろにつなげ、層の skills と scripts は追加する。共通と同じパスの
 //! ファイルが層にあれば、どちらが効いているか分からなくなるので、何も変えずに止める。渡した層は
 //! `~/.claude/.claude-sync-site` に記録し、層を渡さない次の同期（activation、claude-sync）も重ねる。`--no-site` で
-//! 記録を消す（層の配布したファイルは一覧から消える）。記録した層が無くなれば、黙って層を外さずに止める。
+//! 記録を消す（層の配布したファイルは一覧から消える）。記録した層が無くなれば、黙って層を除外せずに止める。
 //!
-//! 記録した層が clone なら、作業ツリーでなく origin の既定のブランチのコミットから配る（ユーザーの決定 2026-12-10。
-//! 層の clone で作業中でも、activation と同期が書きかけを配らず、止まりもしない）。引数なしの同期は、層を fetch して
-//! から配る。--site で渡した層と clone でない層は、作業ツリーのまま配る（書きかけの層をその回だけ試すため）。
-//! 配った層は ~/.claude/.claude-sync-site-snapshot にコピーし、settings もそこの claude-settings.json を読む
+//! 記録した層が clone なら、作業ツリーでなく origin の既定のブランチのコミットから配布する（ユーザーの決定 2026-12-10。
+//! 層の clone で作業中でも、activation と同期が書きかけを配布せず、止まりもしない）。引数なしの同期は、層を fetch して
+//! から配布する。--site で渡した層と clone でない層は、作業ツリーのまま配布する（書きかけの層をその回だけ試すため）。
+//! 配布した層は ~/.claude/.claude-sync-site-snapshot にコピーし、settings もそこの claude-settings.json を読む
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,7 +68,7 @@ const MANAGED: [&str; 2] = ["skills", "scripts"];
 /// 記録した環境の層のパス（~/.claude の下。1 行）
 const SITE_RECORD: &str = ".claude-sync-site";
 
-/// 配った層のコピー（~/.claude の下。settings が claude-settings.json を読む）
+/// 配布した層のコピー（~/.claude の下。settings が claude-settings.json を読む）
 const SITE_SNAPSHOT: &str = ".claude-sync-site-snapshot";
 
 /// 層の設定のファイル（層のルート。共通のハーネスの claude-settings.json と同じ置き場所。settings が重ねる）
@@ -83,7 +83,7 @@ pub enum Site<'a> {
     Recorded,
     /// この層を使い、記録する
     Use(&'a Path),
-    /// この層の作業ツリーをこの回だけ配り、記録は変えない（書きかけの層の worktree を試す）
+    /// この層の作業ツリーをこの回だけ配布し、記録は変えない（書きかけの層の worktree を試す）
     Try(&'a Path),
     /// 記録を消し、層なしで同期する
     Forget,
@@ -113,7 +113,7 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
         let default = check_clone(&repo, &as_is, &places)?;
         fast_forward(&repo, &as_is, &default)?;
     }
-    // 配る層のコピー。記録した層の clone はコミットから、ほかは作業ツリーから作る
+    // 配布する層のコピー。記録した層の clone はコミットから、ほかは作業ツリーから作る
     fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
     let snapshot_new = to.join(format!("{SITE_SNAPSHOT}.new"));
     let _ = fs::remove_dir_all(&snapshot_new);
@@ -256,7 +256,7 @@ fn finish(from: &Path, to: &Path) -> Result<(), Stop> {
 }
 
 /// 使う環境の層のディレクトリ。--site の層は絶対パスにする（記録して、別の cwd の次の同期でも同じ層を指す）。
-/// 記録した層が無くなっていれば止める（黙って層を外すと、層の規則とスキルが消えたことに気付けない）
+/// 記録した層が無くなっていれば止める（黙って層を除外すると、層の規則とスキルが消えたことに気付けない）
 fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
     match site {
         Site::Forget => Ok(None),
@@ -295,7 +295,7 @@ fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
                         dir.display(),
                         to.join(SITE_RECORD).display()
                     ),
-                    "   層を置き直すか、別の場所なら claude-setup sync --site <層>、層を外すなら claude-setup sync --no-site を実行します".to_string(),
+                    "   層を置き直すか、別の場所なら claude-setup sync --site <層>、層を除外するなら claude-setup sync --no-site を実行します".to_string(),
                 ]));
             }
             Ok(Some(dir))
@@ -368,7 +368,7 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
     Err(stop(&lines))
 }
 
-/// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配る）
+/// 層が origin の remote を持つ clone か（持たない repository と、clone でない層は作業ツリーから配布する）
 fn has_origin(dir: &Path) -> bool {
     dir.join(".git").exists() && git_quiet(dir, &["remote", "get-url", "origin"]).is_some()
 }
@@ -386,7 +386,7 @@ fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), St
     }
     if fetch && git_out(repo, &["fetch", "-q", "origin"]).is_none() {
         return Err(stop(&[format!(
-            "❌ 環境の層 {shown} を git fetch できません（上の git の出力を参照）。古い層を配らないよう、ここで止めます"
+            "❌ 環境の層 {shown} を git fetch できません（上の git の出力を参照）。古い層を配布しないよう、ここで止めます"
         )]));
     }
     // 完全な名前で使う（短い名前は、同じ名前のローカルのブランチかタグと取り違えうる）
@@ -395,7 +395,7 @@ fn export_origin_default(repo: &Path, fetch: bool, dest: &Path) -> Result<(), St
     else {
         return Err(stop(&[
             format!(
-                "❌ 環境の層 {shown} の origin の既定のブランチ（refs/remotes/origin/HEAD）が分かりません。別のブランチを配らないよう、推さずに止めます"
+                "❌ 環境の層 {shown} の origin の既定のブランチ（refs/remotes/origin/HEAD）が分かりません。別のブランチを配布しないよう、推さずに止めます"
             ),
             format!("   git -C {shown} remote set-head origin -a で決めてから、もう一度実行します"),
         ]));
@@ -463,7 +463,7 @@ fn copy_working_tree(dir: &Path, dest: &Path) -> Result<(), Stop> {
     Ok(())
 }
 
-/// 層のスキルとスクリプトの名前が、~/.claude に既にあって、前の同期が配っていない（一覧に無い）もの（ユーザーが置いた
+/// 層のスキルとスクリプトの名前が、~/.claude に既にあって、前の同期が配布していない（一覧に無い）もの（ユーザーが置いた
 /// スキル、Nix の activation が置く外部のスキル）と重なれば止める（層が黙って上書きし、後で一覧から消さない）
 fn check_unowned(to: &Path, site: &Path, manifest: &str) -> Result<(), Stop> {
     let mut site_files = Vec::new();
@@ -491,7 +491,7 @@ fn check_unowned(to: &Path, site: &Path, manifest: &str) -> Result<(), Stop> {
         return Ok(());
     }
     let mut lines = vec![format!(
-        "❌ 環境の層のスキルかスクリプトと同じ名前のものが、{} に既にあります（同期が配ったものでない。ユーザーか Nix の外部のスキル）。上書きしないよう、何も変えずに止めます:",
+        "❌ 環境の層のスキルかスクリプトと同じ名前のものが、{} に既にあります（同期が配布したものでない。ユーザーか Nix の外部のスキル）。上書きしないよう、何も変えずに止めます:",
         to.display()
     )];
     lines.extend(unowned.iter().map(|u| format!("   {u}")));
@@ -688,9 +688,9 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
 }
 
-/// clone（共通のハーネスか、記録した環境の層）が既定のブランチにいて、配る場所に未コミットの変更が無いことを確かめ、
+/// clone（共通のハーネスか、記録した環境の層）が既定のブランチにいて、配布する場所に未コミットの変更が無いことを確かめ、
 /// 既定のブランチの名前を返す。as_is_command は、止めたときに示す、今の内容をそのまま同期するコマンド。places は、
-/// 未コミットの変更を見る、配る場所（clone の先頭から）
+/// 未コミットの変更を見る、配布する場所（clone の先頭から）
 fn check_clone(repo: &Path, as_is_command: &str, places: &[String]) -> Result<String, Stop> {
     let shown = repo.display();
     // git を起動できなければ、その理由を出す（下の判定は git の出力を見せて止めるが、起動できないと何も出ない）

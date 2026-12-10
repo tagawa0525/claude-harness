@@ -45,12 +45,12 @@ impl Rule for BlockClaudeGeneratedWrite {
 /// claude-setup sync が記録した環境の層のパス（~/.claude の下。1 行）
 const SITE_RECORD: &str = ".claude-sync-site";
 
-/// claude-setup sync が配った層のコピー（~/.claude の下。記録した層の clone なら origin のコミットの内容）
+/// claude-setup sync が配布した層のコピー（~/.claude の下。記録した層の clone なら origin のコミットの内容）
 const SITE_SNAPSHOT: &str = ".claude-sync-site-snapshot";
 
-/// rel を直すソースの場所。環境の層（site）が配ったファイルは層を示す（共通のハーネスは public で、層の環境に固有の
+/// rel を直すソースの場所。環境の層（site）が配布したファイルは層を示す（共通のハーネスは public で、層の環境に固有の
 /// 文を置かない）。CLAUDE.md は共通の分と層の分をつなげたものなので両方を示す
-/// snapshot は同期が配った層のコピー（clone の作業ツリーが origin より遅れていても、配ったスキルを層のものと分かる）
+/// snapshot は同期が配布した層のコピー（clone の作業ツリーが origin より遅れていても、配布したスキルを層のものと分かる）
 fn source_hint(rel: &str, site: Option<&Path>, snapshot: Option<&Path>) -> String {
     let common = format!("claude-harness の claude/{rel}");
     let Some(site) = site else {
@@ -154,7 +154,7 @@ mod tests {
         let claude_md = source_hint("CLAUDE.md", Some(&site), None);
         // 層のスキルに新しく作るファイルも、層を示す
         let new_in_site = source_hint("skills/run/notes.md", Some(&site), None);
-        // clone の作業ツリーに無くても、同期が配ったコピー（origin のコミット）にあれば層のもの
+        // clone の作業ツリーに無くても、同期が配布したコピー（origin のコミット）にあれば層のもの
         let snapshot = site.join("snapshot");
         std::fs::create_dir_all(snapshot.join("claude/skills/pushed")).unwrap();
         let pushed = source_hint("skills/pushed/SKILL.md", Some(&site), Some(&snapshot));

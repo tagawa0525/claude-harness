@@ -61,9 +61,9 @@ CLAUDE.md の重ね方:
 
 記録した層の clone の読み方:
 
-- 案 R1: origin の既定のブランチのコミットから配る（作業ツリーを見ない）
-- 案 R2: 作業ツリーから配り、既定のブランチにいないか書きかけがあれば、activation を含むすべての同期を止める
-- 案 R3: 作業ツリーから配り、書きかけの層は activation では警告して外し、共通の分だけを配る
+- 案 R1: origin の既定のブランチのコミットから配布する（作業ツリーを見ない）
+- 案 R2: 作業ツリーから配布し、既定のブランチにいないか書きかけがあれば、activation を含むすべての同期を止める
+- 案 R3: 作業ツリーから配布し、書きかけの層は activation では警告して除外し、共通の分だけを配布する
 
 ## 決定と理由
 
@@ -81,20 +81,20 @@ CLAUDE.md の重ね方:
 - 層は、ユーザーが層の clone を `claude-setup sync --site <層>` で 1 度渡し、`~/.claude/.claude-sync-site` に記録する。
   層を渡さない次の sync（home-manager の activation と `claude-sync`）も、記録した層を重ねる。activation には `--site` を
   渡さない（nix store の層を記録すると clone の記録を上書きし、GC の後に同期が止まるので、store のパスは記録を拒む）。
-  `--no-site` で記録を消す。記録した層が無くなれば、黙って層を外さずに止める。層を変えた sync は、settings の再実行を
+  `--no-site` で記録を消す。記録した層が無くなれば、黙って層を除外せずに止める。層を変えた sync は、settings の再実行を
   知らせる
 - 記録した層が origin の remote を持つ clone なら、作業ツリーでなく origin の既定のブランチのコミットの `claude/` と
-  `claude-settings.json` を配る（案 R1。ユーザー 2026-12-10）。既定のブランチは `origin/HEAD` で決め、無ければ推さずに
-  止める。引数なしの sync は層を `git fetch` してから、activation は手元の origin の ref から配る。`--site` で渡した回と、
-  origin を持たない層は、作業ツリーのまま配る。書きかけの層の worktree は `--try-site <dir>` でその回だけ配り、記録は
+  `claude-settings.json` を配布する（案 R1。ユーザー 2026-12-10）。既定のブランチは `origin/HEAD` で決め、無ければ推さずに
+  止める。引数なしの sync は層を `git fetch` してから、activation は手元の origin の ref から配布する。`--site` で渡した回と、
+  origin を持たない層は、作業ツリーのまま配布する。書きかけの層の worktree は `--try-site <dir>` でその回だけ配布し、記録は
   変えない（`--site` で試すと記録が worktree に置き換わり、worktree を消した後に activation が止まる）。
-  activation の PATH に git があるとは限らないので、claude-setup は git を PATH に入れて包む（`package.nix`）。配った層は `~/.claude/.claude-sync-site-snapshot` に
-  コピーし、`claude-setup settings` もそのコピーの `claude-settings.json` を読む（sync と settings が同じ版を使う）
-- 層のスキルとスクリプトの名前が、`~/.claude` に既にあって前の同期が配っていないもの（ユーザーが置いたスキル、Nix の
+  activation の PATH に git があるとは限らないので、claude-setup は git を PATH に入れて包む（`package.nix`）。配布した層は `~/.claude/.claude-sync-site-snapshot` に
+  コピーし、`claude-setup settings` もそのコピーの `claude-settings.json` を読む（sync と settings が同じバージョンを使う）
+- 層のスキルとスクリプトの名前が、`~/.claude` に既にあって前の同期が配布していないもの（ユーザーが置いたスキル、Nix の
   activation が置く外部のスキル）と重なれば止める
 - `claude-setup settings` は、記録した層のルートの `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
   設定の上に重ねる。`permissions.allow` は共通の許可の後ろに無いものだけを加え（例: `slurm-run.sh` の許可は層に移す）、
-  `env` はキーごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。共通と違う値の `env` と
+  `env` はキーごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配布する。ADR-0113）。共通と違う値の `env` と
   ほかのキーは、層が共通の設定を黙って置き換えないよう、受けずに止める
 - 共通と層の重なりは、skills と scripts の下のいちばん上の名前（スキルのディレクトリ、スクリプトのファイルかディレクトリ）で
   数え、大文字と小文字は ASCII の範囲で畳む（層が共通のスキルのディレクトリにファイルを加えることも、Windows と macOS の
@@ -107,7 +107,7 @@ CLAUDE.md の重ね方:
 
 案 R2 を採らないのは、層の clone でブランチを切って作業している間、毎日の rebuild を含む activation が止まるため
 （実装の途中で試し、ローカルレビューで見つかった）。案 R3 を採らないのは、層の規則とスキルが黙って一時的に消えるため。
-案 R1 は、層の clone の状態によらず、レビューしてマージした内容だけを配る。
+案 R1 は、層の clone の状態によらず、レビューしてマージした内容だけを配布する。
 
 案 M2 を採らないのは、層が無い環境で import の先が無いときの Claude Code の挙動を確かめておらず、共通の CLAUDE.md に
 層の存在を前提にした行を置くことになるため。案 M3 も、Claude Code の `rules` のディレクトリの読み方（ユーザーの
@@ -128,7 +128,7 @@ CLAUDE.md の重ね方:
 - 重なりの検査は、Nix の activation が `~/.claude/skills/` に置く外部のスキル（flake の input。`nix/claude-code.nix`）を
   知らない。外部のスキルと同じ名前のスキルを層に置くと、rebuild と sync が交互に上書きする。外部のスキルの名前は Nix の
   側にしか無いので、層のスキルの名前を外部のスキルと重ねない（層を作るときに確かめる）
-- `~/.claude` の配布物の書き込みを止める hook（block-claude-generated-write）は、層から配ったファイルを直す先に層を示す
+- `~/.claude` の配布物の書き込みを止める hook（block-claude-generated-write）は、層から配布したファイルを直す先に層を示す
 - スケジューラの hook（`guard_sbatch`、`guard_exclusive_slurm`、`guard_delegate_wait`）は claude-hooks の中に残り、
   値の設定で有効にする（ADR-0112）
 

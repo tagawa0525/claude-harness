@@ -830,7 +830,7 @@ fn a_site_file_at_the_path_of_a_common_file_stops_before_changing_anything() {
         "{}",
         stderr(&out)
     );
-    // 共通の分も置かずに止める（層を黙って外した状態を残さない）
+    // 共通の分も置かずに止める（層を黙って除外した状態を残さない）
     assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n");
     assert_eq!(read(&home.dest("skills/s/SKILL.md")), "common skill");
 }
@@ -905,7 +905,7 @@ fn without_arguments_pulls_the_remembered_site_clone_too() {
     home.git(&site, &["add", "."]);
     home.git(&site, &["commit", "-qm", "v1"]);
     home.git(&site, &["push", "-q", "origin", "HEAD"]);
-    // 空の origin から clone したので origin/HEAD が無い。中身のある origin の clone と同じ状態にする
+    // 空の origin から clone したので origin/HEAD が無い。内容のある origin の clone と同じ状態にする
     home.git(&site, &["remote", "set-head", "origin", "-a"]);
     let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -985,7 +985,7 @@ fn site_clone(home: &Home) -> PathBuf {
     home.git(&site, &["add", "."]);
     home.git(&site, &["commit", "-qm", "v1"]);
     home.git(&site, &["push", "-q", "origin", "HEAD"]);
-    // 空の origin から clone したので origin/HEAD が無い。中身のある origin の clone と同じ状態にする
+    // 空の origin から clone したので origin/HEAD が無い。内容のある origin の clone と同じ状態にする
     home.git(&site, &["remote", "set-head", "origin", "-a"]);
     let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -1003,7 +1003,7 @@ fn without_arguments_a_draft_the_site_does_not_deliver_does_not_stop() {
 
 #[test]
 fn a_draft_of_the_site_settings_is_not_applied() {
-    // 記録した層の clone は origin の既定のブランチのコミットから配るので、書きかけの settings は settings.json に入らない
+    // 記録した層の clone は origin の既定のブランチのコミットから配布するので、書きかけの settings は settings.json に入らない
     let home = Home::new();
     let _other = clones(&home);
     let site = site_clone(&home);
@@ -1019,7 +1019,7 @@ fn a_draft_of_the_site_settings_is_not_applied() {
 
 #[test]
 fn a_site_file_inside_a_common_skill_directory_stops() {
-    // 層が共通のスキルのディレクトリにファイルを加えると、共通のスキルの中身が変わる
+    // 層が共通のスキルのディレクトリにファイルを加えると、共通のスキルの内容が変わる
     let home = Home::new();
     let (src, site) = common_and_site(&home);
     write(&site.join("claude/skills/s/extra.md"), "site");
@@ -1030,7 +1030,7 @@ fn a_site_file_inside_a_common_skill_directory_stops() {
 
 #[test]
 fn with_a_source_a_draft_in_the_remembered_site_clone_is_not_delivered() {
-    // home-manager の activation（ソースを渡す同期）は、層の clone で作業中でも止まらず、コミット済みの層を配る
+    // home-manager の activation（ソースを渡す同期）は、層の clone で作業中でも止まらず、コミット済みの層を配布する
     let home = Home::new();
     let _other = clones(&home);
     let src = home.0.join("src");
@@ -1077,7 +1077,7 @@ fn changing_the_site_says_to_run_settings_again() {
 
 #[test]
 fn an_unpushed_commit_in_the_site_clone_is_not_delivered() {
-    // 配るのは origin の既定のブランチ（レビューしてマージしたもの）
+    // 配布するのは origin の既定のブランチ（レビューしてマージしたもの）
     let home = Home::new();
     let _other = clones(&home);
     let site = site_clone(&home);
