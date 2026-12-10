@@ -1230,14 +1230,20 @@ fn only_claude_and_the_settings_of_a_site_clone_are_copied() {
 }
 
 #[test]
-fn an_index_left_by_an_interrupted_sync_does_not_stop_the_next_one() {
+fn a_failed_sync_leaves_no_working_copy_of_the_site() {
+    // 作業のディレクトリは実行ごとの名前なので、失敗した同期が残すと次の同期は消さず、たまり続ける
     let home = Home::new();
-    let _other = clones(&home);
-    let _site = site_clone(&home);
-    // 中断した同期が残した作業用の index（claude の下の項目を持つ）
-    write(&home.dest(".claude-sync-site-snapshot.index"), "stale");
-    home.sync_default();
-    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/s/extra.md"), "overlap");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let left: Vec<String> = std::fs::read_dir(home.dest(""))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(".claude-sync-site-snapshot"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
 }
 
 #[test]
@@ -1293,6 +1299,11 @@ fn a_recorded_layer_whose_git_fails_stops_instead_of_delivering_its_working_tree
     write(&src.join("claude/CLAUDE.md"), "# common\n");
     let out = home.sync(Some(&src));
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("git で読めません"),
+        "{}",
+        stderr(&out)
+    );
     assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
 }
 
