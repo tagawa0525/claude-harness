@@ -572,3 +572,23 @@ fn a_common_permissions_that_is_not_an_object_is_named_as_the_settings_not_the_s
     assert!(!err.contains("重ねられません"), "{err}");
     assert!(err.contains("permissions"), "{err}");
 }
+
+#[test]
+fn a_site_env_is_compared_with_the_common_settings_not_the_last_run() {
+    // 前の回に層が置いた値は共通の値でないので、層の値を変えられる
+    let home = Home::new();
+    record_site(
+        &home,
+        &json!({"env": {"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe.corp"}}),
+    );
+    home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    record_site(
+        &home,
+        &json!({"env": {"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe2.corp"}}),
+    );
+    let settings = home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(
+        settings["env"],
+        json!({"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe2.corp"})
+    );
+}
