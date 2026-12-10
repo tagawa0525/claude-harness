@@ -22,10 +22,9 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
    ```bash
    git -C ~/nix/claude-harness fetch -q && git -C ~/nix/claude-harness status -sb
    git -C ~/nix/nixfiles fetch -q && git -C ~/nix/nixfiles status -sb
-   cat ~/.claude/.claude-sync-site   # 環境の層（~/nix/claude-harness-home）を記録していること
-   L=~/nix/claude-harness-home
+   L=$(cat ~/.claude/.claude-sync-site 2>/dev/null) || L=~/nix/claude-harness-home   # 記録した層。無ければ記録する予定の clone
    git -C $L fetch -q && git -C $L remote set-head origin -a   # 同期は origin/HEAD の指すブランチを配布する
-   for f in claude/skills/slurm-run/SKILL.md claude/scripts/slurm-run.sh claude/scripts/slurm-wait.sh claude/scripts/slurm-queue.sh claude-settings.json; do git -C $L cat-file -e origin/HEAD:$f || echo "missing $f"; done
+   for f in claude/skills/slurm-run/SKILL.md claude/scripts/slurm-run.sh claude/scripts/slurm-wait.sh claude/scripts/slurm-queue.sh claude/scripts/slurm-history.sh claude-settings.json; do git -C $L cat-file -e origin/HEAD:$f || echo "missing $f"; done
    git -C $L show origin/HEAD:claude/CLAUDE.md | grep -q '^### 計算' && echo layer-ok
    ```
 
@@ -77,5 +76,8 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
 
 ## ほかの機械
 
-- NixOS の機械は、次の `nix-rebuild update`（毎日の自動更新を含む）で lock が進み、activation が `claude-setup sync` を呼ぶ
+- NixOS の機械は、次の `nix-rebuild update`（毎日の自動更新を含む）で lock が進み、activation が `claude-setup sync` を呼ぶ。
+  層を記録していない機械（共通から Slurm を除いた PR #471 の後に初めて更新する機械。r995 を含む）は、その更新で /slurm-run と
+  slurm-*.sh を失うので、更新の後に、その機械で手順 2 の最後の項（層の記録と、もう 1 度の rebuild）を行う。記録が済むまでの
+  間は、共通の CLAUDE.md のとおり、重い計算はユーザーに確かめてから始める
 - Windows の機械は /harness-install の更新の手順
