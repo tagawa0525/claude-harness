@@ -63,7 +63,7 @@ block-main-commit が止めるので示さない。ほかの名前の既定ブ�
   fetch していない古い追跡ブランチでは、その後に既定ブランチに入ったコミットを先端に持つブランチを見逃す
 - `git switch -c <新> <起点>` に続く amend は、起点でなく今の HEAD で判定する（起点を読まない）。`git switch -` などの
   移った先が分からない形に続く amend は通す
-- `git -c alias.<名前>=` の alias と利用者の gitconfig の alias の amend は見ない
+- `git -c alias.<名前>=` の alias とユーザーの gitconfig の alias の amend は見ない
 
 ### 確認
 

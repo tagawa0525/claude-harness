@@ -303,11 +303,11 @@ listed() { awk -v h="$1" 'index($0, h) {on=1; next} on && /^     / {print; next}
 marked() { listed "無視されていた"; }
 changed_ignores() { listed "マージで変わる .gitignore"; }
 if run "$R" git merge --no-ff -m "Merge: unignored" feat; then
-  ng ".gitignore から外れた生成物が未追跡で残るのにマージコミットが作られた"
+  ng ".gitignore から取り除かれた生成物が未追跡で残るのにマージコミットが作られた"
 elif ! grep -q "マージ結果以外" "$WORK/out"; then
-  ng ".gitignore から外れた生成物で止まったが、作業ツリーの変更として止まっていない"
+  ng ".gitignore から取り除かれた生成物で止まったが、作業ツリーの変更として止まっていない"
 elif [ "$(changed_ignores | tr '\n' ' ')" != ".gitignore sub/.gitignore " ]; then
-  ng ".gitignore から外れた生成物で止まったが、マージで変わる .gitignore（ルートと sub/）を 1 行ずつ示していない"
+  ng ".gitignore から取り除かれた生成物で止まったが、マージで変わる .gitignore（ルートと sub/）を 1 行ずつ示していない"
 elif [ "$(marked | LC_ALL=C sort | tr '\n' ' ')" != "gen/x.bin sub/out.bin sub/出力.bin " ]; then
   ng "HEAD の .gitignore で無視されていたファイルだけに印が付いていない（印: $(marked | tr '\n' ' ')）"
 elif grep -q '\\[0-7][0-7][0-7]' "$WORK/out"; then
@@ -317,19 +317,19 @@ elif ! grep -q "new.txt" "$WORK/out"; then
 elif [ "$(grep -c -F -e gen/x.bin -e sub/out.bin -e sub/出力.bin "$WORK/out")" -ne 3 ]; then
   ng "印の付いたファイルを、作業ツリーの変更の一覧と印の一覧に 2 度並べた"
 elif ! { [ -f "$R/gen/x.bin" ] && [ -f "$R/sub/out.bin" ] && [ -f "$R/sub/出力.bin" ]; }; then
-  ng ".gitignore から外れた生成物を hook が消した"
+  ng ".gitignore から取り除かれた生成物を hook が消した"
 else
-  ok ".gitignore から外れた生成物で止め、変わる .gitignore と HEAD で無視されていたファイルを示す（ファイルは残す）"
+  ok ".gitignore から取り除かれた生成物で止め、変わる .gitignore と HEAD で無視されていたファイルを示す（ファイルは残す）"
 fi
 # 理由（マージするブランチが .gitignore から取り除いた生成物）と、修正方法（記録されたバージョンと内容が同じなら消し、
 # 記録されたバージョンと内容が違えば消す前に原因を調べる）を示す
 FIX=$(grep "修正方法:" "$WORK/out" || true)
 if ! grep -q "マージするブランチが .gitignore から取り除いた" "$WORK/out"; then
-  ng ".gitignore から外れた生成物で止まったが、マージするブランチが .gitignore から取り除いたことを理由として示していない"
+  ng ".gitignore から取り除かれた生成物で止まったが、マージするブランチが .gitignore から取り除いたことを理由として示していない"
 elif ! { [[ "$FIX" == *"キャッシュ"* ]] && [[ "$FIX" == *"原因を調べ"* ]]; }; then
-  ng ".gitignore から外れた生成物の修正方法が、キャッシュから戻せるなら消すことと、バージョンが違えば原因を調べることを示していない"
+  ng ".gitignore から取り除かれた生成物の修正方法が、キャッシュから戻せるなら消すことと、バージョンが違えば原因を調べることを示していない"
 else
-  ok ".gitignore から外れた生成物の理由と、消す条件と原因を調べる条件を修正方法に示す"
+  ok ".gitignore から取り除かれた生成物の理由と、消す条件と原因を調べる条件を修正方法に示す"
 fi
 git -C "$R" merge --abort 2>/dev/null || true
 
@@ -360,7 +360,7 @@ fi
 git -C "$R" merge --abort 2>/dev/null || true
 
 # 印を付ける判定（一時リポジトリ）に失敗しても、マージは止め、変更の一覧と修正方法は出す。
-# 判定に失敗したことも示す（印が無いのを「外れた生成物は無い」と読まれないように）
+# 判定に失敗したことも示す（印が無いのを「取り除かれた生成物は無い」と読まれないように）
 if run "$R" env TMPDIR="$WORK/no-such-dir" git merge --no-ff -m "Merge: moved" feat; then
   ng "印の判定に失敗したのにマージコミットが作られた"
 elif ! { grep -q "old/gen.bin" "$WORK/out" && grep -q "修正方法: git merge --abort" "$WORK/out"; }; then

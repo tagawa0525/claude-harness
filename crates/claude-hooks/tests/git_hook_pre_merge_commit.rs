@@ -1,7 +1,7 @@
 //! `claude-hooks git-hook pre-merge-commit` を、グローバルの core.hooksPath に置いた hook のファイル（実装を呼ぶだけの
 //! sh。ADR-0086）から git merge で呼び、main / master へのマージコミットを、機密情報の検査とマージ結果の品質チェック
 //! （~/.claude の run-checks.sh --merge）に通ったときだけ作ることを確かめる。run-checks.sh と gitleaks は偽のものに
-//! する。本物の run-checks.sh での判定と、.gitignore から外れた生成物の印は
+//! する。本物の run-checks.sh での判定と、.gitignore から取り除かれた生成物の印は
 //! nix/tests/pre-merge-commit-checks.sh
 
 mod common;

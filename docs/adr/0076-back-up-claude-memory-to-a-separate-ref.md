@@ -33,7 +33,7 @@ Claude Code の自動メモリ（`~/.claude/projects/<プロジェクト>/memory
 
 - 壊したときに、壊す前の版を戻せる粒度
 - ほかの hook と応答の時間への影響
-- 失敗が黙って起きないこと（hook の失敗は利用者に見えにくい）
+- 失敗が黙って起きないこと（hook の失敗はユーザーに見えにくい）
 - main への直接のコミットを止めるゲート（#595）と両立し、例外を足さないこと
 - 依存の少なさ
 
@@ -43,13 +43,13 @@ Claude Code の自動メモリ（`~/.claude/projects/<プロジェクト>/memory
 
 - 案 A: SessionEnd の hook。セッションが終わったときだけ走る。xlc の親のセッションのように数日続くセッションでは、その
   間の変更が 1 つにまとまる。既定の時間の上限は 1.5 秒で、`systemMessage` は捨てられる（Claude Code の hooks の文書、
-  SessionEnd の節。2026-11-06 に読んだ）ので、失敗が利用者に見えない
+  SessionEnd の節。2026-11-06 に読んだ）ので、失敗がユーザーに見えない
 - 案 B: claude-sync にコミットを足す。claude-sync は手で呼ぶか rebuild の activation で走るだけで、粒度は数日になる。
   nixfiles の `.claude` を `~/.claude` に同期する役目と関係が無い
 - 案 C: systemd のユーザーの timer で数分ごとにコミットする。Claude Code に依らないが、粒度は間隔で決まり、失敗は
   journal と `systemctl --user --failed` にしか出ない。ホストごとに unit が要る
 - 案 D: Stop の hook。主のエージェントの応答が終わるたびに走る。同期の hook の 0 と 2 以外の終了コードは止めない失敗
-  として、標準エラーの 1 行目が通知に出る（2 は応答を続けさせる）。利用者が中断した応答では走らない（同じ文書の
+  として、標準エラーの 1 行目が通知に出る（2 は応答を続けさせる）。ユーザーが中断した応答では走らない（同じ文書の
   Stop の節）
 - 案 E: PostToolUse の hook で、Write と Edit がメモリに書いた直後にコミットする。今回の失敗は Bash の Python が書いた
   ので拾えない。Bash の全部の呼び出しに掛けると、メモリに触らない呼び出しにも時間が掛かる
@@ -60,7 +60,7 @@ Claude Code の自動メモリ（`~/.claude/projects/<プロジェクト>/memory
   main へのコミットを止める。hook のプロセスは親の環境を継ぐ（hooks の文書）が、Claude Code が自身の環境に
   `CLAUDECODE=1` を置くかは確かめていない。置いていれば git の層に `~/.claude` の例外が要り、PreToolUse の層との一致
   （`main-commit-gates.sh`）を崩す。ほかに、commit-msg の検査、機密情報の検査、ステージしたファイルの日本語の語の検査
-  （ADR-0014）がメモリの本文に掛かり、崩れた語のあるメモリの退避が止まる。利用者が main でステージした変更とも混ざる
+  （ADR-0014）がメモリの本文に掛かり、崩れた語のあるメモリの退避が止まる。ユーザーが main でステージした変更とも混ざる
 - 案 2: 一時の index にメモリだけを入れ、`git write-tree`、`git commit-tree`、`git update-ref` で別の ref を進める。
   HEAD、作業ツリーの index、main に触らず、git の hook は走らない。ref の置き場は 2 つ:
   - 案 2a: ブランチ `refs/heads/memory-backup`。`git switch memory-backup` で checkout でき、そうすると main で
@@ -82,7 +82,7 @@ Claude Code の自動メモリ（`~/.claude/projects/<プロジェクト>/memory
   ある回とない回の両方。`time` で測定）。応答ごとに実行しても待ちにならない
 - 失敗を見せる: 失敗したら、1 行目に「claude-memory-backup: メモリを … コミットできませんでした」と書き、続けて git の
   エラーを出して終了コード 1 で終わる。Claude Code は通知に 1 行目を出す。async の hook にしないのは、async の hook の
-  `systemMessage` は利用者に見えず、次のターンで Claude にだけ渡る（hooks の文書の「How async hooks execute」）ため
+  `systemMessage` はユーザーに見えず、次のターンで Claude にだけ渡る（hooks の文書の「How async hooks execute」）ため
 - ゲートとの両立: main にも HEAD の指すブランチにもコミットしないので、#595 の 2 つの層のどちらにも掛からず、例外は
   要らない。git の層はコミットの先のブランチが main / master のときに止めるもので、`refs/memory-backup` はブランチでもない。
   PreToolUse の層は Bash ツールの呼び出しを見るもので、hook のプロセスは通らない
@@ -90,23 +90,23 @@ Claude Code の自動メモリ（`~/.claude/projects/<プロジェクト>/memory
   `flock` で取り、親を読んでから ref を進めるまでを 1 つずつにする。`update-ref` にも古い値として親を渡す
 - 依存: git、jq（hook の入力の `session_id` と `cwd` をコミットの本文に入れる）、flock（util-linux）、coreutils。どれも
   既に使っている
-- `~/.claude` が git のリポジトリでないホストでは、退避の hook が応答のたびに失敗を通知し、利用者がリポジトリを
+- `~/.claude` が git のリポジトリでないホストでは、退避の hook が応答のたびに失敗を通知し、ユーザーがリポジトリを
   作る。activation で `git init` しないのは、`.gitignore` の無いまま作ると、後の `git add -A` で `.credentials.json` や
   会話の記録が main に入りうるのと、上の階層のリポジトリの下では入れ子のリポジトリを作り、スクリプトの「直下では
   ありません」の守りを外すため（PR #605 の Copilot の指摘で外した）。2026-11-06 に r995 と t14g4 の `~/.claude` は
   リポジトリ（x1ng1 は ssh が届かず確かめていない）
 - `~/.claude/.gitignore` は nixfiles で管理しない。退避は `git add -f` でメモリのディレクトリだけを入れるので
-  `.gitignore` に依らず、`.gitignore` は利用者が main で何を追跡するかの設定のまま残す
+  `.gitignore` に依らず、`.gitignore` はユーザーが main で何を追跡するかの設定のまま残す
 
 ### 帰結
 
 - 戻し方: `git -C ~/.claude log --stat refs/memory-backup -- projects/<プロジェクト>/memory/<ファイル>` で版を探し、
   `git -C ~/.claude show <コミット>:projects/<プロジェクト>/memory/<ファイル>` で中身を出す
-- 同じ応答の中で書いて壊したものは、その応答の前の版しか残らない。利用者が中断した応答の変更は、次の応答の終わりに
+- 同じ応答の中で書いて壊したものは、その応答の前の版しか残らない。ユーザーが中断した応答の変更は、次の応答の終わりに
   まとめて入る。サブエージェントが書いたメモリは、親の次の応答の終わりに入る
 - 機密情報の検査（ADR-0015）は退避のコミットに掛からない。`~/.claude` にリモートは無く、`refs/memory-backup` を push する
   手順も無い
-- `~/.claude` の main と、手で管理する `.gitignore` は今のまま。main へのコミットは利用者が行う
+- `~/.claude` の main と、手で管理する `.gitignore` は今のまま。main へのコミットはユーザーが行う
 - コミットはメモリが変わった応答ごとに増え、オブジェクトは loose で書かれる。退避が使う `add`、`write-tree`、
   `commit-tree`、`update-ref` は自動の保守を起動しない（git 2.56.0 で `GIT_TRACE=1` に子のコマンドの `run_command` が
   出ない。2026-11-06）。自動の保守（`git maintenance run --auto`）は一部のコマンドが通常の処理の後に呼ぶもの

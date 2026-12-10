@@ -121,6 +121,18 @@ stop|件の数えが 3 件。
 pass|二つを、比べはしたが違う。
 stop|端のケースを足す。
 stop|作業木を作る。
+stop|模擬の実行で確かめる。
+stop|利用者の設定を読む。
+stop|利用者数を数える。
+stop|番地を読む。
+stop|助言役の応答を待つ。
+stop|入れ物の中を見る。
+stop|ファイルの持ち主を変える。
+stop|親の返事を待つ。
+pass|ユーザーの設定を読む。
+pass|親の応答を待つ。
+pass|踏み台のサーバーに入る。
+pass|利用者同意書の第 5 条を読む。
 stop|掃引の範囲。
 stop|点断面積を読む。
 stop|前付けの検査を確かめる。
@@ -535,6 +547,14 @@ if commits "$REPO" doc.md "$(printf '# t\n\n荷物を包み\n込む。\n')"; the
   ok "行を折り返した包み込むは止めない"
 else
   ng "行を折り返した包み込むで止めた"
+fi
+
+REPO="$WORK/wrapped-agreement"
+new_repo "$REPO"
+if commits "$REPO" doc.md "$(printf '# t\n\nlc-re の利用者\n同意書を読む。\n')"; then
+  ok "行を折り返した利用者同意書は止めない"
+else
+  ng "行を折り返した利用者同意書で止めた"
 fi
 
 # --- 3c. グロブの文字を含む名前、大文字の拡張子、シンボリックリンク -------------------------------------

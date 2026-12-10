@@ -47,7 +47,7 @@ activation（`nix/claude-code.nix` の `home.activation.claudeCodeSetup`）も�
   history-rewrite の `tests/transform.rs`、`run.rs`、`sync.rs`）が、今は埋めた辞書を使う
 - claude-hooks の Nix のパッケージの installCheckPhase と Windows の CI の `cargo-test` の、`tests/merge-ja-terms.sh` と
   `tests/commit-message.sh`（本物の ja-terms を呼ぶ）
-- `nix/tests/` の、本物の git hook でコミットするテスト（HOME を一時のディレクトリにするものと、利用者の HOME で走るもの）
+- `nix/tests/` の、本物の git hook でコミットするテスト（HOME を一時のディレクトリにするものと、ユーザーの HOME で走るもの）
 - Windows の CI の `setup` は、docs/windows.md の手順どおり `claude-setup sync` を流してから hook を確かめるので、辞書がある
 - claude-hooks の `cargo test` と `claude/tests/` の sh のテストは、偽の ja-terms を使うか、ja-terms を呼ばない
   （Linux で `CLAUDE_HOOKS_JA_TERMS` の無い claude-hooks は検査しない）
@@ -110,7 +110,7 @@ history-rewrite の記録:
   手順の `claude-setup sync` が置く
 - ja-terms は、共通の辞書を環境変数 `JA_TERMS_COMMON_DICTIONARY`（空でなければ）のパスから、無ければホームの下の
   `.config/ja-terms/prh.yml` から読む。ビルドに埋めない（`DICTIONARY` を消す）。history-rewrite も同じライブラリの関数で
-  読む。環境変数は、テストとビルドの中で辞書を渡すためのもので、利用者の機械では置かない
+  読む。環境変数は、テストとビルドの中で辞書を渡すためのもので、ユーザーの機械では置かない
 - 辞書が無い、読めない（UTF-8 でない、YAML の誤り、扱わない項目、specs の失敗）、ホームが分からないときは、検査
   できなかったとして止める（ja-terms は終了コード 2、history-rewrite は 1）。辞書が無いときの理由には、辞書のパスと、
   `claude-sync`（Windows では `claude-setup sync`）で配ることを書く

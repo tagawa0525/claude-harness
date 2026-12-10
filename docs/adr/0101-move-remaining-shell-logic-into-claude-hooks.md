@@ -114,7 +114,7 @@ ADR-0087 と ADR-0089 で、作業手順のスクリプトの中身を `claude-h
   「sh から呼べること」だけを確かめる（ADR-0087 と同じ分け方）
 - ADR-0087 の「`check-each-commit.sh` は移さず、sh のまま残す」は、この ADR で変わる（ADR-0087 の補足に書く）
 - `slurm-history` は、sacct の記録を `--json=v0.0.45` で読む。`--job` の State だけは `sacct -o State` の文字の出力で
-  読む。取り消したジョブの文字の出力は `CANCELLED by <uid>` で、JSON は取り消した利用者を名前（`kill_request_user`）で
+  読む。取り消したジョブの文字の出力は `CANCELLED by <uid>` で、JSON は取り消したユーザーを名前（`kill_request_user`）で
   しか持たず、uid の数を持たない（Slurm 26.05.6 の data_parser の v0.0.45 の `DUMP_FUNC(USER_ID)`）
 - 移すときに見つけた sh の版の誤り（`slurm-history --by-name` で、メモリの値の無いジョブ名が `0M` になる。MaxRSS が
   0 バイトのステップで表を出さずに止まる）は、直さずに同じ振る舞いで移した（#375、#376）

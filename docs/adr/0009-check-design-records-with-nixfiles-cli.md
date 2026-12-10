@@ -69,7 +69,7 @@ ADR-0008 の決定のうち、次を変える（「運用」と「ADR は増え�
 下の「## 変更」）:
 
 - **テンプレート**: `new-adr.sh` の役目（全ブランチの履歴から番号を振り、フロントマターと見出しを書く）を CLI に移し、形の値
-  （キー、status、必須と推奨の節）の持ち主を CLI だけにする。スキルと `branch-topics.sh` は CLI を呼び、Rust の
+  （キー、status、必須と推奨の節）の所有者を CLI だけにする。スキルと `branch-topics.sh` は CLI を呼び、Rust の
   claude-hooks は CLI のクレートをライブラリとして使う
 - **運用**: proposed と deferred の間は自由に直し、実装をマージするときに accepted にする。確定した後に直してよい
   フロントマターは、`status`、`superseded-by` と `date`（置き換えたときに書き、status が変わった日にする）、`issues`（帰結に

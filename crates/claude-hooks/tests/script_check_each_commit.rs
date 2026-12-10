@@ -14,7 +14,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Repo {
-    /// テストの配置先（リポジトリ、一時のディレクトリの親、記録のファイル）
+    /// テストのディレクトリ（リポジトリ、一時のディレクトリの親、記録のファイル）
     root: PathBuf,
 }
 
@@ -106,7 +106,7 @@ impl Repo {
         self.git(&["commit", "-q", "-m", msg]);
     }
 
-    /// 一時のディレクトリの親をテストの配置先の tmp にして起動する
+    /// 一時のディレクトリの親をテストのディレクトリの tmp にして起動する
     fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_claude-hooks"));
         isolate(&mut cmd, &self.root)
