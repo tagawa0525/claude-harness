@@ -49,7 +49,8 @@ gitleaks はリリースのバイナリを `~/.local/bin` などに置けば使�
 
 Windows は Git Bash、Linux は bash で、clone を作るか更新してから、`scripts/install.sh` を流す。スクリプトは、crate を `~/.claude/bin` に
 入れ、clone を同期し、settings.json の hook と git hook と git の attributes を置き、`~/.bashrc` の PATH と、下の `~/.claude` の退避のリポジトリを
-作る。clone の場所はスクリプトの位置から決めるので、`~/nix/claude-harness` 以外に clone した機械でも同じに流せる。
+作る。Linux では、`~/.profile` の PATH と、git hook が使う gitleaks への link（`~/.claude/bin/gitleaks`）も置く。gitleaks が PATH に
+無ければ、知らせて終了コード 1 で終わるので、gitleaks を入れるか置き場を変えたら、スクリプトをもう一度流す。clone の場所はスクリプトの位置から決めるので、`~/nix/claude-harness` 以外に clone した機械でも同じに流せる。
 何度流してもよい:
 
 ```bash
