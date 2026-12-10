@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# claude-hooks の 2 つの版の判定を、同じコマンドの集まりで比べる
+# claude-hooks の 2 つのバージョンの判定を、同じコマンドの集まりで比べる
 #
 # 実行: bash claude/tests/hooks-diff.sh [BASE]
-#   BASE（既定 origin/main）の版と、作業ツリーの版（git が追跡するファイル。新しいファイルは git add -N で
+#   BASE（既定 origin/main）のバージョンと、作業ツリーのバージョン（git が追跡するファイル。新しいファイルは git add -N で
 #   見せる）を nix build して比べる。OLD_BIN / NEW_BIN を渡すと build せずにそのバイナリを使う。
 #   HOOKS_DIFF_COMMANDS（改行区切り）を渡すと、組み合わせの集まりの代わりにそのコマンドだけを比べる
 #   HOOKS_DIFF_LIST=1 を渡すと、build もバイナリの呼び出しもせずに、比べる集まり
@@ -14,7 +14,7 @@
 #   TIGHTENED<TAB><ルール><TAB><コマンド>  古いバージョンが通し、新しいバージョンが止める
 #   CHANGED<TAB><ルール><TAB><古> -> <新><TAB><コマンド>  deny 以外の判定の変化（context は additionalContext）
 #   NEW_RULE: <ルール>                     古いバージョンに無いルール（比べない）
-#   UNCOVERED: <ルール>                    古い版が一度も通す以外を返さなかったルール（緩んでも出ない）
+#   UNCOVERED: <ルール>                    古いバージョンが一度も通す以外を返さなかったルール（緩んでも出ない）
 #   CHECKED: / LOOSENED: / TIGHTENED: / CHANGED:  比べたコマンドの数と、それぞれの行の数
 #
 # 判定がリポジトリの状態で決まるルールのために、GitHub のリモートがある main のリポジトリで実行し、
@@ -95,7 +95,7 @@ decide() {
 }
 
 checked=0
-# 古い版が通す以外を返したルール。一度も返さないルールは、緩んでも LOOSENED に出ない
+# 古いバージョンが通す以外を返したルール。一度も返さないルールは、緩んでも LOOSENED に出ない
 declare -A COVERED=()
 compare() {
   local cmd="$1" r old

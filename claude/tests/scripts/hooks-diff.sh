@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude/tests/hooks-diff.sh（claude-hooks の 2 つの版の判定を同じコマンドの集まりで比べる）のテスト
+# claude/tests/hooks-diff.sh（claude-hooks の 2 つのバージョンの判定を同じコマンドの集まりで比べる）のテスト
 #
 # 実行: bash claude/tests/scripts/hooks-diff.sh（まとめて実行: bash claude/tests/scripts.sh）
 # nix build を避けるため、OLD_BIN / NEW_BIN に偽の claude-hooks を渡す。
@@ -49,7 +49,7 @@ it "hooks-diff: HOOKS_DIFF_COMMANDS のコマンドだけを比べる"
 out=$(OLD_BIN="$TEST_ROOT/lax" NEW_BIN="$TEST_ROOT/lax" bash "$DIFF")
 assert_contains "$out" "CHECKED: 3"
 
-it "hooks-diff: 同じ判定の版どうしなら、緩くも厳しくもならない"
+it "hooks-diff: 同じ判定のバージョンどうしなら、緩くも厳しくもならない"
 out=$(OLD_BIN="$TEST_ROOT/strict" NEW_BIN="$TEST_ROOT/strict" bash "$DIFF")
 assert_eq 0 $?
 assert_contains "$out" "LOOSENED: 0"
@@ -57,7 +57,7 @@ assert_contains "$out" "TIGHTENED: 0"
 assert_contains "$out" "CHANGED: 0"
 assert_contains "$out" "CHECKED: "
 
-it "hooks-diff: 古い版が止め、新しい版が通すものを、ルールとコマンドの組で LOOSENED に出す"
+it "hooks-diff: 古いバージョンが止め、新しいバージョンが通すものを、ルールとコマンドの組で LOOSENED に出す"
 out=$(OLD_BIN="$TEST_ROOT/strict" NEW_BIN="$TEST_ROOT/lax" bash "$DIFF")
 assert_eq 0 $?
 assert_contains "$out" "$(printf 'LOOSENED\tblock-no-verify\tgit commit --no-verify -m x')"
@@ -65,7 +65,7 @@ assert_not_contains "$out" "LOOSENED: 0"
 assert_not_contains "$out" "$(printf 'LOOSENED\tguard-git-add\t')"
 assert_contains "$out" "TIGHTENED: 0"
 
-it "hooks-diff: 古い版が通し、新しい版が止めるものを TIGHTENED に出す"
+it "hooks-diff: 古いバージョンが通し、新しいバージョンが止めるものを TIGHTENED に出す"
 out=$(OLD_BIN="$TEST_ROOT/lax" NEW_BIN="$TEST_ROOT/strict" bash "$DIFF")
 assert_eq 0 $?
 assert_contains "$out" "$(printf 'TIGHTENED\tblock-no-verify\tgit commit --no-verify -m x')"
@@ -77,7 +77,7 @@ make_fake_hooks "$TEST_ROOT/add-only" "block-no-verify, guard-git-add" "guard-gi
 out=$(OLD_BIN="$TEST_ROOT/both" NEW_BIN="$TEST_ROOT/add-only" bash "$DIFF")
 assert_contains "$out" "$(printf 'LOOSENED\tblock-no-verify\tgit commit --no-verify -m x')"
 
-it "hooks-diff: 新しい版で無くなったルールを LOOSENED に出す"
+it "hooks-diff: 新しいバージョンで無くなったルールを LOOSENED に出す"
 make_fake_hooks "$TEST_ROOT/one-rule" "block-no-verify" "block-no-verify:deny:--no-verify"
 out=$(OLD_BIN="$TEST_ROOT/strict" NEW_BIN="$TEST_ROOT/one-rule" bash "$DIFF")
 assert_contains "$out" "$(printf 'LOOSENED\tguard-git-add\t(新しいバージョンに無い)')"
@@ -109,7 +109,7 @@ for kind in notice scalar multi; do
   assert_not_contains "$out" "LOOSENED"
 done
 
-it "hooks-diff: 古い版が一度も通す以外を返さなかったルールを UNCOVERED に出す"
+it "hooks-diff: 古いバージョンが一度も通す以外を返さなかったルールを UNCOVERED に出す"
 out=$(OLD_BIN="$TEST_ROOT/strict" NEW_BIN="$TEST_ROOT/strict" bash "$DIFF")
 assert_contains "$out" "UNCOVERED: guard-git-add"
 assert_not_contains "$out" "UNCOVERED: block-no-verify"
