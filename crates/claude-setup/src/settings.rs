@@ -73,6 +73,12 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
     } else {
         Map::new()
     };
+    // 層の env は、前の回に層が置いた値でなく、共通の静的な設定の値とだけ比べる
+    let common_env = statics
+        .get("env")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     for (key, value) in statics {
         settings.insert(key, value);
     }
@@ -83,7 +89,12 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
         .map(|dir| dir.join(crate::sync::SITE_SETTINGS))
         .filter(|p| p.is_file())
     {
-        layer_site(&mut settings, &read_json(&site_settings)?, &site_settings)?;
+        layer_site(
+            &mut settings,
+            &common_env,
+            &read_json(&site_settings)?,
+            &site_settings,
+        )?;
     }
     let hooks = settings
         .entry("hooks")
@@ -133,7 +144,12 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
 /// 層の設定を settings に重ねる。`permissions.allow` は共通の許可の後ろに、無いものだけを加え、`env` はキーごとに
 /// 置く。層が共通の設定を黙って置き換えないよう、共通と違う値の `env` と、ほかのキーは受けずに止める（重ね方を
 /// 決めたキーだけを受ける）
-fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> Result<(), String> {
+fn layer_site(
+    settings: &mut Map<String, Value>,
+    common_env: &Map<String, Value>,
+    site: &Value,
+    path: &Path,
+) -> Result<(), String> {
     let refuse = |key: &str| {
         format!(
             "❌ {} の {key} は重ねられません（環境の層の設定で重ねられるのは permissions.allow と env だけ）。書き換えずに止めます",
@@ -182,7 +198,7 @@ fn layer_site(settings: &mut Map<String, Value>, site: &Value, path: &Path) -> R
                     .as_object_mut()
                     .ok_or_else(|| not_object("env"))?;
                 for (name, value) in env {
-                    if target.get(name).is_some_and(|common| common != value) {
+                    if common_env.get(name).is_some_and(|common| common != value) {
                         return Err(format!(
                             "❌ {} の env.{name} が、共通の設定の値を変えます。層は共通の値を置き換えないので、書き換えずに止めます",
                             path.display()
