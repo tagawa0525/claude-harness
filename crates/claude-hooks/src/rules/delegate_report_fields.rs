@@ -1,7 +1,7 @@
-//! delegate-report-fields: /delegate の担当の報告に、「外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
+//! delegate-report-fields: /delegate の担当の報告に、「除外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
 //!
 //! 報告の書式（~/.claude/skills/delegate/references/working.md の手順 9）は、「親が先に読む要点」の直後にこの欄を置く。
-//! 欄に書くもの（外したものと後回しにしたもの。何を書くかは、同じ手順 9 の欄の説明）が成功の報告に
+//! 欄に書くもの（除外したものと後回しにしたもの。何を書くかは、同じ手順 9 の欄の説明）が成功の報告に
 //! 埋もれないよう、親が先に読む位置に置き、無ければ「なし」と書かせる。欄の有無は報告の文字列だけで決まるので、
 //! 送る前にここで判定する。
 //!
@@ -9,10 +9,10 @@
 //!   括弧の限定を 1 つ続けてもよい）がある呼び出し。途中の報告、親の指示、マージの結果はこの見出しを持たないので見ない
 //! - コードブロック（` か ~ のフェンスの間）の中の行は見出しとして数えない（報告を引用する文を止めない）。閉じない
 //!   フェンスの開きの行はフェンスと見なさない（後ろの全部が隠れて、欄の無い報告が通るのを避ける）
-//! - 判定: その次の `##` の見出しが `## 外したもの、後回しにしたもの`（同じく限定を続けてよい）で、その中身
+//! - 判定: その次の `##` の見出しが `## 除外したもの、後回しにしたもの`（前の名前の `## 外したもの、後回しにしたもの` も受け付ける。同じく限定を続けてよい）で、その内容
 //!   （次の `##` の見出しか終わりまで）が空白だけでないこと
 //!
-//! 中身が外したものを全部書いているかは判定しない。エスケープはない（欄を足す以外に直す方法が無いため）。
+//! 内容が除外したものを全部書いているかは判定しない。エスケープはない（欄を追加する以外に直す方法が無いため）。
 
 use super::Rule;
 use crate::input::Input;
@@ -26,6 +26,14 @@ pub struct DelegateReportFields;
 const SUMMARY: &str = "親が先に読む要点";
 /// その直後に置く節の名前
 const DEFERRED: &str = "除外したもの、後回しにしたもの";
+/// DEFERRED の前の名前。hook（rebuild で入る）とスキル（claude-sync で入る）の配備の間と、前の working.md を読んで
+/// 動いている担当の報告を拒否しないよう、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）
+const DEFERRED_FORMER: &str = "外したもの、後回しにしたもの";
+
+/// 見出しの名前の部分が DEFERRED の節か
+fn is_deferred(title: &str) -> bool {
+    is_named(title, DEFERRED) || is_named(title, DEFERRED_FORMER)
+}
 
 /// 見出しの名前の部分（`## ` の後）が、name か、name に括弧（`（…）` か `(…)`）の限定を 1 つ続けたものか。限定の中の
 /// 括弧の入れ子は許し、限定が閉じた後に文が続く行は、その節の見出しとしない
@@ -133,7 +141,7 @@ impl Rule for DelegateReportFields {
         };
         let next = titles.get(summary + 1);
         let problem = match next {
-            Some((at, title)) if is_named(title, DEFERRED) => {
+            Some((at, title)) if is_deferred(title) => {
                 let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
                 if lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
                     format!("「{DEFERRED}」の節の内容が空です")
@@ -141,7 +149,7 @@ impl Rule for DelegateReportFields {
                     return Vec::new();
                 }
             }
-            _ if titles.iter().any(|(_, t)| is_named(t, DEFERRED)) => format!(
+            _ if titles.iter().any(|(_, t)| is_deferred(t)) => format!(
                 "「{DEFERRED}」の節が「{SUMMARY}」の直後にありません（直後は「{}」）",
                 next.map_or("なし", |(_, t)| t)
             ),
