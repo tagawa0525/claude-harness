@@ -51,8 +51,8 @@ home-manager の構成で `claude-harness.homeManagerModules.default` を import
 で 1 度渡すと記録され、その後の同期（`claude-sync`、home-manager の activation）は共通のハーネスの上に層を重ねる。
 記録した層が origin を持つ clone なら、作業ツリーでなく origin の既定のブランチのコミットを配布する（書きかけを試すときは
 `claude-setup sync --try-site <worktree>`。その回だけ配布し、記録は変えない）。層の
-`CLAUDE.md` は共通の `CLAUDE.md` の後ろにつながり、層の `skills/` と `scripts/` は追加される。共通と同じパスのファイルが
-層にあれば、同期は何も変えずに止まる。層を除外するときは `claude-setup sync --no-site`。
+`CLAUDE.md` は共通の `CLAUDE.md` の後ろにつながり、層の `skills/` と `scripts/` は追加される。共通と同じ名前のスキルか
+スクリプト（共通のスキルに層のファイルを加えることを含む）が層にあれば、同期は何も変えずに止まる。層を除外するときは `claude-setup sync --no-site`。
 
 層のルートに `claude-settings.json` を置くと、`claude-setup settings` が記録した層の `permissions.allow` を共通の許可の
 後ろに加え、`env` をキーごとに置く。ほかのキーは受けずに止まる（層が共通の設定を黙って置き換えないように）。
