@@ -338,8 +338,8 @@ fn unlisted_host_reason(host: Option<&str>, hosts: &crate::github::Hosts) -> Opt
     let host = host.filter(|h| !hosts.is_host(h))?;
     Some(format!(
         "PR のホスト {host} が、GitHub のホストの一覧（環境変数 {}）にありません。PR のスクリプト（request-rereview.sh、\
-         record-local-review.sh など）がこのホストの URL を受けないので、{} に {host} を足してから（ADR-0113。\
-         README の「GitHub Enterprise で使う」）、もう一度実行してください",
+         record-local-review.sh など）がこのホストの URL を受けないので、{} に {host} を足してから（シェルの環境か \
+         settings.json の env。claude-harness の README の「GitHub Enterprise で使う」）、もう一度実行してください",
         crate::github::HOSTS_VAR,
         crate::github::HOSTS_VAR
     ))
