@@ -32,7 +32,8 @@ impl Rule for BlockClaudeGeneratedWrite {
             .ok()
             .map(|text| PathBuf::from(text.trim_end_matches(['\n', '\r'])))
             .filter(|dir| !dir.as_os_str().is_empty());
-        let hint = source_hint(&rel, site.as_deref());
+        let snapshot = Some(home.join(".claude").join(SITE_SNAPSHOT)).filter(|d| d.is_dir());
+        let hint = source_hint(&rel, site.as_deref(), snapshot.as_deref());
         vec![Finding::Deny(format!(
             "~/.claude/{rel} は claude-setup sync がソースのリポジトリの claude から配布するファイルの配置先です。ここを書き換えても\
              ソースには届きません。ソースのリポジトリ（{hint}）の worktree で直してください。\
@@ -44,16 +45,21 @@ impl Rule for BlockClaudeGeneratedWrite {
 /// claude-setup sync が記録した環境の層のパス（~/.claude の下。1 行）
 const SITE_RECORD: &str = ".claude-sync-site";
 
+/// claude-setup sync が配った層のコピー（~/.claude の下。記録した層の clone なら origin のコミットの内容）
+const SITE_SNAPSHOT: &str = ".claude-sync-site-snapshot";
+
 /// rel を直すソースの場所。環境の層（site）が配ったファイルは層を示す（共通のハーネスは public で、層の環境に固有の
 /// 文を置かない）。CLAUDE.md は共通の分と層の分をつなげたものなので両方を示す
-fn source_hint(rel: &str, site: Option<&Path>) -> String {
+/// snapshot は同期が配った層のコピー（clone の作業ツリーが origin より遅れていても、配ったスキルを層のものと分かる）
+fn source_hint(rel: &str, site: Option<&Path>, snapshot: Option<&Path>) -> String {
     let common = format!("claude-harness の claude/{rel}");
     let Some(site) = site else {
         return common;
     };
     // skills と scripts は、いちばん上の名前（スキルのディレクトリ）が層にあれば層のもの（新しく作るファイルも層で直す）
     let unit: String = rel.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
-    if !site.join("claude").join(&unit).exists() {
+    let delivered = snapshot.is_some_and(|s| s.join("claude").join(&unit).exists());
+    if !site.join("claude").join(&unit).exists() && !delivered {
         return common;
     }
     let layer = format!("環境の層の {}", site.join("claude").join(rel).display());
