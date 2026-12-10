@@ -2,7 +2,8 @@
 //!
 //! 使い方:
 //!
-//! - `claude-setup sync [<ソースのリポジトリ>]`: ハーネスの claude を ~/.claude に同期する（[`sync`]）
+//! - `claude-setup sync [<ソースのリポジトリ>] [--site <環境の層> | --no-site]`: ハーネスの claude を ~/.claude に同期し、
+//!   環境の層を重ねる（[`sync`]。ADR-0111）
 //! - `claude-setup settings --static <JSON> [--pre-tool-use <バイナリ>] [--stop <バイナリ>] [--user-prompt-submit <バイナリ>] [--legacy <ファイル名>]...`:
 //!   ~/.claude/settings.json に静的な設定を重ね、ハーネスの hook を登録する（[`settings`]）
 //! - `claude-setup git-hooks --bin <claude-hooks>`: グローバルの git hook を置き、core.hooksPath を向ける（[`git_hooks`]）
@@ -19,7 +20,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: claude-setup sync [source-repo]
+const USAGE: &str = "Usage: claude-setup sync [source-repo] [--site <site-repo> | --no-site]
        claude-setup settings --static <json> [--pre-tool-use <binary>] [--stop <binary>] [--user-prompt-submit <binary>] [--legacy <file-name>]...
        claude-setup git-hooks --bin <claude-hooks>
        claude-setup git-attributes --from <file>";
@@ -37,12 +38,10 @@ fn main() -> ExitCode {
     };
     match args.split_first() {
         Some((command, rest)) if command == "sync" => {
-            let source = match rest {
-                [] => None,
-                [source] => Some(Path::new(source)),
-                _ => return usage(),
+            let Some((source, site)) = sync_options(rest) else {
+                return usage();
             };
-            match sync::run(&home, source) {
+            match sync::run(&home, source, site) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(sync::Stop(lines)) => fail(&lines),
             }
@@ -103,6 +102,28 @@ fn fail(lines: &[String]) -> ExitCode {
         eprintln!("{line}");
     }
     ExitCode::from(1)
+}
+
+/// sync の引数（ソースは 0 か 1 つ。--site <層> と --no-site はどちらか 1 つ）
+fn sync_options(args: &[OsString]) -> Option<(Option<&Path>, sync::Site<'_>)> {
+    let (mut source, mut site) = (None, sync::Site::Recorded);
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        let next = match arg.to_str() {
+            Some("--site") => sync::Site::Use(Path::new(args.next()?)),
+            Some("--no-site") => sync::Site::Forget,
+            _ if source.is_none() => {
+                source = Some(Path::new(arg));
+                continue;
+            }
+            _ => return None,
+        };
+        if !matches!(site, sync::Site::Recorded) {
+            return None;
+        }
+        site = next;
+    }
+    Some((source, site))
 }
 
 /// settings の引数（--static は 1 つ要る。どのオプションも値を 1 つ取る）

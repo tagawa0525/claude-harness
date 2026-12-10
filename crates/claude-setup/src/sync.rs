@@ -20,6 +20,13 @@
 //! プロジェクトの設定なので読まない
 //!
 //! 外部のスキル（flake の input）は、rebuild の activation だけが配布する。
+//!
+//! 環境の層（ADR-0111）: `--site <層>` で渡した層（共通のハーネスと同じ形の claude を持つディレクトリ）を、共通の分の
+//! 上に重ねる。層の CLAUDE.md は共通の CLAUDE.md の後ろにつなげ、層の skills と scripts は追加する。共通と同じパスの
+//! ファイルが層にあれば、どちらが効いているか分からなくなるので、何も変えずに止める。渡した層は
+//! `~/.claude/.claude-sync-site` に記録し、層を渡さない次の同期（activation、claude-sync）も重ねる。`--no-site` で
+//! 記録を消す（層の配布したファイルは一覧から消える）。記録した層が無くなれば、黙って層を外さずに止める。引数なしの
+//! 同期は、記録した層が clone なら、共通のハーネスと同じ条件で pull してから重ねる
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,6 +61,22 @@ const MANIFEST: &str = ".claude-sync-manifest";
 /// 一覧に載せて、ソースから消えたら消す場所。commands はユーザーが手で直すので、載せない
 const MANAGED: [&str; 2] = ["skills", "scripts"];
 
+/// 記録した環境の層のパス（~/.claude の下。1 行）
+const SITE_RECORD: &str = ".claude-sync-site";
+
+/// 層の、共通の分の上に重ねる場所（CLAUDE.md はつなげるので別に扱う）
+const SITE_PLACES: [&str; 2] = ["skills", "scripts"];
+
+/// 環境の層の指定
+pub enum Site<'a> {
+    /// 記録した層を使う（無ければ層なし）
+    Recorded,
+    /// この層を使い、記録する
+    Use(&'a Path),
+    /// 記録を消し、層なしで同期する
+    Forget,
+}
+
 /// 止める理由（標準エラーに出す行）
 pub struct Stop(pub Vec<String>);
 
@@ -61,25 +84,50 @@ fn stop(lines: &[String]) -> Stop {
     Stop(lines.to_vec())
 }
 
-pub fn run(home: &Path, source: Option<&Path>) -> Result<(), Stop> {
+pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     // 空の引数は引数なしと同じ（空の変数を渡した claude-sync "$REPO" で、今のディレクトリの claude を同期しない）
     let source = source.filter(|s| !s.as_os_str().is_empty());
     let repo = source.map_or_else(|| home.join("nix/claude-harness"), Path::to_path_buf);
+    let to = home.join(".claude");
+    let site_dir = site_dir(&to, &site)?;
     if source.is_none() && repo.join(".git").exists() {
-        pull(&repo)?;
+        pull(&repo, &format!("claude-sync {}", repo.display()))?;
+    }
+    // 引数なしの同期は、記録した層の clone も最新にする（--site で渡した層は、渡したときの内容のまま）
+    if let (None, Site::Recorded, Some(dir)) = (source, &site, &site_dir)
+        && dir.join(".git").exists()
+    {
+        pull(dir, &format!("claude-sync --site {}", dir.display()))?;
     }
     let from = repo.join(SOURCE);
     if !from.is_dir() {
         return Err(stop(&[
             format!("❌ ソースが見つかりません: {}", from.display()),
-            "Usage: claude-setup sync [source-repo]".to_string(),
+            "Usage: claude-setup sync [source-repo] [--site <site-repo> | --no-site]".to_string(),
         ]));
     }
-    let to = home.join(".claude");
+    let site_from = site_dir.as_ref().map(|dir| dir.join(SOURCE));
+    if let Some(site_from) = &site_from {
+        if !site_from.is_dir() {
+            return Err(stop(&[format!(
+                "❌ 環境の層のソースが見つかりません: {}",
+                site_from.display()
+            )]));
+        }
+        check_overlaps(&from, site_from)?;
+    }
+    let site_claude_md = site_from
+        .as_ref()
+        .map(|f| f.join("CLAUDE.md"))
+        .filter(|p| p.is_file());
     fs::create_dir_all(&to).map_err(|e| io_stop(&to, &e))?;
     let old_manifest = fs::read_to_string(to.join(MANIFEST)).ok();
     let mut delivered = Vec::new();
     for (name, overwrite) in PLACES {
+        // 層の CLAUDE.md があれば、共通の分とつなげて下で 1 度に書く（共通の分だけの CLAUDE.md を見せない）
+        if name == "CLAUDE.md" && site_claude_md.is_some() {
+            continue;
+        }
         let (src, dest) = (from.join(name), to.join(name));
         // ソースに無いファイルと場所（前のバージョンの nix store から読むだけでコピーしたもの）も、ユーザーと次の同期が書ける
         // ようにする（chmod -R u+w は 4 つの場所に当てていた）
@@ -98,6 +146,21 @@ pub fn run(home: &Path, source: Option<&Path>) -> Result<(), Stop> {
             "（既存ファイルは保持）"
         };
         println!("✅ {name} synced{kept}");
+    }
+    if let Some(site_from) = &site_from {
+        for name in SITE_PLACES {
+            let (src, dest) = (site_from.join(name), to.join(name));
+            if !src.exists() {
+                continue;
+            }
+            copy_place(&src, &dest, true)?;
+            writable_place(&dest);
+            list_files(&src, name, &mut delivered)?;
+        }
+        if let Some(site_md) = &site_claude_md {
+            write_layered_claude_md(&from.join("CLAUDE.md"), site_md, &to.join("CLAUDE.md"))?;
+        }
+        println!("✅ 環境の層を重ねました: {}", site_from.display());
     }
     for (source_rel, home_rel) in HOME_FILES {
         let src = repo.join(source_rel);
@@ -121,12 +184,108 @@ pub fn run(home: &Path, source: Option<&Path>) -> Result<(), Stop> {
     let text: String = delivered.iter().map(|p| format!("{p}\n")).collect();
     replace_with(&to.join(MANIFEST), |tmp| fs::write(tmp, &text))
         .map_err(|e| io_stop(&to.join(MANIFEST), &e))?;
+    record_site(&to, &site)?;
     println!(
         "🎉 Claude Code 設定を同期しました: {} → {}",
         from.display(),
         to.display()
     );
     Ok(())
+}
+
+/// 使う環境の層のディレクトリ。--site の層は絶対パスにする（記録して、別の cwd の次の同期でも同じ層を指す）。
+/// 記録した層が無くなっていれば止める（黙って層を外すと、層の規則とスキルが消えたことに気付けない）
+fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
+    match site {
+        Site::Forget => Ok(None),
+        Site::Use(dir) => std::path::absolute(dir)
+            .map(Some)
+            .map_err(|e| read_stop(dir, &e)),
+        Site::Recorded => {
+            let Ok(text) = fs::read_to_string(to.join(SITE_RECORD)) else {
+                return Ok(None);
+            };
+            let dir = PathBuf::from(text.trim_end_matches(['\n', '\r']));
+            if dir.as_os_str().is_empty() {
+                return Ok(None);
+            }
+            if !dir.is_dir() {
+                return Err(stop(&[
+                    format!(
+                        "❌ 記録した環境の層がありません: {}（{} の記録）",
+                        dir.display(),
+                        to.join(SITE_RECORD).display()
+                    ),
+                    "   層を置き直すか、別の場所なら claude-setup sync --site <層>、層を外すなら claude-setup sync --no-site を実行します".to_string(),
+                ]));
+            }
+            Ok(Some(dir))
+        }
+    }
+}
+
+/// --site と --no-site の指定を記録する（同期が済んでから。止めた同期は前の記録を残す）
+fn record_site(to: &Path, site: &Site) -> Result<(), Stop> {
+    let record = to.join(SITE_RECORD);
+    match site {
+        Site::Recorded => Ok(()),
+        Site::Forget => match fs::remove_file(&record) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io_stop(&record, &e)),
+            _ => Ok(()),
+        },
+        Site::Use(dir) => {
+            let dir = std::path::absolute(dir).map_err(|e| read_stop(dir, &e))?;
+            let text = format!("{}\n", dir.display());
+            replace_with(&record, |tmp| fs::write(tmp, &text)).map_err(|e| io_stop(&record, &e))
+        }
+    }
+}
+
+/// 共通のソースと層のソースが、skills と scripts の同じパスにファイルを持てば止める（層のファイルで共通の分を
+/// 黙って上書きしない）。~/.claude には何も書かない前に確かめる
+fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
+    let (mut common_files, mut site_files) = (Vec::new(), Vec::new());
+    for name in SITE_PLACES {
+        if common.join(name).exists() {
+            list_files(&common.join(name), name, &mut common_files)?;
+        }
+        if site.join(name).exists() {
+            list_files(&site.join(name), name, &mut site_files)?;
+        }
+    }
+    common_files.sort();
+    let overlaps: Vec<&String> = site_files
+        .iter()
+        .filter(|f| common_files.binary_search(f).is_ok())
+        .collect();
+    if overlaps.is_empty() {
+        return Ok(());
+    }
+    let mut lines = vec![format!(
+        "❌ 環境の層（{}）が、共通のハーネスと同じパスのファイルを持っています。どちらが効いているか分からなくなるので、何も変えずに止めます:",
+        site.display()
+    )];
+    lines.extend(overlaps.iter().map(|f| format!("   {f}")));
+    lines.push("   層のスキルかスクリプトの名前を変えてから、もう一度実行します".to_string());
+    Err(stop(&lines))
+}
+
+/// 共通の CLAUDE.md の後ろに、空行を挟んで層の CLAUDE.md をつなげて dest に置く（内容が同じなら書かない）
+fn write_layered_claude_md(common: &Path, site: &Path, dest: &Path) -> Result<(), Stop> {
+    let mut text = fs::read_to_string(common).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text.push_str(&fs::read_to_string(site).map_err(|e| read_stop(site, &e))?);
+    if fs::symlink_metadata(dest).is_ok_and(|m| !m.file_type().is_symlink())
+        && fs::read_to_string(dest).is_ok_and(|old| old == text)
+    {
+        return Ok(());
+    }
+    replace_with(dest, |tmp| fs::write(tmp, &text)).map_err(|e| io_stop(dest, &e))
 }
 
 /// src の下のファイルと symlink（ディレクトリは含めない。symlink は辿らない）の、配布元（claude）からの相対パス（prefix
@@ -272,8 +431,9 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
 }
 
-/// 既定の clone を、既定のブランチの、コミットされた最新にする
-fn pull(repo: &Path) -> Result<(), Stop> {
+/// 既定の clone（共通のハーネスか、記録した環境の層）を、既定のブランチの、コミットされた最新にする。as_is は、
+/// 止めたときに示す、今の内容をそのまま同期するコマンド
+fn pull(repo: &Path, as_is_command: &str) -> Result<(), Stop> {
     let shown = repo.display();
     // git を起動できなければ、その理由を出す（下の判定は git の出力を見せて止めるが、起動できないと何も出ない）
     if let Err(e) = Command::new("git").arg("--version").output() {
@@ -282,7 +442,7 @@ fn pull(repo: &Path) -> Result<(), Stop> {
         )]));
     }
     let as_is = format!(
-        "   今の内容をそのまま同期するなら: claude-sync {shown}（Windows では claude-setup sync {shown}）"
+        "   今の内容をそのまま同期するなら: {as_is_command}（Windows では claude-sync を claude-setup sync に読み替える）"
     );
     // git を実行できない、clone として読めない（safe.directory の拒否、壊れた .git）ときは、下の判定が既定値に
     // 落ちて誤った理由を示すので、先に止める
