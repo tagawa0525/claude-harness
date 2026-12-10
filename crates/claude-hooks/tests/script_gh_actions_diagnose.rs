@@ -53,7 +53,7 @@ fn a_transient_api_failure_of_a_pr_url_suggests_one_rerun_in_that_repository() {
 #[test]
 fn a_ghe_pr_url_is_diagnosed_and_rerun_on_its_host() {
     let fake = FakeGh::new();
-    let out = fake.run_calls(
+    let out = fake.run_calls_with_env(
         "gh-actions-diagnose",
         &["https://ghe.example.com/octo/repo/pull/7"],
         &[
@@ -64,6 +64,7 @@ fn a_ghe_pr_url_is_diagnosed_and_rerun_on_its_host() {
             ("", 0),
             ("[]", 0),
         ],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com")],
     );
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let text = stdout(&out);
@@ -78,6 +79,20 @@ fn a_ghe_pr_url_is_diagnosed_and_rerun_on_its_host() {
         "{}",
         fake.env()
     );
+}
+
+#[test]
+fn a_ghe_pr_url_without_a_scheme_stops_instead_of_reading_it_as_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-actions-diagnose",
+        &["ghe.example.com/octo/repo/pull/7"],
+        &[("[]", 0)],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com")],
+    );
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert!(stderr(&out).contains("PR の URL"), "{}", stderr(&out));
+    assert_eq!(fake.log(), "");
 }
 
 #[test]

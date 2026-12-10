@@ -39,14 +39,33 @@ fn reads_the_pr_in_the_repository_of_the_url() {
 #[test]
 fn reads_a_ghe_pr_on_the_host_of_the_url() {
     let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "get-pr-info",
+        &["https://ghe.example.com/octo/repo/pull/42"],
+        &[(PR_JSON, 0)],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com")],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=ghe.example.com\n");
+}
+
+#[test]
+fn a_pr_url_of_a_host_that_is_not_listed_stops_before_gh() {
+    // 偽の gh の起動は GH_HOST=ghe.example.com を渡すが、gh の GH_HOST は GitHub のホストの一覧に数えない
+    let fake = FakeGh::new();
     let out = fake.run(
         "get-pr-info",
         &["https://ghe.example.com/octo/repo/pull/42"],
         PR_JSON,
         0,
     );
-    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=ghe.example.com\n");
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("CLAUDE_HOOKS_GITHUB_HOSTS"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(fake.log(), "");
 }
 
 #[test]

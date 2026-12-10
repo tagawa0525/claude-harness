@@ -1337,7 +1337,8 @@ fn shown_url(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{github_repo, on_github, shown_url};
+    use super::{github_repo, on_github, repo_host, shown_url};
+    use crate::github::Hosts;
 
     #[test]
     fn shown_url_drops_the_userinfo_of_urls_with_a_scheme() {
@@ -1366,12 +1367,13 @@ mod tests {
 
     #[test]
     fn on_github_matches_the_host_not_a_substring() {
-        assert!(on_github("https://github.com/octo"));
-        assert!(on_github("git@GitHub.com:octo"));
+        assert!(on_github("https://github.com/octo", &Hosts::with("")));
+        assert!(on_github("git@GitHub.com:octo", &Hosts::with("")));
         assert!(!on_github(
-            "https://github.com.mirror.example/octo/repo.git"
+            "https://github.com.mirror.example/octo/repo.git",
+            &Hosts::with("")
         ));
-        assert!(!on_github("/srv/github.com/repo.git"));
+        assert!(!on_github("/srv/github.com/repo.git", &Hosts::with("")));
     }
 
     #[test]
@@ -1389,7 +1391,11 @@ mod tests {
             "ssh://git@github.com:22/octo/repo",
             "https://GitHub.com/octo/repo",
         ] {
-            assert_eq!(github_repo(url).as_deref(), Some("octo/repo"), "{url}");
+            assert_eq!(
+                github_repo(url, &Hosts::with("")).as_deref(),
+                Some("octo/repo"),
+                "{url}"
+            );
         }
     }
 
@@ -1403,7 +1409,36 @@ mod tests {
             "https://github.com/octo/repo/extra",
             "git@github.com:repo.git",
         ] {
-            assert_eq!(github_repo(url), None, "{url}");
+            assert_eq!(github_repo(url, &Hosts::with("")), None, "{url}");
         }
+    }
+
+    #[test]
+    fn github_repo_writes_the_host_of_a_listed_enterprise_host() {
+        let hosts = Hosts::with("ghe.example.com");
+        for url in [
+            "git@ghe.example.com:octo/repo.git",
+            "https://GHE.example.com/octo/repo",
+        ] {
+            assert_eq!(
+                github_repo(url, &hosts).as_deref(),
+                Some("ghe.example.com/octo/repo"),
+                "{url}"
+            );
+        }
+        assert_eq!(
+            github_repo("git@ghe.example.com:octo/repo.git", &Hosts::with("")),
+            None
+        );
+        assert_eq!(
+            github_repo("git@github.com:octo/repo.git", &hosts).as_deref(),
+            Some("octo/repo")
+        );
+    }
+
+    #[test]
+    fn repo_host_is_the_host_of_the_repository_or_github_com() {
+        assert_eq!(repo_host("ghe.example.com/octo/repo"), "ghe.example.com");
+        assert_eq!(repo_host("octo/repo"), "github.com");
     }
 }

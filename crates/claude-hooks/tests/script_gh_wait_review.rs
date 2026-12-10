@@ -131,7 +131,11 @@ fn a_ghe_pr_is_waited_for_on_its_host_and_shown_with_its_url() {
             ("", 0),
             (REVIEWS, 0),
         ],
-        NO_WAIT,
+        &[
+            NO_WAIT[0],
+            NO_WAIT[1],
+            ("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe.example.com"),
+        ],
     );
     assert_eq!(out.status.code(), Some(1));
     assert!(

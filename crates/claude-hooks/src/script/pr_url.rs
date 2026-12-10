@@ -109,3 +109,33 @@ pub fn or_usage(parsed: Result<Pr, String>, usage: &str) -> Option<Pr> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::github::Hosts;
+
+    const GHE: &str = "https://ghe.example.com/octo/repo/pull/7";
+
+    #[test]
+    fn a_pr_url_of_a_listed_host_is_read_with_its_host() {
+        let pr = parse_with(GHE, &Hosts::with("ghe.example.com")).unwrap();
+        assert_eq!(pr.host, "ghe.example.com");
+        assert_eq!(pr.repo, "octo/repo");
+        assert_eq!(pr.url(), GHE);
+        assert_eq!(pr.spec(), "ghe.example.com/octo/repo");
+    }
+
+    #[test]
+    fn a_pr_url_of_a_host_that_is_not_listed_is_refused() {
+        assert!(parse_with(GHE, &Hosts::with("")).is_err());
+    }
+
+    #[test]
+    fn a_url_that_gh_resolved_is_read_whatever_its_host() {
+        // gh pr view が返した url のホストは、gh がつないだホスト
+        let pr = parse_resolved(GHE).unwrap();
+        assert_eq!(pr.host, "ghe.example.com");
+        assert_eq!(pr.repo, "octo/repo");
+    }
+}

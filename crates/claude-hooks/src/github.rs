@@ -39,32 +39,46 @@ mod tests {
     use super::*;
 
     #[test]
-    fn github_com_is_a_github_host_without_gh_host() {
-        assert!(is_host_with("github.com", None));
-        assert!(is_host_with("GitHub.com", None));
-        assert!(!is_host_with("ghe.example.com", None));
+    fn github_com_is_a_github_host_without_listed_hosts() {
+        let hosts = Hosts::with("");
+        assert!(hosts.is_host("github.com"));
+        assert!(hosts.is_host("GitHub.com"));
+        assert!(!hosts.is_host("ghe.example.com"));
     }
 
     #[test]
-    fn the_host_of_gh_host_is_a_github_host_besides_github_com() {
-        assert!(is_host_with("ghe.example.com", Some("ghe.example.com")));
-        assert!(is_host_with("GHE.example.com", Some("ghe.example.com")));
-        assert!(is_host_with("github.com", Some("ghe.example.com")));
-        assert!(!is_host_with("other.example.com", Some("ghe.example.com")));
-        // 空の GH_HOST は gh も使わない
-        assert!(!is_host_with("", Some("")));
+    fn listed_hosts_are_github_hosts_besides_github_com() {
+        let hosts = Hosts::with("ghe.example.com, GHE2.example.com");
+        assert!(hosts.is_host("ghe.example.com"));
+        assert!(hosts.is_host("GHE.example.com"));
+        assert!(hosts.is_host("ghe2.example.com"));
+        assert!(hosts.is_host("github.com"));
+        assert!(!hosts.is_host("other.example.com"));
+        assert!(!hosts.is_host(""));
     }
 
     #[test]
-    fn remotes_mention_github_when_they_contain_a_github_host() {
-        let ghe = "origin\tgit@ghe.example.com:octo/repo.git (fetch)\n";
-        assert!(mentions_with(ghe, Some("ghe.example.com")));
-        assert!(!mentions_with(ghe, None));
+    fn remotes_mention_a_listed_host_by_their_host_or_its_ssh_alias() {
+        let hosts = Hosts::with("ghe.example.com");
+        assert!(hosts.mentions("origin\tgit@ghe.example.com:octo/repo.git (fetch)\n"));
+        assert!(hosts.mentions("origin\thttps://GHE.example.com/octo/repo.git (push)\n"));
+        assert!(hosts.mentions("origin\tgit@ghe.example.com-work:octo/repo.git (fetch)\n"));
+        assert!(!Hosts::with("").mentions("origin\tgit@ghe.example.com:octo/repo.git (fetch)\n"));
+    }
+
+    #[test]
+    fn a_listed_host_that_is_only_part_of_a_remote_host_or_path_is_not_mentioned() {
+        let hosts = Hosts::with("git.corp");
+        assert!(!hosts.mentions("origin\tssh://git.corp.example.org/team/repo.git (fetch)\n"));
+        assert!(!hosts.mentions("origin\t/srv/git.corp/repo.git (fetch)\n"));
+    }
+
+    #[test]
+    fn remotes_that_contain_github_com_mention_github() {
         // ssh の設定の別名（github.com-work）も github.com を含むので数える
-        assert!(mentions_with(
-            "origin\tgit@github.com-work:octo/repo.git (fetch)\n",
-            None
-        ));
-        assert!(!mentions_with("origin\t/srv/repo.git (fetch)\n", Some("")));
+        let hosts = Hosts::with("");
+        assert!(hosts.mentions("origin\tgit@github.com-work:octo/repo.git (fetch)\n"));
+        assert!(hosts.mentions("origin\thttps://github.com/octo/repo.git (fetch)\n"));
+        assert!(!hosts.mentions("origin\t/srv/repo.git (fetch)\n"));
     }
 }
