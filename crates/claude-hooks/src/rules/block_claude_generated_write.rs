@@ -158,6 +158,11 @@ mod tests {
         assert!(from_site.contains("環境の層"), "{from_site}");
         assert!(new_in_site.contains("環境の層"), "{new_in_site}");
         assert!(pushed.contains("環境の層"), "{pushed}");
+        // commands は同期が層から配布しないので、層にあっても共通のハーネスを示す
+        std::fs::create_dir_all(site.join("claude/commands")).unwrap();
+        std::fs::write(site.join("claude/commands/c.md"), "x").unwrap();
+        let command = source_hint("commands/c.md", Some(&site), None);
+        assert!(command.contains("claude-harness"), "{command}");
         assert!(!from_site.contains("claude-harness"), "{from_site}");
         assert!(
             common.contains("claude-harness の claude/skills/delegate/SKILL.md"),
