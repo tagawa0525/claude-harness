@@ -1,6 +1,6 @@
 # ネイティブの Windows で Rust の crate のテストを流す（ADR-0083）。Linux のテストは linux.yml（cargo test と claude/tests の sh のテスト）と nix flake check が受け持つ。
 # matrix には Windows で通る crate だけを入れ、ほかの crate は Windows に移す PR で通してから足す（#101）。
-# setup のジョブは docs/install-with-cargo.md（README の「Windows で使う」が指す）の手順の scripts/install.sh を流し、入れた後を確かめる
+# setup のジョブは docs/install-with-cargo.md（README の「Nix を使わずに入れる」が指す）の手順の scripts/install.sh を流し、入れた後を確かめる
 name: windows
 
 on:

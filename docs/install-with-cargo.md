@@ -1,12 +1,13 @@
 ---
 type: Guide
-title: Windows で使う
-description: ネイティブの Windows（WSL を使わない）で、cargo install と claude-setup でハーネスを入れる手順。
+title: cargo install で入れる
+description: ネイティブの Windows（WSL を使わない）と NixOS でない Linux で、cargo install と claude-setup でハーネスを入れる手順。
 ---
 
-# Windows で使う
+# cargo install で入れる
 
-ネイティブの Windows（WSL を使わない）では、Nix の代わりに `cargo install` と `claude-setup` で入れる（ADR-0084）。
+ネイティブの Windows（WSL を使わない）と NixOS でない Linux では、Nix の代わりに `cargo install` と `claude-setup` で入れる
+（ADR-0084、ADR-0114）。home-manager でハーネスを入れた機械（README の「取り込み方」）では、スクリプトは何も変えずに止まる。
 今入るのは、`~/.claude` の内容（CLAUDE.md、スキル、スクリプト）、settings.json の静的な設定、PreToolUse hook、
 現在時刻と既定ブランチの進みを出す UserPromptSubmit hook、自動メモリを退避する Stop の hook、グローバルの git hook（pre-commit、pre-merge-commit、
 commit-msg、post-rewrite。`~/.config/git/hooks` に置き、グローバルの `core.hooksPath` を向ける）、改行を LF にそろえる
@@ -14,7 +15,9 @@ commit-msg、post-rewrite。`~/.config/git/hooks` に置き、グローバルの
 `core.hooksPath` をほかの場所にしていれば、`claude-setup git-hooks` は奪わずに止まる。`core.attributesFile` がほかの
 ファイルを指すか、`~/.config/git/attributes` に自分のファイルがあれば、`claude-setup git-attributes` は奪わずに止まる。
 
-前もって、Git for Windows、rustup、MSVC の toolchain が使う Visual Studio の Build Tools（C++ の workload。linker と
+## 前もって入れるもの（Windows）
+
+Git for Windows、rustup、MSVC の toolchain が使う Visual Studio の Build Tools（C++ の workload。linker と
 Windows SDK）、gh、[gitleaks](https://github.com/gitleaks/gitleaks) を入れ、PATH に置く。入れたら、PATH が反映されるよう
 Git Bash を開き直す:
 
@@ -36,17 +39,27 @@ symlink を作れるよう、Windows の開発者モードを有効にする（�
 リポジトリの `.worktreelink` に書いたパスをメインの worktree への symlink にする。開発者モードが無く管理者でもないと、
 symlink を作れずに失敗する（`claude-hooks` の `cargo test` も 1 件が失敗した。#213）。
 
-Git Bash で、clone を作るか更新してから、`scripts/install-windows.sh` を流す。スクリプトは、crate を `~/.claude/bin` に
+## 前もって入れるもの（Linux）
+
+git、C のリンカ（`cc`。Debian 系は `build-essential`、RHEL 系は `gcc`）、[rustup](https://rustup.rs/)、gh、
+[gitleaks](https://github.com/gitleaks/gitleaks) を入れ、PATH に置く。sudo の無い機械でも、rustup はホームに入り、gh と
+gitleaks はリリースのバイナリを `~/.local/bin` などに置けば使える。jq はハーネスのテストの sh を流すときだけ要る。
+
+## 入れる、更新する
+
+Windows は Git Bash、Linux は bash で、clone を作るか更新してから、`scripts/install.sh` を流す。スクリプトは、crate を `~/.claude/bin` に
 入れ、clone を同期し、settings.json の hook と git hook と git の attributes を置き、`~/.bashrc` の PATH と、下の `~/.claude` の退避のリポジトリを
 作る。clone の場所はスクリプトの位置から決めるので、`~/nix/claude-harness` 以外に clone した機械でも同じに流せる。
 何度流してもよい:
 
 ```bash
 git clone https://github.com/tagawa0525/claude-harness ~/nix/claude-harness  # 2 回目からは git -C ~/nix/claude-harness pull --ff-only
-bash ~/nix/claude-harness/scripts/install-windows.sh
+bash ~/nix/claude-harness/scripts/install.sh
 ```
 
-以下は、スクリプトが何をなぜするか。Linux と同じ
+## スクリプトが何をなぜするか
+
+以下の `.exe` は Windows のファイルの名前で、Linux では付かない。NixOS の機械と同じ
 `~/.claude/bin/claude-hooks` に置くのは、スキルの sh のスクリプトがこのパスで呼ぶため（ADR-0087）。`ja-terms` と
 `commit-refs` は、`claude-hooks` が隣のものを起動する（Windows の起動は、PATH の前に起動した側の exe のディレクトリを探す）。
 `history-rewrite`（スキル history-rewrite が名前で呼ぶ）は、PATH の `commit-refs` を呼ぶ。`design-records` は、スキル adr と git-merge、
@@ -61,15 +74,15 @@ SKIP になる）。設定を持たないリポジトリで効くグローバル
 置き、`ja-terms` はそこを読む（ADR-0097。ビルドに埋めない）。スクリプトが `claude-setup sync` を流す前は、`ja-terms` が辞書が無い
 として検査を止め、コミットが通らない。辞書の規則だけが変わったときは、clone を更新して `claude-setup sync` を流せば効く。
 
-スクリプトは、Git Bash の `~/.bashrc` で `~/.claude/bin` を PATH の先頭に追加する（Claude Code の Bash ツールも `~/.bashrc` を
-読む）。追加したときはそう表示するので、Git Bash を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
+スクリプトは、`~/.bashrc`（Windows は Git Bash の）で `~/.claude/bin` を PATH の先頭に追加する（Claude Code の Bash ツールも `~/.bashrc` を
+読む）。追加したときはそう表示するので、シェル（Windows は Git Bash）を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
 名前で呼ぶ。前の手順で `~/.cargo/bin` に入れていたら、古いバージョンが残らないよう削除する（スクリプトはしない）:
 
 ```bash
 cargo uninstall claude-hooks ja-terms commit-refs claude-setup  # ~/.cargo/bin に入れていたものだけを並べる
 ```
 
-開き直した Git Bash で `command -v claude-setup` が `~/.claude/bin/claude-setup` を示すことを確かめる（Git Bash の
+開き直したシェルで `command -v claude-setup` が `~/.claude/bin/claude-setup` を示すことを確かめる（Git Bash の
 ログインシェルは `~/.bash_profile` を読み、Git for Windows の作る `~/.bash_profile` が `~/.bashrc` を読む）。
 
 Stop の hook（`claude-hooks stop`）は、応答の終わりごとに自動メモリ（`~/.claude/projects/*/memory/`）を `~/.claude` の
@@ -87,10 +100,12 @@ git の ref `refs/memory-backup` にコミットする。`~/.claude` が git の
 `--force` で入れ直すときに使うので消さない。
 
 ほかのセッションが動いていても、スクリプトを流してよい。Windows は動いている exe の上へ置き換えるのを拒む（os error 5）ので、
-スクリプトは先に一時のディレクトリでビルドを済ませ、入っている exe を退けてから入れ直し、退けた exe を消す（#414。`scripts/install-windows.sh`）。
+スクリプトは先に一時のディレクトリでビルドを済ませ、入っている exe を退けてから入れ直し、退けた exe を消す（#414。`scripts/install.sh`）。
 exe の無い間は、ビルド済みのものを置く間だけ（手元の測定で 1 秒未満）で、その間に呼ばれた hook は失敗しうる。
 入れるのに失敗したときと、途中で止めたときは、退けた exe を戻す。
 
 clone を更新したら、スクリプトをもう一度流す（crate のバージョンは変えないので `--force` で入れ直す）。Windows の CI
 （`.github/workflows/windows.yml` の `setup`）が、スクリプトを流し、登録した PreToolUse hook と git hook が main への
-`git commit` を止めること、Stop の hook がメモリを退避することを確かめる。
+`git commit` を止めること、Stop の hook がメモリを退避することを確かめる。Linux の CI（`.github/workflows/linux.yml` の
+`setup`）が、同じスクリプトを流し、登録した PreToolUse hook が main への `git commit` を止めること、home-manager の管理する
+機械で止まることを確かめる。

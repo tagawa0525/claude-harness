@@ -5,4 +5,4 @@ okf_version: "0.3"
 # docs
 
 * [adr](adr/) - 決定の記録（ADR）
-* [Windows で使う](windows.md) - ネイティブの Windows（WSL を使わない）で、cargo install と claude-setup でハーネスを入れる手順。
+* [cargo install で入れる](install-with-cargo.md) - ネイティブの Windows（WSL を使わない）と NixOS でない Linux で、cargo install と claude-setup でハーネスを入れる手順。
