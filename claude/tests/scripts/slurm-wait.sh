@@ -30,7 +30,7 @@ export SLURM_WAIT_INTERVAL=0 SLURM_RUN_SACCT_INTERVAL=0
 unset SLURM_RUN_NFS_ENTRY
 echo "job output" >"$HOME/github/slurm-logs/xlc-2G-42.out"
 
-# ラッパーは環境の層（claude-harness-home）に移った。同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
 WAIT=$(layer_wrapper slurm-wait)
 
 it "slurm-wait: sh から番号のジョブを待ち、JOB:、LOG:、ログの末尾、TIME 行、RESULT:、EXIT: を出して、ジョブの終了コードで終わる"

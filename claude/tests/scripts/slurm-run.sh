@@ -46,7 +46,7 @@ export PATH="$FAKE_BIN:$PATH" TEST_ROOT
 export SLURM_RUN_SACCT_INTERVAL=0
 unset CLAUDE_CODE_SESSION_ID SLURM_RUN_NFS_ENTRY
 
-# ラッパーは環境の層（claude-harness-home）に移った。同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
 RUN=$(layer_wrapper slurm-run)
 PURPOSE=(--class trial --ref '#1' --purpose '試験の目的')
 mkdir -p "$HOME/github/proj"

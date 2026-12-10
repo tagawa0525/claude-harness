@@ -25,7 +25,7 @@ EOF
 chmod +x "$FAKE_BIN"/*
 export PATH="$FAKE_BIN:$PATH"
 
-# ラッパーは環境の層（claude-harness-home）に移った。同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
 HISTORY=$(layer_wrapper slurm-history)
 LOG="$TEST_ROOT/job_completions"
 

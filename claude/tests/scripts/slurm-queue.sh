@@ -20,7 +20,7 @@ EOF
 chmod +x "$FAKE_BIN"/*
 export PATH="$FAKE_BIN:$PATH"
 
-# ラッパーは環境の層（claude-harness-home）に移った。同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
+# 層のラッパーと同じ形のラッパーを共通の lib の隣に作り、層との約束を確かめる
 QUEUE=$(layer_wrapper slurm-queue)
 C="feat/x /home/u/github/xlc-feat-x claude=abc"
 # squeue --json=v0.0.45 の形の 1 本のジョブ（main で待つ）。引数は番号、名前、優先度、コメント
