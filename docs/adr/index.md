@@ -2,7 +2,7 @@
 
 * [ADR-0004: 文書（docs/）だけの PR は最初の自動レビューで足りるとする](0004-docs-only-pr-single-review-round.md)
 * [ADR-0006: ADR は MADR を基準にした形で書き、その形をスキルで示す](0006-adopt-madr-for-adrs.md)
-* [ADR-0007: r995 の Slurm の待ち行列を、見積もりの時間とユーザーの並べ替えで組み替えられるようにする](0007-plan-slurm-queue-with-estimates.md)
+* [ADR-0007: r995 の Slurm の待ち行列を、見積もりの時間と一般ユーザーの並べ替えで組み替えられるようにする](0007-plan-slurm-queue-with-estimates.md)
 * [ADR-0008: ADR の形は MADR へのリンクと違う点だけをスキルに書き、テンプレートはスクリプトで作る](0008-link-madr-from-adr-skill.md)
 * [ADR-0009: 設計の記録の形は nixfiles に置いた CLI で作って検査し、各プロジェクトは pre-commit で PATH から呼ぶ](0009-check-design-records-with-nixfiles-cli.md)
 * [ADR-0012: コミットの番号の付け直しを Rust の CLI commit-refs にまとめる](0012-unify-commit-ref-remapping-in-rust-cli.md)

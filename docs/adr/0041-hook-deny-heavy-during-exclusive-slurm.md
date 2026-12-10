@@ -138,10 +138,10 @@ hook の対象にしない。
   どの対象にも掛かり、拒否の文言はどの対象にも「修正方法（`taskset` で 1 コアに限る、終わるまで待つ、`slurm-run.sh` で
   投げる）を示す」だった。
   rebuild は全コアでビルドするのに止めていなかった（#616 の 1）。r995 で `taskset -c 3 nix build --impure --expr …` の
-  ビルダーの `/proc/self/status` の `Cpus_allowed_list` が `0-31`（クライアントは `3`）で、ユーザーが実行するビルドは
+  ビルダーの `/proc/self/status` の `Cpus_allowed_list` が `0-31`（クライアントは `3`）で、一般ユーザーが実行するビルドは
   nix-daemon の中で走り、クライアントの taskset を引き継がないと確かめたので、rebuild に taskset の例外を当てない。
   `sudo nixos-rebuild`（root は daemon を通さずにビルドしうる）で taskset が効くかは確かめていないが、`nix-rebuild update` と
-  `home-manager` はユーザーの権限で daemon を通すので、形で分けず rebuild はすべて待たせる
+  `home-manager` は一般ユーザーの権限で daemon を通すので、形で分けず rebuild はすべて待たせる
 - 2026-11-14: r995 のほかのホストでは、手元でビルドする rebuild（`nix-rebuild rebuild|update --local`。ssh の先は
   接続先が r995 でないときだけ。shell の関数は除かない）を対象から外し、rebuild の拒否の文言に `--local` を示す。
   前は rebuild を「taskset で包んでも止める」だけで、ホストでは分けず、関数は「引数を捨てるので引数によらない」、
