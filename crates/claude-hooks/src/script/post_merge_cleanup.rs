@@ -284,13 +284,13 @@ fn main_worktree_can_switch(
     if let Some(other) = default_root {
         // 変更を残したまま外すと、次の実行は in_main でなくなってこの検査を通らず、変更を確かめずにブランチを消す
         let first = if stop {
-            "上の ERROR を先に直してから（変更を残したまま外すと、次の実行はメインの worktree を確かめずにブランチを消す）、"
+            "上の ERROR を先に直してから（変更を残したまま切り替えると、次の実行はメインの worktree を確かめずにブランチを消す）、"
         } else {
             ""
         };
         stop = true;
         eprintln!(
-            "ERROR: {branch} はメインの worktree（{main_root}）でチェックアウトされ、{default} は別の worktree（{other}）にあるので、メインの worktree を {branch} から外せません。何も変えていません"
+            "ERROR: {branch} はメインの worktree（{main_root}）でチェックアウトされ、{default} は別の worktree（{other}）にあるので、メインの worktree を {default} に切り替えられません。何も変えていません"
         );
         eprintln!(
             "  修正方法: {first}メインの worktree で別のブランチに切り替える（git -C {} switch --detach など）か、{other} を片付けてから、もう一度実行する",
@@ -651,7 +651,7 @@ fn update_default(
     if has_rebuild {
         if changed(&["modules", "hosts", "secrets", "flake.nix", "flake.lock"]) {
             println!(
-                "NOTE: rebuild が要る（modules、hosts、secrets か flake が変わった）。nix-rebuild rebuild まで hook や設定は古い版のまま動く"
+                "NOTE: rebuild が要る（modules、hosts、secrets か flake が変わった）。nix-rebuild rebuild まで hook や設定は古いバージョンのまま動く"
             );
         }
     } else if has_sync
@@ -665,7 +665,7 @@ fn update_default(
     {
         // ハーネスの hook とモジュールは、取り込む側（nixfiles）の lock が固定した版で配置されるので、lock を進めてから rebuild する
         println!(
-            "NOTE: lock の更新と rebuild が要る（crates、nix、claude-settings.json か flake が変わった）。取り込む側（nixfiles）で nix-rebuild update を実行するまで hook や設定は古い版のまま動く"
+            "NOTE: lock の更新と rebuild が要る（crates、nix、claude-settings.json か flake が変わった）。取り込む側（nixfiles）で nix-rebuild update を実行するまで hook や設定は古いバージョンのまま動く"
         );
     }
     // 配る元（同期のコマンドが置くもの）。claude-setup の crate を crates/ に持つ版のハーネスは claude、config、共通の
@@ -683,17 +683,17 @@ fn update_default(
             Ok(root) => format!("claude-sync {}", sh_word(root)),
             // メインの worktree を渡すと、そこに取り出した別のブランチの版を配る
             Err(main_root) => format!(
-                "{default} を取り出した worktree での claude-sync（git worktree add <パス> {default} && claude-sync <パス>。{default} はどの worktree にも無く、メインの worktree {} は {default} でない HEAD（別のブランチか detached HEAD）なので、渡すとその版を配る）",
+                "{default} を取り出した worktree での claude-sync（git worktree add <パス> {default} && claude-sync <パス>。{default} はどの worktree にも無く、メインの worktree {} は {default} でない HEAD（別のブランチか detached HEAD）なので、渡すとそのバージョンを配布する）",
                 sh_word(main_root)
             ),
         };
         if has_rebuild {
             println!(
-                "NOTE: claude-sync が要る（配る元が変わった）。{sync_cmd} か rebuild まで ~/.claude は古い版のまま"
+                "NOTE: claude-sync が要る（配布元が変わった）。{sync_cmd} か rebuild まで ~/.claude は古いバージョンのまま"
             );
         } else {
             println!(
-                "NOTE: claude-sync が要る（配る元が変わった）。{sync_cmd} まで ~/.claude は古い版のまま。取り込む側（nixfiles）の lock を進める前に rebuild すると、lock が固定した古い版に戻る"
+                "NOTE: claude-sync が要る（配布元が変わった）。{sync_cmd} まで ~/.claude は古いバージョンのまま。取り込む側（nixfiles）の lock を進める前に rebuild すると、lock が固定した古いバージョンに戻る"
             );
         }
     }

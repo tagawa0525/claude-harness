@@ -93,9 +93,9 @@ fi
 # --- 3. commit -a で足した変更も見る ------------------------------------------------------------------
 printf 'key = %s\n' "$KEY" > "$REPO/a.txt"
 if CLAUDECODE=1 git -C "$REPO" commit -q -am "chore: a2" >"$WORK/out" 2>&1; then
-  ng "commit -a で足した鍵で止まらない"
+  ng "commit -a で追加した鍵で止まらない"
 elif grep -q "a.txt:1" "$WORK/out" && grep -q "aws-access-token" "$WORK/out"; then
-  ok "commit -a で足した鍵で止める"
+  ok "commit -a で追加した鍵で止める"
 else
   ng "commit -a で止めたが、鍵の場所とルール ID を出さない"
 fi
@@ -263,7 +263,7 @@ git -C "$REPO" add e.txt
 if ALLOW_SECRET_COMMIT=1 CLAUDECODE=1 git -C "$REPO" commit -q -m "chore: e" >"$WORK/out" 2>&1; then
   ng "短い値のエスケープで、gitleaks が失敗したのにコミットを通した"
 elif grep -q "gitleaks が失敗しました" "$WORK/out" && grep -q "ALLOW_SECRET_COMMIT には理由を記載" "$WORK/out"; then
-  ok "短い値のエスケープは、gitleaks が失敗したときも理由を求める行を足す"
+  ok "短い値のエスケープは、gitleaks が失敗したときも理由を求める行を追加する"
 else
   ng "短い値のエスケープで gitleaks が失敗したが、失敗と理由の両方を出さない"
 fi

@@ -8,7 +8,7 @@
 #   FILE       jobcomp/filetxt のファイル。省略時は /var/log/slurm/job_completions
 #   --sacct    sacct の記録も読む（FILE を省略したときは常に読む。FILE だけを渡したときは jobcomp だけで、sacct を呼ばない）
 #   --by-name  ジョブ名ごとに集計する（省略時はジョブごと）
-#   --job      ジョブごとに、状態、時間、排他か、コマンド、作業ディレクトリ、走った版（決められなければ理由）を
+#   --job      ジョブごとに、状態、時間、排他か、コマンド、作業ディレクトリ、走ったバージョン（決められなければ理由）を
 #              sacct の記録と git の reflog から出す（下の「--job」）
 #
 # 出力（表のあとに 3 行と、当たるときだけ NEXT:）:
@@ -53,16 +53,16 @@
 #     BRANCH: / COMMIT:   SubmitLine の --comment の連絡先のブランチと commit=（-dirty を含む）。無ければ -
 #     REPO: <本体のリポジトリ> | -
 #     VERSION: <完全な hash> | <hash>（reflog の <ブランチ>@{<時刻>}） | -
-#     REASON: <版を決められない理由>   VERSION が - のとき、1 行に 1 つ
-#     NOTE: <版を決めたが確かめていないこと>
+#     REASON: <バージョンを決められない理由>   VERSION が - のとき、1 行に 1 つ
+#     NOTE: <バージョンを決めたが確かめていないこと>
 #     COMMAND: <--wrap の後の 1 行目>、COMMAND+ <2 行目以降>
 #   sacct に無い番号は ERROR を出し、ほかの番号を出した後に 1 を返す。
 #
-#   版の決め方:
-#     commit= があれば、そのコミット（本体に無ければ、-dirty なら決めない）。版を取った時点は Submit。
-#     無ければ、ブランチの reflog の Start 以前の最後の項のコミット。版を取った時点は Start。
-#     版を取った時点から End（走っている間は今）までに、ブランチの reflog か、残っている worktree の HEAD の reflog に、
-#     版と違うコミットへ移る項があれば決めない。
+#   バージョンの決め方:
+#     commit= があれば、そのコミット（本体に無ければ、-dirty なら決めない）。バージョンを取った時点は Submit。
+#     無ければ、ブランチの reflog の Start 以前の最後の項のコミット。バージョンを取った時点は Start。
+#     バージョンを取った時点から End（走っている間は今）までに、ブランチの reflog か、残っている worktree の HEAD の reflog に、
+#     バージョンと違うコミットへ移る項があれば決めない。
 #   本体のリポジトリは --repo、残っている WorkDir の git の共通のディレクトリ、worktree-add.sh の名前
 #   （<本体>-<ブランチの / を - に>）の順に探す。worktree は後片付けで消えるが、reflog は本体の共通の git dir に残る。
 . "$(dirname "$0")/lib/claude-hooks-script.sh"

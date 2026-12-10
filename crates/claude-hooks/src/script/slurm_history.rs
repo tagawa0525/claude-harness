@@ -27,7 +27,7 @@ const REFLOG_DAYS: i64 = 30;
 
 const NEXT: &str = "NEXT: UNTIMED と SHARED のジョブ（main か -c で走り、時間が当てにならない）の実績は sacct -S <日付> --name=<名前> -o JobID,JobName,Partition,Elapsed,TimeLimit,State,MaxRSS,Suspended で読む（Elapsed は止められていた時間を除く）";
 
-const HEAD_NOTE: &str = "worktree の HEAD の動き（ブランチの切り替え）は確かめていない（worktree の reflog が無いか、版を取った時点まで届かない）";
+const HEAD_NOTE: &str = "worktree の HEAD の動き（ブランチの切り替え）は確かめていない（worktree の reflog が無いか、バージョンを取った時点まで届かない）";
 
 const REPO_UNKNOWN: &str = "本体のリポジトリが分からない（WorkDir が消えた。--repo で渡す）";
 
@@ -775,10 +775,11 @@ fn decide(e: &Evidence) -> Version {
                     .to_string(),
             );
         } else if at < cutoff {
-            notes.push(format!("投げた後の変化は確かめていない（版を取った時点が {REFLOG_DAYS} 日より前で、rebase で外れたコミットの reflog の項は黙って消えうる）"));
+            notes.push(format!("投げた後の変化は確かめていない（バージョンを取った時点が {REFLOG_DAYS} 日より前で、rebase で外れたコミットの reflog の項は黙って消えうる）"));
         } else if !reaches(e.branch_log, at) && !reaches(e.head_log, at) {
             notes.push(
-                "投げた後の変化は確かめていない（reflog が版を取った時点まで届かない）".to_string(),
+                "投げた後の変化は確かめていない（reflog がバージョンを取った時点まで届かない）"
+                    .to_string(),
             );
         } else {
             notes.push("投げた後のコミットしない編集は確かめていない（reflog はコミットしない編集を記録せず、-dirty は投げた時点しか示さない）".to_string());
@@ -818,7 +819,7 @@ fn decide(e: &Evidence) -> Version {
                 && Some(entry.hash.as_str()) != version
             {
                 reasons.push(format!(
-                    "Start の時点の worktree の HEAD がブランチの版と違う（{} {}）",
+                    "Start の時点の worktree の HEAD がブランチのバージョンと違う（{} {}）",
                     clock(entry.at),
                     entry.subject
                 ));
@@ -848,7 +849,7 @@ fn decide(e: &Evidence) -> Version {
         moves.dedup();
         for m in moves {
             reasons.push(format!(
-                "版を取った時点（{}）から End までに reflog の項がある: {m}",
+                "バージョンを取った時点（{}）から End までに reflog の項がある: {m}",
                 clock(since)
             ));
         }
@@ -1714,8 +1715,8 @@ mod tests {
         assert_eq!(
             reasons(decide(&e)),
             [
-                "版を取った時点（2026-11-18T10:00:00）から End までに reflog の項がある: 2026-11-18T10:20:00 checkout: moving from feat/x to c0",
-                "版を取った時点（2026-11-18T10:00:00）から End までに reflog の項がある: 2026-11-18T10:30:00 commit: c",
+                "バージョンを取った時点（2026-11-18T10:00:00）から End までに reflog の項がある: 2026-11-18T10:20:00 checkout: moving from feat/x to c0",
+                "バージョンを取った時点（2026-11-18T10:00:00）から End までに reflog の項がある: 2026-11-18T10:30:00 commit: c",
             ]
         );
         // 同じ項が両方の reflog にあれば 1 つにまとめる
@@ -1772,7 +1773,7 @@ mod tests {
                 ..base
             }),
             [
-                "投げた後の変化は確かめていない（版を取った時点が 30 日より前で、rebase で外れたコミットの reflog の項は黙って消えうる）"
+                "投げた後の変化は確かめていない（バージョンを取った時点が 30 日より前で、rebase で外れたコミットの reflog の項は黙って消えうる）"
             ]
         );
         let late = vec![entry(T9 + 3 * H, "c1", "branch: Created from c1")];
@@ -1782,7 +1783,7 @@ mod tests {
                 head_log: &[],
                 ..base
             }),
-            ["投げた後の変化は確かめていない（reflog が版を取った時点まで届かない）"]
+            ["投げた後の変化は確かめていない（reflog がバージョンを取った時点まで届かない）"]
         );
     }
 
@@ -1809,7 +1810,7 @@ mod tests {
         assert_eq!(
             reasons(decide(&evidence(&moved, &[]))),
             [
-                "版を取った時点（2026-11-18T10:05:00）から End までに reflog の項がある: 2026-11-18T10:30:00 commit: c"
+                "バージョンを取った時点（2026-11-18T10:05:00）から End までに reflog の項がある: 2026-11-18T10:30:00 commit: c"
             ]
         );
         let late = vec![entry(T9 + 3 * H, "c1", "branch: Created from c1")];
@@ -1826,7 +1827,7 @@ mod tests {
         assert_eq!(
             reasons(decide(&evidence(&log, &head))),
             [
-                "Start の時点の worktree の HEAD がブランチの版と違う（2026-11-18T10:02:00 checkout: moving from feat/x to main）"
+                "Start の時点の worktree の HEAD がブランチのバージョンと違う（2026-11-18T10:02:00 checkout: moving from feat/x to main）"
             ]
         );
     }

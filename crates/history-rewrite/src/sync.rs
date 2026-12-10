@@ -300,7 +300,7 @@ fn plan(w: &Path, old: &str, mapping: &CommitMap) -> Result<Plan, Halt> {
         .collect();
     if !readded.is_empty() {
         return Err(Leave(format!(
-            "追跡していたパスを git add -N で足し直した: {}",
+            "追跡していたパスを git add -N で追加し直した: {}",
             joined(readded)
         ))
         .into());

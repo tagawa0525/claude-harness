@@ -74,7 +74,7 @@ unchanged() {
   [[ "$(cat "$1")" == "${2%$'\n'}" && "$(stat -c %.9Y "$1")" == "$3" ]]
 }
 
-echo "==> Markdown の自動修正は、ステージした版だけを直してステージし直し、作業ツリーに触れない"
+echo "==> Markdown の自動修正は、ステージしたバージョンだけを直してステージし直し、作業ツリーに触れない"
 R=$(repo md a.md "$LINES")
 STAGED=${LINES/l1/l1 }
 WORKTREE=${STAGED/l2/l2 edited}
@@ -82,9 +82,9 @@ stage "$R" a.md "$STAGED" "$WORKTREE"
 MTIME=$(stat -c %.9Y "$R/a.md")
 if commit "$R"; then ok "自動修正できる Markdown のコミットを通す"; else ng "自動修正できる Markdown のコミットを通す"; fi
 if [[ "$(git -C "$R" show :a.md)" == "${LINES%$'\n'}" ]]; then
-  ok "ステージした版は直り、ステージしていない編集は入らない"
+  ok "ステージしたバージョンは直り、ステージしていない編集は入らない"
 else
-  ng "ステージした版は直り、ステージしていない編集は入らない"
+  ng "ステージしたバージョンは直り、ステージしていない編集は入らない"
   git -C "$R" show :a.md | sed 's/^/    index: /'
 fi
 if unchanged "$R/a.md" "$WORKTREE" "$MTIME"; then
@@ -94,7 +94,7 @@ else
   sed 's/^/    worktree: /' "$R/a.md"
 fi
 
-echo "==> Nix と Python は、ステージした中身を検査する"
+echo "==> Nix と Python は、ステージした内容を検査する"
 GOOD_NIX=$'{ a = 1; }\n'
 BAD_NIX=$'{a=1;}\n'
 R=$(repo nix-bad a.nix "$GOOD_NIX")
@@ -118,7 +118,7 @@ R=$(repo py-good a.py $'x = 1\n')
 stage "$R" a.py $'x = 2\n' $'import os\n\nx = 2\n'
 if commit "$R"; then ok "ステージした Python が整っていれば、作業ツリーに違反があっても通す"; else ng "ステージした Python が整っていれば、作業ツリーに違反があっても通す"; fi
 
-echo "==> Rust は、ステージした版をクレートの edition で検査する"
+echo "==> Rust は、ステージしたバージョンをクレートの edition で検査する"
 R=$(repo rs Cargo.toml $'[package]\nname = "x"\nversion = "0.1.0"\nedition = "2021"\n')
 mkdir -p "$R/src"
 GOOD_RS=$'fn main() {}\n'
@@ -169,7 +169,7 @@ else
   ng "作業ツリーを、改行の変換を保って直す"
 fi
 
-echo "==> 作業ツリーの文字の符号化が違っても、直した版をそのままステージする"
+echo "==> 作業ツリーの文字の符号化が違っても、直したバージョンをそのままステージする"
 R=$(repo encoding init.txt $'x\n')
 printf '*.md working-tree-encoding=UTF-16LE eol=lf\n' >"$R/.gitattributes"
 git -C "$R" add .gitattributes
@@ -177,9 +177,9 @@ git -C "$R" commit -q --no-verify -m "chore: attributes"
 printf '%s' "${LINES/l1/l1 }" | iconv -f UTF-8 -t UTF-16LE >"$R/a.md"
 git -C "$R" add a.md
 if commit "$R" && [[ "$(git -C "$R" show :a.md)" == "${LINES%$'\n'}" ]]; then
-  ok "working-tree-encoding のある Markdown も、直した版をステージする"
+  ok "working-tree-encoding のある Markdown も、直したバージョンをステージする"
 else
-  ng "working-tree-encoding のある Markdown も、直した版をステージする"
+  ng "working-tree-encoding のある Markdown も、直したバージョンをステージする"
   git -C "$R" show :a.md | head -3 | sed 's/^/    index: /'
 fi
 
@@ -268,9 +268,9 @@ else
   ng "検査が MD038 の違反を出す"
 fi
 if [[ "$(git -C "$R" show :a.md)" == "${SPAN%$'\n'}" && "$(cat "$R/a.md")" == "${SPAN%$'\n'}" ]]; then
-  ok "ステージした版と作業ツリーの code span の空白を残す"
+  ok "ステージしたバージョンと作業ツリーの code span の空白を残す"
 else
-  ng "ステージした版と作業ツリーの code span の空白を残す"
+  ng "ステージしたバージョンと作業ツリーの code span の空白を残す"
   git -C "$R" show :a.md | sed 's/^/    index: /'
 fi
 

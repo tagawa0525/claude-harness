@@ -197,7 +197,11 @@ fn adds_a_commit_only_when_the_memory_changes() {
     let first = work.backup(&cd);
 
     assert_ok(&work.stop(&[&cd], "{}"));
-    assert_eq!(work.backup(&cd), first, "中身が同じならコミットを足さない");
+    assert_eq!(
+        work.backup(&cd),
+        first,
+        "内容が同じならコミットを追加しない"
+    );
 
     write(&cd.join("projects/-a/memory/MEMORY.md"), "index a2\n");
     assert_ok(&work.stop(&[&cd], "{}"));

@@ -1,7 +1,7 @@
-//! delegate-report-fields: /delegate の担当の報告に、「外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
+//! delegate-report-fields: /delegate の担当の報告に、「除外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
 //!
 //! 報告の書式（~/.claude/skills/delegate/references/working.md の手順 9）は、「親が先に読む要点」の直後にこの欄を置く。
-//! 欄に書くもの（外したものと後回しにしたもの。何を書くかは、同じ手順 9 の欄の説明）が成功の報告に
+//! 欄に書くもの（除外したものと後回しにしたもの。何を書くかは、同じ手順 9 の欄の説明）が成功の報告に
 //! 埋もれないよう、親が先に読む位置に置き、無ければ「なし」と書かせる。欄の有無は報告の文字列だけで決まるので、
 //! 送る前にここで判定する。
 //!
@@ -9,10 +9,10 @@
 //!   括弧の限定を 1 つ続けてもよい）がある呼び出し。途中の報告、親の指示、マージの結果はこの見出しを持たないので見ない
 //! - コードブロック（` か ~ のフェンスの間）の中の行は見出しとして数えない（報告を引用する文を止めない）。閉じない
 //!   フェンスの開きの行はフェンスと見なさない（後ろの全部が隠れて、欄の無い報告が通るのを避ける）
-//! - 判定: その次の `##` の見出しが `## 外したもの、後回しにしたもの`（同じく限定を続けてよい）で、その中身
+//! - 判定: その次の `##` の見出しが `## 除外したもの、後回しにしたもの`（前の名前の `## 外したもの、後回しにしたもの` も受け付ける。同じく限定を続けてよい）で、その内容
 //!   （次の `##` の見出しか終わりまで）が空白だけでないこと
 //!
-//! 中身が外したものを全部書いているかは判定しない。エスケープはない（欄を足す以外に直す方法が無いため）。
+//! 内容が除外したものを全部書いているかは判定しない。エスケープはない（欄を追加する以外に直す方法が無いため）。
 
 use super::Rule;
 use crate::input::Input;
@@ -25,7 +25,19 @@ pub struct DelegateReportFields;
 /// 報告の最初の節の名前
 const SUMMARY: &str = "親が先に読む要点";
 /// その直後に置く節の名前
-const DEFERRED: &str = "外したもの、後回しにしたもの";
+const DEFERRED: &str = "除外したもの、後回しにしたもの";
+/// DEFERRED の前の名前。この hook が入った後も、前の working.md を読んだ担当（スキルの claude-sync がまだの機械と、
+/// 配備の前から動いている担当）は前の名前で報告するので、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）。
+/// 逆の向き（新しいスキルと前の hook）は覆わないので、スキルだけを先に claude-sync しない
+const DEFERRED_FORMER: &str = "外したもの、後回しにしたもの";
+
+/// 見出しの名前の部分が DEFERRED の節なら、書かれた名前（DEFERRED か DEFERRED_FORMER）。拒否の文は、担当が書いた名前で
+/// 示す（新しい名前で示すと、見出しの名前を直せばよいと読める）
+fn deferred_name(title: &str) -> Option<&'static str> {
+    [DEFERRED, DEFERRED_FORMER]
+        .into_iter()
+        .find(|name| is_named(title, name))
+}
 
 /// 見出しの名前の部分（`## ` の後）が、name か、name に括弧（`（…）` か `(…)`）の限定を 1 つ続けたものか。限定の中の
 /// 括弧の入れ子は許し、限定が閉じた後に文が続く行は、その節の見出しとしない
@@ -132,26 +144,26 @@ impl Rule for DelegateReportFields {
             return Vec::new();
         };
         let next = titles.get(summary + 1);
-        let problem = match next {
-            Some((at, title)) if is_named(title, DEFERRED) => {
-                let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
-                if lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
-                    format!("「{DEFERRED}」の節の中身が空です")
-                } else {
-                    return Vec::new();
-                }
+        let next_written = next.and_then(|(at, title)| Some((*at, deferred_name(title)?)));
+        let problem = if let Some((at, written)) = next_written {
+            let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
+            if !lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
+                return Vec::new();
             }
-            _ if titles.iter().any(|(_, t)| is_named(t, DEFERRED)) => format!(
-                "「{DEFERRED}」の節が「{SUMMARY}」の直後にありません（直後は「{}」）",
+            format!("「{written}」の節の内容が空です")
+        } else if let Some(written) = titles.iter().find_map(|(_, t)| deferred_name(t)) {
+            format!(
+                "「{written}」の節が「{SUMMARY}」の直後にありません（直後は「{}」）",
                 next.map_or("なし", |(_, t)| t)
-            ),
-            _ => format!("「{DEFERRED}」の節がありません"),
+            )
+        } else {
+            format!("「{DEFERRED}」の節がありません")
         };
         vec![Finding::Deny(format!(
             "/delegate の担当の報告（`## {SUMMARY}` で始まる節を持つメッセージ）で、{problem}。\n\
-             外したものと後回しにしたものが成功の報告に埋もれないよう、報告は「{SUMMARY}」の直後に「{DEFERRED}」の節を置きます（~/.claude/skills/delegate/references/working.md の手順 9）。\n\
-             判定: コードブロック（``` か ~~~ のフェンスの間）の外の、行頭の `## ` の見出しを節とし、`## {SUMMARY}` の次の節が `## {DEFERRED}`（後ろに括弧の限定を 1 つ続けてもよい）で、中身が空白だけでないことを見ます。\n\
-             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が頼んだ担当の報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
+             除外したものと後回しにしたものが成功の報告に埋もれないよう、報告は「{SUMMARY}」の直後に「{DEFERRED}」の節を置きます（~/.claude/skills/delegate/references/working.md の手順 9）。\n\
+             判定: コードブロック（``` か ~~~ のフェンスの間）の外の、行頭の `## ` の見出しを節とし、`## {SUMMARY}` の次の節が `## {DEFERRED}`（後ろに括弧の限定を 1 つ続けてもよい。移行の間は前の名前の `## {DEFERRED_FORMER}` も受け付ける）で、内容が空白だけでないことを見ます。\n\
+             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から除外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が依頼した担当の報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
         ))]
     }
 }
@@ -165,7 +177,7 @@ mod tests {
 ## 親が先に読む要点
 - 完成の形を満たした
 
-## 外したもの、後回しにしたもの
+## 除外したもの、後回しにしたもの
 なし
 
 ## ブランチと worktree
@@ -197,12 +209,25 @@ mod tests {
     }
 
     #[test]
+    fn report_with_the_former_field_name_passes() {
+        let report = REPORT.replace(
+            "## 除外したもの、後回しにしたもの",
+            "## 外したもの、後回しにしたもの",
+        );
+        assert!(check("SendMessage", &report).is_empty());
+        assert!(check("SubagentHandback", &report).is_empty());
+    }
+
+    #[test]
     fn report_without_the_field_is_denied_with_the_fix() {
-        let report = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let report = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         for tool in ["SendMessage", "SubagentHandback"] {
             let findings = check(tool, &report);
             let reason = deny_reason(&findings);
-            assert!(reason.contains("外したもの、後回しにしたもの"), "{reason}");
+            assert!(
+                reason.contains("除外したもの、後回しにしたもの"),
+                "{reason}"
+            );
             assert!(reason.contains("修正方法"), "{reason}");
         }
     }
@@ -215,7 +240,7 @@ mod tests {
 ## ブランチと worktree
 - y
 
-## 外したもの、後回しにしたもの
+## 除外したもの、後回しにしたもの
 なし
 ";
         let findings = check("SendMessage", report);
@@ -223,18 +248,54 @@ mod tests {
     }
 
     #[test]
+    fn former_field_name_placed_after_another_section_is_denied() {
+        let report = "## 親が先に読む要点
+- x
+
+## ブランチと worktree
+- y
+
+## 外したもの、後回しにしたもの
+なし
+";
+        let findings = check("SendMessage", report);
+        let reason = deny_reason(&findings);
+        assert!(reason.contains("直後"), "{reason}");
+        assert!(
+            reason.contains(
+                "「外したもの、後回しにしたもの」の節が「親が先に読む要点」の直後にありません"
+            ),
+            "{reason}"
+        );
+    }
+
+    #[test]
     fn empty_field_is_denied() {
         let report = REPORT.replace(
-            "## 外したもの、後回しにしたもの\nなし\n",
-            "## 外したもの、後回しにしたもの\n  \n",
+            "## 除外したもの、後回しにしたもの\nなし\n",
+            "## 除外したもの、後回しにしたもの\n  \n",
         );
         let findings = check("SendMessage", &report);
         assert!(deny_reason(&findings).contains("なし"));
     }
 
     #[test]
+    fn empty_field_under_the_former_name_is_denied_naming_the_written_heading() {
+        let report = REPORT.replace(
+            "## 除外したもの、後回しにしたもの\nなし\n",
+            "## 外したもの、後回しにしたもの\n  \n",
+        );
+        let findings = check("SendMessage", &report);
+        let reason = deny_reason(&findings);
+        assert!(
+            reason.contains("「外したもの、後回しにしたもの」の節の内容が空です"),
+            "{reason}"
+        );
+    }
+
+    #[test]
     fn empty_field_at_the_end_of_the_message_is_denied() {
-        let report = "## 親が先に読む要点\n- x\n\n## 外したもの、後回しにしたもの\n";
+        let report = "## 親が先に読む要点\n- x\n\n## 除外したもの、後回しにしたもの\n";
         assert_eq!(check("SubagentHandback", report).len(), 1);
     }
 
@@ -246,8 +307,8 @@ mod tests {
                 "## 親が先に読む要点（管理のセッション向けの要約）",
             )
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの（この PR）",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの（この PR）",
             );
         assert!(check("SendMessage", &report).is_empty());
     }
@@ -273,13 +334,13 @@ mod tests {
 
     #[test]
     fn headings_inside_a_code_block_do_not_count_as_the_next_section() {
-        let report = "## 親が先に読む要点\n- x\n\n```text\n## 外したもの、後回しにしたもの\nなし\n```\n\n## ブランチと worktree\n";
+        let report = "## 親が先に読む要点\n- x\n\n```text\n## 除外したもの、後回しにしたもの\nなし\n```\n\n## ブランチと worktree\n";
         assert_eq!(check("SendMessage", report).len(), 1);
     }
 
     #[test]
     fn field_whose_body_is_only_a_code_block_passes() {
-        let report = "## 親が先に読む要点\n- x\n\n## 外したもの、後回しにしたもの\n```text\nscripts/a.py を検査から外した\n```\n";
+        let report = "## 親が先に読む要点\n- x\n\n## 除外したもの、後回しにしたもの\n```text\nscripts/a.py を検査から除外した\n```\n";
         assert!(check("SendMessage", report).is_empty());
     }
 
@@ -299,7 +360,7 @@ mod tests {
     fn unclosed_code_block_before_the_summary_does_not_hide_the_report() {
         let report = format!(
             "```bash で実行した\n\n{}",
-            REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
         );
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
@@ -309,21 +370,21 @@ mod tests {
         let report = REPORT
             .replace("## 親が先に読む要点", "## 親が先に読む要点 (要約)")
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの (この PR)",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの (この PR)",
             );
         assert!(check("SendMessage", &report).is_empty());
         let unfielded = REPORT
             .replace("## 親が先に読む要点", "## 親が先に読む要点 (要約)")
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         assert_eq!(check("SendMessage", &unfielded).len(), 1);
     }
 
     #[test]
     fn heading_with_text_after_a_closed_qualifier_is_not_the_field() {
         let report = REPORT.replace(
-            "## 外したもの、後回しにしたもの",
-            "## 外したもの、後回しにしたもの（なし）以下は別の話",
+            "## 除外したもの、後回しにしたもの",
+            "## 除外したもの、後回しにしたもの（なし）以下は別の話",
         );
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
@@ -331,14 +392,14 @@ mod tests {
     #[test]
     fn heading_indented_by_up_to_three_spaces_counts() {
         let report = REPORT
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
             .replace("## 親が先に読む要点", "   ## 親が先に読む要点");
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
 
     #[test]
     fn deny_reason_does_not_cite_an_adr_number() {
-        let report = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let report = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         let findings = check("SendMessage", &report);
         assert!(!deny_reason(&findings).contains("ADR-"));
     }
@@ -358,12 +419,12 @@ mod tests {
                 "## 親が先に読む要点（ADR-0098（案）の分）",
             )
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの（PR (1) の分）",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの（PR (1) の分）",
             );
         assert!(check("SendMessage", &report).is_empty());
         let unfielded = REPORT
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
             .replace(
                 "## 親が先に読む要点",
                 "## 親が先に読む要点（ADR-0098（案）の分）",
@@ -373,14 +434,14 @@ mod tests {
 
     #[test]
     fn atx_heading_variants_count() {
-        let unfielded = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let unfielded = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         for summary in ["## 親が先に読む要点 ##", "##\t親が先に読む要点"] {
             let report = unfielded.replace("## 親が先に読む要点", summary);
             assert_eq!(check("SendMessage", &report).len(), 1, "{summary}");
         }
         let closed = REPORT.replace(
-            "## 外したもの、後回しにしたもの",
-            "## 外したもの、後回しにしたもの ##",
+            "## 除外したもの、後回しにしたもの",
+            "## 除外したもの、後回しにしたもの ##",
         );
         assert!(check("SendMessage", &closed).is_empty());
     }

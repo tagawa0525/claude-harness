@@ -13,7 +13,7 @@ use crate::shell::Shell;
 
 pub struct GuardGitStash;
 
-const DENY: &str = "git stash は使えません。stash はリポジトリの全 worktree と全セッションで共有なので、ほかの作業の退避と混ざります。\n退避したいときは WIP をコミットするか、テストの部分だけなど必要なファイルだけをステージしてください（git add <file>）。\n実装の無い状態でテストの失敗を見たいときは、テストだけを先にコミットし、そのコミットを一時の worktree で実行します: ~/.claude/scripts/check-each-commit.sh <テストのコミット>~1 -- sh -c '<テストのコマンド>'（今の worktree の未コミットの実装には触れません。一時の worktree には追跡していないファイルが無く、ビルドは最初からになります。exit=0 でない行は、標準エラーの出力でテストの失敗かを確かめてください）。\nstash の中身を読むだけなら git stash list / git stash show は使えます。";
+const DENY: &str = "git stash は使えません。stash はリポジトリの全 worktree と全セッションで共有なので、ほかの作業の退避と混ざります。\n退避したいときは WIP をコミットするか、テストの部分だけなど必要なファイルだけをステージしてください（git add <file>）。\n実装の無い状態でテストの失敗を見たいときは、テストだけを先にコミットし、そのコミットを一時の worktree で実行します: ~/.claude/scripts/check-each-commit.sh <テストのコミット>~1 -- sh -c '<テストのコマンド>'（今の worktree の未コミットの実装には触れません。一時の worktree には追跡していないファイルが無く、ビルドは最初からになります。exit=0 でない行は、標準エラーの出力でテストの失敗かを確かめてください）。\nstash の内容を読むだけなら git stash list / git stash show は使えます。";
 
 impl Rule for GuardGitStash {
     fn name(&self) -> &'static str {

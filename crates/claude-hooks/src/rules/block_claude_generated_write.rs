@@ -27,7 +27,7 @@ impl Rule for BlockClaudeGeneratedWrite {
             return Vec::new();
         };
         vec![Finding::Deny(format!(
-            "~/.claude/{rel} は claude-setup sync がソースのリポジトリの claude から配るファイルの置き場です。ここを書き換えても\
+            "~/.claude/{rel} は claude-setup sync がソースのリポジトリの claude から配布するファイルの配置先です。ここを書き換えても\
              ソースには届きません。ソースのリポジトリ（claude-harness の claude/{rel}）の worktree で直してください。\
              直すものが自分の作業の範囲外なら、直す内容を報告に書いてください。"
         ))]

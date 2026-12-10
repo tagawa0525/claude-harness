@@ -66,7 +66,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     if let Err(reason) = &backup {
         eprintln!(
-            "claude-hooks stop: メモリを {} の {REF} にコミットできませんでした（この応答の版は残っていません）",
+            "claude-hooks stop: メモリを {} の {REF} にコミットできませんでした（この応答のバージョンは残っていません）",
             dir.display()
         );
         eprintln!("{reason}");
@@ -327,7 +327,7 @@ fn memory_dirs(dir: &Path) -> Result<Vec<PathBuf>, String> {
         match std::fs::symlink_metadata(&path) {
             Ok(meta) if meta.file_type().is_symlink() => {
                 return Err(format!(
-                    "{} は symlink で、中身を退避できません",
+                    "{} は symlink で、内容を退避できません",
                     path.display()
                 ));
             }

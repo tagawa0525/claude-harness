@@ -694,7 +694,7 @@ exit 0
     #[test]
     fn denies_message_file_written_earlier_in_the_same_command() {
         let fake = Fake::new("written");
-        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の中身\n").unwrap();
+        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の内容\n").unwrap();
         for prefix in [
             "cat > msg.txt <<'EOF'\nfeat: a\nEOF\n",
             "sed -i 's/a/b/' ./msg.txt && ",
@@ -714,7 +714,7 @@ exit 0
     fn denies_message_file_written_through_a_variable_earlier() {
         // 前段がシェルの変数で書いたパス（値は同じ呼び出しの代入で字面のまま決まる）も、-F の値と同じファイルとして比べる
         let fake = Fake::new("var-written");
-        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の中身\n").unwrap();
+        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の内容\n").unwrap();
         let d = fake.dir.0.display();
         for prefix in [
             format!("S={d}; cat > $S/msg.txt <<'EOF2'\nfeat: a\nEOF2\n"),
@@ -746,7 +746,7 @@ exit 0
     fn denies_variable_named_message_file_written_earlier() {
         let fake = Fake::new("var-file-written");
         let d = fake.dir.0.display();
-        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の中身\n").unwrap();
+        std::fs::write(fake.dir.0.join("msg.txt"), "feat: 前の内容\n").unwrap();
         let cmd =
             format!("S={d}; cat > {d}/msg.txt <<'EOF2'\nfeat: a\nEOF2\ngit commit -F $S/msg.txt");
         let r = only_deny(&fake.check(&cmd));

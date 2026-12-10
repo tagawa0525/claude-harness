@@ -96,7 +96,7 @@ impl Rule for BlockSecretCommit {
             }
             let list: Vec<String> = leaks.iter().map(|f| format!("- {f}")).collect();
             return vec![Finding::Deny(format!(
-                "機密情報らしき内容がコミット対象に含まれています（gitleaks）:\n{}\n\n対処: 該当ファイルを git restore --staged <file> で外し、必要なら .gitignore に追加してください。\n既に push 済みの値はローテーションしてください。\n誤検出なら、その行に gitleaks:allow を書いてください（.gitleaksignore / .gitleaks.toml でも可）。\n{}",
+                "機密情報らしき内容がコミット対象に含まれています（gitleaks）:\n{}\n\n対処: 該当ファイルを git restore --staged <file> でコミット対象から除外し、必要なら .gitignore に追加してください。\n既に push 済みの値はローテーションしてください。\n誤検出なら、その行に gitleaks:allow を書いてください（.gitleaksignore / .gitleaks.toml でも可）。\n{}",
                 list.join("\n"),
                 escape_hint("ALLOW_SECRET_COMMIT")
             ))];

@@ -282,14 +282,14 @@ fn pull(repo: &Path) -> Result<(), Stop> {
         )]));
     }
     let as_is = format!(
-        "   今の中身をそのまま同期するなら: claude-sync {shown}（Windows では claude-setup sync {shown}）"
+        "   今の内容をそのまま同期するなら: claude-sync {shown}（Windows では claude-setup sync {shown}）"
     );
     // git を実行できない、clone として読めない（safe.directory の拒否、壊れた .git）ときは、下の判定が既定値に
     // 落ちて誤った理由を示すので、先に止める
     if git_out(repo, &["rev-parse", "--git-dir"]).is_none() {
         return Err(stop(&[
             format!(
-                "❌ {shown} を git のリポジトリとして読めません（上の出力を参照）。古い中身を同期しないよう、ここで止めます"
+                "❌ {shown} を git のリポジトリとして読めません（上の出力を参照）。古い内容を同期しないよう、ここで止めます"
             ),
             as_is,
         ]));
@@ -306,10 +306,10 @@ fn pull(repo: &Path) -> Result<(), Stop> {
     if branch != default {
         return Err(stop(&[
             format!(
-                "❌ {shown} は {default} でなく {branch} にあります。古い中身を同期しないよう、ここで止めます"
+                "❌ {shown} は {default} でなく {branch} にあります。古い内容を同期しないよう、ここで止めます"
             ),
             format!(
-                "   別のセッションがこのブランチで作業中かもしれないので、ここで switch しません（切り替えると、その作業を黙って外します）。最新を入れるなら、作業の終わりを待つか、{default} を別の worktree で開いて、そのパスで claude-sync（Windows では claude-setup sync）を実行します"
+                "   別のセッションがこのブランチで作業中かもしれないので、ここで switch しません（切り替えると、そのセッションの作業中のブランチを黙って入れ替えます）。最新を入れるなら、作業の終わりを待つか、{default} を別の worktree で開いて、そのパスで claude-sync（Windows では claude-setup sync）を実行します"
             ),
             as_is,
         ]));
@@ -333,7 +333,7 @@ fn pull(repo: &Path) -> Result<(), Stop> {
     if !dirty.is_empty() {
         return Err(stop(&[
             format!(
-                "❌ {shown} の同期する場所に未コミットの変更があります。書きかけの中身を同期しないよう、ここで止めます"
+                "❌ {shown} の同期する場所に未コミットの変更があります。書きかけの内容を同期しないよう、ここで止めます"
             ),
             as_is,
         ]));
@@ -341,7 +341,7 @@ fn pull(repo: &Path) -> Result<(), Stop> {
     if git_out(repo, &["pull", "-q", "--ff-only"]).is_none() {
         return Err(stop(&[
             format!(
-                "❌ {shown} を git pull --ff-only で最新にできません（上の git の出力を参照）。古い中身を同期しないよう、ここで止めます"
+                "❌ {shown} を git pull --ff-only で最新にできません（上の git の出力を参照）。古い内容を同期しないよう、ここで止めます"
             ),
             as_is,
         ]));

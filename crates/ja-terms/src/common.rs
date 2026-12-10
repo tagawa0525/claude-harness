@@ -36,7 +36,7 @@ pub fn read() -> Result<(PathBuf, String), DictionaryError> {
     match std::fs::read_to_string(&path) {
         Ok(text) => Ok((path, text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(DictionaryError(format!(
-            "共通の辞書が無い: {}。claude-sync（Windows では claude-setup sync）で配る（テストとビルドの中では {COMMON_DICTIONARY_ENV} に辞書のパスを渡す）",
+            "共通の辞書が無い: {}。claude-sync（Windows では claude-setup sync）で配布する（テストとビルドの中では {COMMON_DICTIONARY_ENV} に辞書のパスを渡す）",
             path.display()
         ))),
         Err(e) => Err(DictionaryError(format!(

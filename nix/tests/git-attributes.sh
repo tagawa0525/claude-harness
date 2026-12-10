@@ -57,12 +57,12 @@ fi
 mkdir -p "$WORK/user/.config/git"
 echo '*.png binary' >"$WORK/user/.config/git/attributes"
 if out=$(check "$WORK/user"); then
-  ng "利用者の attributes があるのに、衝突の検査が通る: $out"
+  ng "ユーザーの attributes があるのに、衝突の検査が通る: $out"
 elif grep -q "would be clobbered" <<<"$out" &&
   [[ "$(cat "$WORK/user/.config/git/attributes")" == '*.png binary' ]]; then
-  ok "利用者の attributes があれば、衝突の検査が止まり、ファイルは残る"
+  ok "ユーザーの attributes があれば、衝突の検査が止まり、ファイルは残る"
 else
-  ng "利用者の attributes での止まり方が違う: $out"
+  ng "ユーザーの attributes での止まり方が違う: $out"
 fi
 
 # core.attributesFile が別の場所を指すと、git は置いたファイルを読まないので、評価を止める

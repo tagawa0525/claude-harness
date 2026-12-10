@@ -151,7 +151,7 @@ fn staged_text(staged: &Staged) -> Option<Vec<u8>> {
     blob(staged)
         .map_err(|why| {
             println!(
-                "❌ {} のステージした版を読めません（{why}）",
+                "❌ {} のステージしたバージョンを読めません（{why}）",
                 staged.path.display()
             )
         })

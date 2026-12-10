@@ -42,8 +42,7 @@ const SENTENCE_END: &str = "。？！";
 const OPEN: &str = "（(「『";
 const CLOSE: &str = "）)」』";
 
-const USAGE: &str =
-    "Usage: kept-sentences.sh --old <元の版>... --new <今の版>... | --base <base> <パス>...";
+const USAGE: &str = "Usage: kept-sentences.sh --old <元のバージョン>... --new <今のバージョン>... | --base <base> <パス>...";
 
 /// 比べる版の並び（元の版の中身、(今の版のパス, 中身)）
 type Versions = (Vec<String>, Vec<(String, String)>);

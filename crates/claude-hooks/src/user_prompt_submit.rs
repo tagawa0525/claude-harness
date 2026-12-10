@@ -68,7 +68,7 @@ fn notice(dir: &Path, session: &str) -> Option<String> {
     }
     if let Err(e) = write_tips(&state, &tips) {
         eprintln!(
-            "claude-hooks: 既定ブランチの先端を {} に覚えられません（書けるまで進みを知らせません）: {e}",
+            "claude-hooks: 既定ブランチの先端を {} に覚えられません（書けるまで進みを通知しません）: {e}",
             state.display()
         );
         return None;
@@ -196,7 +196,7 @@ fn read_tips(path: &Path) -> Option<Tips> {
 
 /// 隣の一時のファイルに書いてから名前を付け替える（途中で止まっても、前の記録か新しい記録のどちらかが残る）
 fn write_tips(path: &Path, tips: &Tips) -> std::io::Result<()> {
-    let dir = path.parent().expect("記録のパスは置き場の下");
+    let dir = path.parent().expect("記録のパスは保存先の下");
     std::fs::create_dir_all(dir)?;
     let text: String = tips.iter().map(|(r, oid)| format!("{r} {oid}\n")).collect();
     let mut name = path

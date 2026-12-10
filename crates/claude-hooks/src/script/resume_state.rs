@@ -130,7 +130,7 @@ fn slurm() {
                 .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
         });
     let Some(user) = user else {
-        println!("(なし: 利用者の名前を引けない（id も USER も無い）)");
+        println!("(なし: ユーザーの名前を引けない（id も USER も無い）)");
         return;
     };
     match Command::new(squeue).args(["-h", "-u", &user]).output() {

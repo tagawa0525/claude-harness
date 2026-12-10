@@ -581,7 +581,7 @@ fn share(dir: &Path, main_root: &Path, text: &str, carry: bool) -> i32 {
                 eprintln!("  {command}");
             } else {
                 eprintln!(
-                    "  （メイン worktree に {path} が無い。張ると壊れた symlink になるので、用意してから # を外して実行する）"
+                    "  （メイン worktree に {path} が無い。張ると壊れた symlink になるので、用意してから # を取り除いて実行する）"
                 );
                 eprintln!("  # {command}");
             }

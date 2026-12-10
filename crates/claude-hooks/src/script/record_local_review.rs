@@ -186,7 +186,7 @@ pub fn main(args: &[String]) -> i32 {
             "ERROR: {place}（記録を付けていません）\n\
              - この head をまだ回していないなら、PR の worktree で /code-review を回してから、その worktree で記録する\n\
              - この head で回したのに hook が行を書かない回し方だったなら（対象に PR の URL を渡した、detached HEAD の worktree、ユーザーが打った /code-review）、末尾に --unlogged '<その回し方>' を付ける（記録のコメントに残る。--unlogged の記録は今のディレクトリに頼らないので、cd <worktree> && は要らない）\n\
-             - 回し直していない、base への rebase だけの head なら、記録を足さない（前の head の記録で足りるかは、PR の worktree で {scripts}/decide-next.sh {canonical} を実行すると LOCAL_REVIEWED: の行に出る）"
+             - 回し直していない、base への rebase だけの head なら、記録を追加しない（前の head の記録で足りるかは、PR の worktree で {scripts}/decide-next.sh {canonical} を実行すると LOCAL_REVIEWED: の行に出る）"
         );
         return 1;
     }
@@ -328,7 +328,7 @@ const CHILD_READING: [&str; 2] = ["xhigh", "max"];
 
 fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     let Some((_, files)) = crate::rules::rounds(dir) else {
-        return Read::Unknown("clone の周の置き場を引けない".to_string());
+        return Read::Unknown("clone の周の保存先を引けない".to_string());
     };
     let mut sessions = BTreeSet::new();
     let mut windows = Vec::new();
@@ -365,7 +365,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     }
     if sessions.is_empty() {
         return Read::Unknown(format!(
-            "{} の周の行に、回したセッションが書かれていない（セッションを書く前の版の hook で回した）",
+            "{} の周の行に、回したセッションが書かれていない（セッションを書く前のバージョンの hook で回した）",
             short(head)
         ));
     }

@@ -78,7 +78,7 @@ assert_contains "$out" "ERROR: "
 assert_not_contains "$out" "host=testhost"
 assert_eq 1 "$(git -C "$NIXFILES" worktree list | wc -l)"
 
-it "lock のハーネスがこの HEAD にならなければ、古い版を検査して OK を出さず、ERROR を出して 2 で終わる"
+it "lock のハーネスがこの HEAD にならなければ、古いバージョンを検査して OK を出さず、ERROR を出して 2 で終わる"
 out=$(FAKE_NIX_KEEP_LOCK=1 "$CHECK" testhost 2>&1)
 assert_eq 2 $?
 assert_contains "$out" "ERROR: "
@@ -96,7 +96,7 @@ out=$(cd "$NIXFILES" && "$CHECK" testhost 2>&1)
 assert_eq 0 $?
 assert_contains "$(fake_log nix)" "git+file://$REPO?rev=$HEAD_SHA"
 
-it "NIXFILES_REF で、nixfiles の側の版（検査を直したブランチ）を選べる"
+it "NIXFILES_REF で、nixfiles の側のバージョン（検査を直したブランチ）を選べる"
 git -C "$NIXFILES" switch -q -c fix/contract
 # shellcheck disable=SC2016  # sed に渡す文字のまま
 sed -i 's/host=\$1/fixed host=$1/' "$NIXFILES/modules/home/parts/tests/harness-contract.sh"
@@ -123,7 +123,7 @@ out=$(GIT_DIR="$TEST_ROOT/elsewhere/.git" "$CHECK" testhost 2>&1)
 assert_eq 0 $?
 assert_contains "$out" "OK: "
 
-it "作業ツリーに変更があれば、検査するのがコミットした版だけだと知らせる"
+it "作業ツリーに変更があれば、検査するのがコミットしたバージョンだけだと伝える"
 echo x >"$REPO/untracked"
 out=$("$CHECK" testhost 2>&1)
 assert_eq 0 $?
@@ -141,7 +141,7 @@ assert_contains "$out" "ERROR: "
 assert_contains "$out" "rebase"
 assert_not_contains "$out" "host=testhost"
 
-it "ハーネスの origin を fetch できなければ、古い版と比べて通さず、ERROR を出して 2 で終わる"
+it "ハーネスの origin を fetch できなければ、古いバージョンと比べて通さず、ERROR を出して 2 で終わる"
 git -C "$REPO" rebase -q origin/main
 git -C "$REPO" remote set-url origin "$TEST_ROOT/gone.git"
 out=$("$CHECK" testhost 2>&1)

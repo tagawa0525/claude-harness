@@ -413,7 +413,7 @@ fn a_log_that_cannot_be_appended_to_gets_a_warning_and_the_time_line_on_stdout()
     );
     assert_eq!(out.status.code(), Some(3));
     assert!(
-        stderr(&out).contains("WARN: ジョブ 42 の実際の時間をログに書き足せなかった"),
+        stderr(&out).contains("WARN: ジョブ 42 の実際の時間をログに追記できなかった"),
         "{}",
         stderr(&out)
     );

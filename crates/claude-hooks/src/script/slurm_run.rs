@@ -179,7 +179,7 @@ fn run(args: &[String], progress: &Mutex<Progress>) -> i32 {
         format!("{nfs_entry}/slurm-logs")
     };
     if let Err(e) = std::fs::create_dir_all(&local_logs) {
-        eprintln!("ERROR: ログの置き場 {local_logs} を作れない: {e}");
+        eprintln!("ERROR: ログの保存先 {local_logs} を作れない: {e}");
         return 1;
     }
 
@@ -342,7 +342,7 @@ pub(super) fn finish(
             if !has_time_line(log, job)
                 && let Err(e) = append_line(log, &timing.line)
             {
-                eprintln!("WARN: ジョブ {job} の実際の時間をログに書き足せなかった: {log}（{e}）");
+                eprintln!("WARN: ジョブ {job} の実際の時間をログに追記できなかった: {log}（{e}）");
                 println!("{}", timing.line);
             }
             record.state.clone()
@@ -471,7 +471,7 @@ fn parse_args(args: &[String]) -> Result<Request, Refusal> {
         ));
     }
     if timed && cpus.is_some() {
-        return named("ERROR: --timed と区分 timed は -c と組めない（排他でないジョブの時間は記録に使えない）。時間を記録するなら -c を外し、記録しないなら --timed を外す（区分 timed なら区分を変える）\n".to_string());
+        return named("ERROR: --timed と区分 timed は -c と組めない（排他でないジョブの時間は記録に使えない）。時間を記録するなら -c を取り除き、記録しないなら --timed を取り除く（区分 timed なら区分を変える）\n".to_string());
     }
     if let Some(cpus) = cpus.as_deref().filter(|c| !CPUS.is_match(c)) {
         return named(format!("ERROR: -c のコア数は正の整数: '{cpus}'\n"));
@@ -1290,9 +1290,9 @@ mod tests {
                     .starts_with("ERROR: --timed と区分 timed は -c と組めない")
             );
             assert!(
-                refusal
-                    .message
-                    .contains("時間を記録するなら -c を外し、記録しないなら --timed を外す")
+                refusal.message.contains(
+                    "時間を記録するなら -c を取り除き、記録しないなら --timed を取り除く"
+                )
             );
         }
     }

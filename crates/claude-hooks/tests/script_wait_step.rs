@@ -100,7 +100,7 @@ fn wait_is_printed_with_exit_0_after_a_step_with_the_next_action() {
         out.contains("NEXT: ターンを終えずに、同じ引数でもう一度呼ぶ"),
         "{out}"
     );
-    assert!(out.contains("通知（終わりの通知、親の返事）"), "{out}");
+    assert!(out.contains("通知（終わりの通知、親の応答）"), "{out}");
     // 通知で待ちが済んだときも、時計を消すコマンドを示す
     assert!(
         out.contains("~/.claude/scripts/wait-step.sh --end /wt/a"),

@@ -575,7 +575,7 @@ fn job_with_a_commit_reads_moves_of_the_branch_and_of_the_worktree_head_while_it
     assert!(out.contains("VERSION: -\n"), "{out}");
     assert!(
         out.contains(&format!(
-            "REASON: 版を取った時点（{}）から End までに reflog の項がある: {} commit: c\n",
+            "REASON: バージョンを取った時点（{}）から End までに reflog の項がある: {} commit: c\n",
             text(at(10, 0)),
             text(at(10, 30))
         )),
@@ -649,7 +649,7 @@ fn job_with_a_commit_that_the_repository_lacks_or_a_recreated_branch_says_so() {
     assert!(out.contains(&format!("VERSION: {c1}\n")), "{out}");
     assert!(
         out.contains(
-            "NOTE: 投げた後の変化は確かめていない（reflog が版を取った時点まで届かない）\n"
+            "NOTE: 投げた後の変化は確かめていない（reflog がバージョンを取った時点まで届かない）\n"
         ),
         "{out}"
     );
@@ -665,7 +665,7 @@ fn job_with_a_commit_notes_an_unchecked_worktree_head_only_when_the_worktree_is_
     let wt = sh_path(&h.worktree());
     h.git_at(None, &h.repo(), &["worktree", "remove", "--force", &wt]);
     let out = stdout(&h.run(&["--job", "101"]));
-    assert!(out.contains("NOTE: worktree の HEAD の動き（ブランチの切り替え）は確かめていない（worktree の reflog が無いか、版を取った時点まで届かない）\n"), "{out}");
+    assert!(out.contains("NOTE: worktree の HEAD の動き（ブランチの切り替え）は確かめていない（worktree の reflog が無いか、バージョンを取った時点まで届かない）\n"), "{out}");
 }
 
 #[test]
@@ -737,7 +737,7 @@ fn job_without_a_commit_reads_a_worktree_head_that_moved_before_the_start() {
     let out = stdout(&h.run(&["--job", "116"]));
     assert!(
         out.contains(&format!(
-            "REASON: Start の時点の worktree の HEAD がブランチの版と違う（{} checkout: moving from feat/x to main）\n",
+            "REASON: Start の時点の worktree の HEAD がブランチのバージョンと違う（{} checkout: moving from feat/x to main）\n",
             text(at(10, 30))
         )),
         "{out}"
