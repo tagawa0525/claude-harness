@@ -1,7 +1,7 @@
 //! `slurm-run.sh --class <区分> --ref <参照> --purpose <目的> [--top] [--timed | -c <コア数>] -t <見積もり> <name> <command>`:
 //! r995 の Slurm に重い計算を 1 本投げ、終わるまで待つ（ADR-0101。`~/.claude/scripts/slurm-run.sh` が呼ぶ）。
 //!
-//! 引数、出力の行、終了コードの意味は `claude/scripts/slurm-run.sh` の先頭に書く。ここには、その形を作る判定と流れを置く。
+//! 引数、出力の行、終了コードの意味は claude-harness-home（個人の環境の層）の `claude/scripts/slurm-run.sh` の先頭に書く。ここには、その形を作る判定と流れを置く。
 //! スケジューラのコマンドを呼ぶ所と出力を解く所は [`slurm`] にあり、ここの判定はそこが返す型だけを受ける。
 //!
 //! 流れ:
