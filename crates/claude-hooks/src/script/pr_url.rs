@@ -41,6 +41,11 @@ impl Pr {
         )
     }
 
+    /// URL のホストとポート（案内の URL を書くときに使う。gh に渡すホストは [`Pr::host`]）
+    pub fn authority(&self) -> &str {
+        &self.authority
+    }
+
     /// gh の `-R` に渡すリポジトリ（`[HOST/]OWNER/REPO`）。github.com ならホストを省く。省くと gh は GH_HOST の
     /// ホストを使うので、GitHub Enterprise の PR はホストを書く
     pub fn spec(&self) -> String {

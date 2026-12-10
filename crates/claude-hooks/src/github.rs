@@ -68,7 +68,8 @@ impl Hosts {
     }
 }
 
-fn without_port(host: &str) -> &str {
+/// ホストからポートを除く
+pub fn without_port(host: &str) -> &str {
     host.split_once(':').map_or(host, |(h, _)| h)
 }
 

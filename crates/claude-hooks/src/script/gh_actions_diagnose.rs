@@ -111,11 +111,14 @@ fn diagnose(target: &str) -> Result<(), i32> {
     // NEXT に書く gh の手順を、診断したのと同じリポジトリに向ける
     let mut repo_flag = String::new();
     // URL らしい引数は、解けなければブランチ名とみなさずに止める（cwd のリポジトリで空の結果を返さない）
-    // スキームの無い URL は、github.com のほか、先頭が GitHub のホストで /pull/ のあるもの（ブランチ名の
-    // revert/pull/1、release-1.2/pull/5 は URL とみなさない）
+    // スキームの無い URL は、github.com のほか、HOST/OWNER/REPO/pull/<番号> の形で HOST が GitHub のホストのもの
+    // （ブランチ名の revert/pull/1、release-1.2/pull/5、ghe/pull/42 は URL とみなさない）
     let hosts = crate::github::Hosts::from_env();
-    let schemeless_pr_url =
-        target.contains("/pull/") && target.split('/').next().is_some_and(|h| hosts.is_host(h));
+    let schemeless_pr_url = matches!(
+        target.split('/').collect::<Vec<_>>().as_slice(),
+        [host, _, _, "pull", number, ..]
+            if hosts.is_host(host) && number.starts_with(|c: char| c.is_ascii_digit())
+    );
     if target.contains("://") || target.contains("github.com/") || schemeless_pr_url {
         let pr = pr_url::parse_allowing_fragment(&target).map_err(|why| {
             eprintln!("{why}");

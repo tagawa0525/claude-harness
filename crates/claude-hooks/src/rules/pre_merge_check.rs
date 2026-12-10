@@ -315,6 +315,29 @@ fn split_repo(r: &str) -> (&str, &str) {
     (owner, name)
 }
 
+/// API の呼び先のホスト（gh api は cwd のリポジトリのホストでなく GH_HOST につなぐので、gh_on で渡す）。gh が解いた PR の
+/// url のホスト（一覧を問わない）、`-R` のホスト、ホストの無い `-R`（OWNER/REPO）なら gh と同じく GH_HOST か github.com、
+/// `-R` も無ければ cwd のリポジトリの url のホスト（cwd）の順。どれも読めなければ None（GH_HOST を触らない）
+fn pr_host(
+    resolved: Option<&str>,
+    r: Option<&str>,
+    gh_host: Option<&str>,
+    cwd: impl FnOnce() -> Option<String>,
+) -> Option<String> {
+    if let Some(host) = resolved {
+        return Some(host.to_string());
+    }
+    let Some(r) = r else {
+        return cwd();
+    };
+    Some(repo_host(r).unwrap_or_else(|| {
+        gh_host
+            .filter(|h| !h.is_empty())
+            .map_or(crate::github::DEFAULT_HOST, crate::github::without_port)
+            .to_ascii_lowercase()
+    }))
+}
+
 /// `-R` の値のホスト（[`split_repo`] と同じ形を読む）。ホストを書かない形（`OWNER/REPO`）は None。ポートは除く
 /// （GH_HOST に渡すので、gh がポートを除いたホスト名で記録するログインに合わせる）
 fn repo_host(r: &str) -> Option<String> {
@@ -866,31 +889,30 @@ impl Rule for PreMergeCheck {
                 .and_then(|m| m["url"].as_str())
                 .and_then(|u| pr_url::parse_resolved(u).ok());
             let url_repo = url_pr.as_ref().map(|pr| pr.repo.clone());
-            // API の呼び先のホスト。gh api は cwd のリポジトリのホストでなく GH_HOST（無ければ gh の既定のホスト）に
-            // つなぐので、gh が解いた PR の url のホスト（一覧を問わない）、-R のホスト、cwd のリポジトリの url の
-            // ホストの順に取って渡す。どれも読めなければ None で、GH_HOST を触らず gh の既定に任せる
-            // -R がホストを持たない（OWNER/REPO）なら、gh はそれを GH_HOST か github.com で解くので、cwd のホストを使わない
-            let host: Option<String> = url_pr
-                .map(|pr| pr.host)
-                .or_else(|| repo.as_deref().and_then(repo_host))
-                .or_else(|| {
-                    if repo.is_some() {
-                        return None;
-                    }
+            let host = pr_host(
+                url_pr.as_ref().map(|pr| pr.host.as_str()),
+                repo.as_deref(),
+                std::env::var("GH_HOST").ok().as_deref(),
+                || {
                     gh::gh(&dir, &["repo", "view", "--json", "url", "--jq", ".url"])
                         .ok()
                         .and_then(|u| {
                             crate::github::host_and_path(u.trim())
-                                .map(|(h, _)| h.to_ascii_lowercase())
+                                .map(|(h, _)| crate::github::without_port(h).to_ascii_lowercase())
                         })
-                });
+                },
+            );
             let host = host.as_deref();
-            // 案内の URL のホスト。owner と name を cwd の gh repo view で読めたなら url も読めるので、ホストが分からない
-            // のは gh repo view も失敗したとき（owner と name も空で、案内に URL を書かない）
-            let url_host = host.unwrap_or(crate::github::DEFAULT_HOST);
-            if let Some(reason) = unlisted_host_reason(host, &crate::github::Hosts::from_env()) {
-                reasons.push(reason);
-            }
+            // 案内の URL のホストとポート（PR の url のポートを残す）。owner と name を cwd の gh repo view で読めたなら
+            // url も読めるので、ホストが分からないのは gh repo view も失敗したとき（owner と name も空で、案内に URL を
+            // 書かない）
+            let url_authority = url_pr.as_ref().map_or_else(
+                || host.unwrap_or(crate::github::DEFAULT_HOST).to_string(),
+                |pr| pr.authority().to_string(),
+            );
+            let unlisted = unlisted_host_reason(host, &crate::github::Hosts::from_env());
+            let host_unlisted = unlisted.is_some();
+            reasons.extend(unlisted);
             let (owner, name) = match url_repo.as_deref().or(repo.as_deref()) {
                 Some(r) => {
                     let (o, n) = split_repo(r);
@@ -1162,7 +1184,7 @@ impl Rule for PreMergeCheck {
                         .unwrap_or("")
                         .to_string()
                 });
-                let url = format!("https://{url_host}/{owner}/{name}/pull/{number}");
+                let url = format!("https://{url_authority}/{owner}/{name}/pull/{number}");
                 let successful_cell = std::cell::OnceCell::new();
                 let successful = || {
                     successful_cell
@@ -1307,8 +1329,9 @@ impl Rule for PreMergeCheck {
                 }
                 // 診断は cwd のリポジトリで読むので、PR が分かれば URL で渡す（ADR-0032）
                 let target = match pr_number.as_deref() {
-                    Some(number) if !owner.is_empty() && !name.is_empty() => {
-                        format!(" https://{url_host}/{owner}/{name}/pull/{number}")
+                    // 一覧に無いホストの URL は gh-actions-check も受けないので、案内に書かない
+                    Some(number) if !host_unlisted && !owner.is_empty() && !name.is_empty() => {
+                        format!(" https://{url_authority}/{owner}/{name}/pull/{number}")
                     }
                     _ => String::new(),
                 };
