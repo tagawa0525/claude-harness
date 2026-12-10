@@ -69,8 +69,8 @@ rules:
   - expected: シミュレーション
     pattern: 模擬
   - expected: ユーザー
-    # 「利用者同意書」は公式の文書の題（lc-re）なので通す
-    pattern: /利用者(?!同意書)/
+    # 「利用者同意書」は公式の文書の題（lc-re）なので、行を折り返した形も通す
+    pattern: /利用者(?!\n?同意書)/
     specs:
       - from: 利用者数
         to: ユーザー数
@@ -85,6 +85,7 @@ rules:
   - expected: 所有者
     pattern: 持ち主
   - expected: 応答
+    # 人の返事は、expected の応答でなく返信に直す
     pattern: 返事
   # ADR で見つけた語。英語の直訳
   - expected: フロントマター
