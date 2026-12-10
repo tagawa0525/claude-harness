@@ -24,8 +24,9 @@ description: claude-harness を新しい機械に入れるとき、入れた機�
 ## 環境の層
 
 この機械に固有の文、スキル、スクリプト（個人の環境では r995 の Slurm）は、環境の層（tagawa0525/claude-harness-home）にある。
-入れた後に 1 度、`claude-setup sync --site <層の clone>`（NixOS では `claude-sync --site ~/nix/claude-harness-home`）で
-記録し、層の許可を settings.json に入れる（NixOS では rebuild、Windows では `scripts/install-windows.sh` の再実行。どちらも
+入れた後に 1 度、層の clone を書きかけの無い main にし、`git remote set-head origin -a` で origin/HEAD を決めてから
+（同期は origin/HEAD の指すブランチを配布する）、`claude-setup sync --site <層の clone>`（NixOS では
+`claude-sync --site ~/nix/claude-harness-home`）で記録し、層の許可を settings.json に入れる（NixOS では rebuild、Windows では `scripts/install-windows.sh` の再実行。どちらも
 `claude-setup settings --static ...` を実行する。README の「環境の層を重ねる」）。
 
 ## 入れた後の確認
