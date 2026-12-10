@@ -315,7 +315,8 @@ fn split_repo(r: &str) -> (&str, &str) {
     (owner, name)
 }
 
-/// `-R` の値のホスト（[`split_repo`] と同じ形を読む）。ホストを書かない形（`OWNER/REPO`）は None
+/// `-R` の値のホスト（[`split_repo`] と同じ形を読む）。ホストを書かない形（`OWNER/REPO`）は None。ポートは除く
+/// （GH_HOST に渡すので、gh がポートを除いたホスト名で記録するログインに合わせる）
 fn repo_host(r: &str) -> Option<String> {
     let r = r
         .strip_prefix("https://")
@@ -327,7 +328,11 @@ fn repo_host(r: &str) -> Option<String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
-        [host, _, _] if !host.is_empty() => Some(host.to_ascii_lowercase()),
+        [host, _, _] if !host.is_empty() => Some(
+            host.split_once(':')
+                .map_or(*host, |(h, _)| h)
+                .to_ascii_lowercase(),
+        ),
         _ => None,
     }
 }
