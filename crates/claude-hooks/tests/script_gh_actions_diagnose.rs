@@ -128,6 +128,23 @@ fn a_branch_name_with_a_dot_before_pull_is_diagnosed_as_a_branch() {
 }
 
 #[test]
+fn a_branch_that_starts_with_a_listed_host_but_is_not_a_pr_url_is_a_branch() {
+    let fake = FakeGh::new();
+    let out = fake.run_calls_with_env(
+        "gh-actions-diagnose",
+        &["ghe/pull/42"],
+        &[("[]", 0), ("", 1)],
+        &[("CLAUDE_HOOKS_GITHUB_HOSTS", "ghe")],
+    );
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("BRANCH: ghe/pull/42\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
 fn no_run_is_none_and_unreachable_checks_are_unavailable() {
     let fake = FakeGh::new();
     let out = fake.run_calls("gh-actions-diagnose", &["feat/x"], &[("[]", 0), ("", 1)]);

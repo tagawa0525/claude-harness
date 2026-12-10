@@ -1365,6 +1365,45 @@ mod tests {
     }
 
     #[test]
+    fn the_host_of_the_url_that_gh_resolved_comes_first() {
+        let cwd = || -> Option<String> { panic!("cwd を読まない") };
+        assert_eq!(
+            pr_host(Some("ghe.corp"), Some("octo/repo"), None, cwd).as_deref(),
+            Some("ghe.corp")
+        );
+    }
+
+    #[test]
+    fn r_without_a_host_is_resolved_like_gh_with_gh_host_or_github_com() {
+        let cwd = || -> Option<String> { panic!("cwd を読まない") };
+        assert_eq!(
+            pr_host(None, Some("octo/repo"), Some("GHE.corp"), cwd).as_deref(),
+            Some("ghe.corp")
+        );
+        assert_eq!(
+            pr_host(None, Some("octo/repo"), None, cwd).as_deref(),
+            Some("github.com")
+        );
+        assert_eq!(
+            pr_host(None, Some("octo/repo"), Some(""), cwd).as_deref(),
+            Some("github.com")
+        );
+        assert_eq!(
+            pr_host(None, Some("ghe.corp:8443/octo/repo"), Some("x.corp"), cwd).as_deref(),
+            Some("ghe.corp")
+        );
+    }
+
+    #[test]
+    fn without_r_the_host_of_the_cwd_repository_is_used() {
+        assert_eq!(
+            pr_host(None, None, Some("x.corp"), || Some("cwd.corp".to_string())).as_deref(),
+            Some("cwd.corp")
+        );
+        assert_eq!(pr_host(None, None, None, || None), None);
+    }
+
+    #[test]
     fn repo_host_is_the_host_of_r_without_its_port() {
         assert_eq!(
             repo_host("https://ghe.corp:8443/octo/repo").as_deref(),

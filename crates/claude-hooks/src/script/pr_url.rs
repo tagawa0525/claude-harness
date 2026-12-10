@@ -180,5 +180,6 @@ mod tests {
         assert_eq!(pr.url(), url);
         assert_eq!(pr.spec(), "ghe.corp/octo/repo");
         assert_eq!(pr.api_command(), "gh api --hostname ghe.corp");
+        assert_eq!(pr.authority(), "ghe.corp:8443");
     }
 }
