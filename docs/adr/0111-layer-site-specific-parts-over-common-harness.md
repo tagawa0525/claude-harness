@@ -72,17 +72,21 @@ CLAUDE.md の重ね方:
   - CLAUDE.md: 共通の CLAUDE.md の後ろに、層の CLAUDE.md をつなげて書く（案 M1）
   - skills と scripts: 層のものを追加する。共通に同じ名前のスキルかスクリプトがあれば、置かずに止める
   - 配布したファイルの一覧（ADR-0091）に層の分も載せ、層から消したファイルも消す
-- 層は `claude-setup sync --site <層>` で渡し、`~/.claude/.claude-sync-site` に記録する。層を渡さない次の sync
-  （home-manager の activation と `claude-sync`）も、記録した層を重ねる。`--no-site` で記録を消す。記録した層が
-  無くなれば、黙って層を外さずに止める
-- 引数なしの sync は、記録した層の clone も、共通のハーネスと同じ条件（既定のブランチで、未コミットの変更が無い）で
-  `git pull --ff-only` してから重ねる
+- 層は、ユーザーが層の clone を `claude-setup sync --site <層>` で 1 度渡し、`~/.claude/.claude-sync-site` に記録する。
+  層を渡さない次の sync（home-manager の activation と `claude-sync`）も、記録した層を重ねる。activation には `--site` を
+  渡さない（nix store の層を記録すると clone の記録を上書きし、GC の後に同期が止まるので、store のパスは記録を拒む）。
+  `--no-site` で記録を消す。記録した層が無くなれば、黙って層を外さずに止める。層を変えた sync は、settings の再実行を
+  知らせる
+- 記録した層の clone は、どの sync でも、共通のハーネスと同じ条件（既定のブランチで、配る場所と `claude-settings.json` に
+  未コミットの変更が無い）を確かめる（層は作業ツリーから配るので、確かめないと書きかけを配る）。引数なしの sync は、
+  共通と層の両方の clone を確かめてから `git pull --ff-only` する（片方で止めたとき、もう片方を進めない）
 - `claude-setup settings` は、記録した層のルートの `claude-settings.json`（共通のハーネスと同じ置き場所）を、共通の静的な
   設定の上に重ねる。`permissions.allow` は共通の許可の後ろに無いものだけを加え（例: `slurm-run.sh` の許可は層に移す）、
   `env` はキーごとに置く（GHE のホストの一覧 `CLAUDE_HOOKS_GITHUB_HOSTS` を層で配る。ADR-0113）。共通と違う値の `env` と
   ほかのキーは、層が共通の設定を黙って置き換えないよう、受けずに止める
-- 共通と層の重なりは、同じパスのほか、片方のファイルの場所に他方のディレクトリがあるものと、大文字と小文字だけが違う
-  もの（Windows と macOS のファイルシステムでは同じファイル）も数える
+- 共通と層の重なりは、skills と scripts の下のいちばん上の名前（スキルのディレクトリ、スクリプトのファイルかディレクトリ）で
+  数え、大文字と小文字は ASCII の範囲で畳む（層が共通のスキルのディレクトリにファイルを加えることも、Windows と macOS の
+  ファイルシステムで同じ名前になることも止める）
 
 案 B を採らないのは、このリポジトリが public で会社の層を置けず、個人の層だけが `sites/` に、会社の層が外にある、
 2 つの形ができるため。案 C を採らないのは、会社の側で fork ができず、fork できても共通の変更を取り込む手間が環境ごとに
@@ -103,7 +107,8 @@ CLAUDE.md の重ね方:
   `claude/scripts/slurm-*.sh`、`.claude/skills/harness-deploy` の nixfiles の手順のうち環境に固有の部分を移す。
   `/delegate` と `/handoff` の Slurm の待ちの規則は、スケジューラによらない書き方にして共通に残すか、層に移すかを
   移すときに決める
-- nixfiles の home-manager の構成は、個人の層を flake の input にして activation に渡す（nixfiles の変更）
+- nixfiles は、個人の層を flake の input にせず、各機械で層の clone を 1 度 `--site` で記録する（activation は記録した
+  clone を重ねる）
 - 重なりの検査は、Nix の activation が `~/.claude/skills/` に置く外部のスキル（flake の input。`nix/claude-code.nix`）を
   知らない。外部のスキルと同じ名前のスキルを層に置くと、rebuild と sync が交互に上書きする。外部のスキルの名前は Nix の
   側にしか無いので、層のスキルの名前を外部のスキルと重ねない（層を作るときに確かめる）

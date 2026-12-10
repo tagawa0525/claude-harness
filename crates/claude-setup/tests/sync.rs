@@ -1022,6 +1022,7 @@ fn a_site_file_inside_a_common_skill_directory_stops() {
 fn with_a_source_a_draft_in_the_remembered_site_clone_stops_without_pulling() {
     // home-manager の activation はソースを渡すので層を pull しないが、書きかけの層は配らない
     let home = Home::new();
+    let _other = clones(&home);
     let src = home.0.join("src");
     write(&src.join("claude/CLAUDE.md"), "# common\n");
     let site = site_clone(&home);
@@ -1034,6 +1035,7 @@ fn with_a_source_a_draft_in_the_remembered_site_clone_stops_without_pulling() {
 #[test]
 fn with_a_source_a_remembered_site_clone_off_its_default_branch_stops() {
     let home = Home::new();
+    let _other = clones(&home);
     let src = home.0.join("src");
     write(&src.join("claude/CLAUDE.md"), "# common\n");
     let site = site_clone(&home);

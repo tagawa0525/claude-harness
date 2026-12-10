@@ -93,28 +93,46 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     let repo = source.map_or_else(|| home.join("nix/claude-harness"), Path::to_path_buf);
     let to = home.join(".claude");
     let site_dir = site_dir(&to, &site)?;
-    if source.is_none() && repo.join(".git").exists() {
+    // 共通の clone は引数なしの同期でだけ最新にする（ソースを渡せば、その内容のまま）。記録した層の clone は、ソースを
+    // 渡した同期（activation）でも、既定のブランチで書きかけが無いことを確かめる（層は作業ツリーから配るので、確かめ
+    // ないと書きかけを配る）。両方を確かめてから pull する（片方で止めたとき、もう片方を進めない）
+    let harness = (source.is_none() && repo.join(".git").exists()).then(|| {
         let places: Vec<String> = PLACES
             .iter()
             .map(|(n, _)| format!("{SOURCE}/{n}"))
             .chain(HOME_FILES.iter().map(|(rel, _)| (*rel).to_string()))
             .collect();
-        pull(&repo, &format!("claude-sync {}", repo.display()), &places)?;
+        (
+            repo.clone(),
+            format!("claude-sync {}", repo.display()),
+            places,
+        )
+    });
+    let site_clone = match (&site, &site_dir) {
+        (Site::Recorded, Some(dir)) if dir.join(".git").exists() => {
+            // 層が配るもの（CLAUDE.md、skills、scripts）と、settings が作業ツリーから読む claude-settings.json だけを見る
+            let places: Vec<String> = std::iter::once(format!("{SOURCE}/CLAUDE.md"))
+                .chain(SITE_PLACES.iter().map(|n| format!("{SOURCE}/{n}")))
+                .chain(std::iter::once(SITE_SETTINGS.to_string()))
+                .collect();
+            Some((
+                dir.clone(),
+                format!("claude-sync --site {}", dir.display()),
+                places,
+            ))
+        }
+        _ => None,
+    };
+    let mut checked = Vec::new();
+    for (clone, as_is, places) in harness.iter().chain(site_clone.iter()) {
+        checked.push(check_clone(clone, as_is, places)?);
     }
-    // 引数なしの同期は、記録した層の clone も最新にする（--site で渡した層は、渡したときの内容のまま）
-    if let (None, Site::Recorded, Some(dir)) = (source, &site, &site_dir)
-        && dir.join(".git").exists()
-    {
-        // 層が配るもの（CLAUDE.md、skills、scripts）と、settings が作業ツリーから読む claude-settings.json だけを見る
-        let places: Vec<String> = std::iter::once(format!("{SOURCE}/CLAUDE.md"))
-            .chain(SITE_PLACES.iter().map(|n| format!("{SOURCE}/{n}")))
-            .chain(std::iter::once(SITE_SETTINGS.to_string()))
-            .collect();
-        pull(
-            dir,
-            &format!("claude-sync --site {}", dir.display()),
-            &places,
-        )?;
+    let mut checked = checked.into_iter();
+    if let Some((clone, as_is, _)) = &harness {
+        fast_forward(clone, as_is, &checked.next().unwrap_or_default())?;
+    }
+    if let (None, Some((clone, as_is, _))) = (source, &site_clone) {
+        fast_forward(clone, as_is, &checked.next().unwrap_or_default())?;
     }
     let from = repo.join(SOURCE);
     if !from.is_dir() {
@@ -207,6 +225,11 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
     replace_with(&to.join(MANIFEST), |tmp| fs::write(tmp, &text))
         .map_err(|e| io_stop(&to.join(MANIFEST), &e))?;
     record_site(&to, &site)?;
+    if !matches!(site, Site::Recorded) {
+        println!(
+            "NOTE: 層の設定（claude-settings.json の permissions.allow と env）を settings.json に反映するには、claude-setup settings を再実行する（home-manager の rebuild か、Windows では scripts/install-windows.sh）"
+        );
+    }
     println!(
         "🎉 Claude Code 設定を同期しました: {} → {}",
         from.display(),
@@ -220,9 +243,18 @@ pub fn run(home: &Path, source: Option<&Path>, site: Site) -> Result<(), Stop> {
 fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
     match site {
         Site::Forget => Ok(None),
-        Site::Use(dir) => std::path::absolute(dir)
-            .map(Some)
-            .map_err(|e| read_stop(dir, &e)),
+        Site::Use(dir) => {
+            let dir = std::path::absolute(dir).map_err(|e| read_stop(dir, &e))?;
+            // nix store の層は記録しない。activation が store の層を渡すと clone の記録を上書きし、GC の後に同期が止まる。
+            // activation は --site を渡さず、ユーザーが 1 度記録した clone を使う
+            if dir.starts_with("/nix/store") {
+                return Err(stop(&[
+                    format!("❌ nix store の層は記録しません: {}", dir.display()),
+                    "   層の clone を claude-setup sync --site <clone> で 1 度記録し、activation には --site を渡しません".to_string(),
+                ]));
+            }
+            Ok(Some(dir))
+        }
         Site::Recorded => {
             let Ok(text) = fs::read_to_string(to.join(SITE_RECORD)) else {
                 return Ok(None);
@@ -282,21 +314,28 @@ fn check_overlaps(common: &Path, site: &Path) -> Result<(), Stop> {
             list_files(&site.join(name), name, &mut site_files)?;
         }
     }
-    let common_files: Vec<String> = common_files.iter().map(|f| f.to_lowercase()).collect();
-    let overlaps: Vec<&String> = site_files
+    // 単位は skills と scripts の下のいちばん上の名前（スキルのディレクトリ、スクリプトのファイルかディレクトリ）。
+    // 大文字と小文字は ASCII の範囲で畳む（スキルとスクリプトの名前は ASCII で書く。NTFS と APFS の畳み方と、ASCII の
+    // ほかでは食い違いうる）
+    let unit = |f: &str| {
+        f.splitn(3, '/')
+            .take(2)
+            .collect::<Vec<_>>()
+            .join("/")
+            .to_ascii_lowercase()
+    };
+    let common_units: Vec<String> = common_files.iter().map(|f| unit(f)).collect();
+    // 示すのは層の元のパス（層の作者が名前を変えるファイル）
+    let mut overlaps: Vec<&String> = site_files
         .iter()
-        .filter(|f| {
-            let f = f.to_lowercase();
-            common_files.iter().any(|c| {
-                *c == f || c.starts_with(&format!("{f}/")) || f.starts_with(&format!("{c}/"))
-            })
-        })
+        .filter(|f| common_units.contains(&unit(f)))
         .collect();
+    overlaps.sort();
     if overlaps.is_empty() {
         return Ok(());
     }
     let mut lines = vec![format!(
-        "❌ 環境の層（{}）が、共通のハーネスと同じパスのファイルを持っています。どちらが効いているか分からなくなるので、何も変えずに止めます:",
+        "❌ 環境の層（{}）が、共通のハーネスと同じ名前のスキルかスクリプトを持っています。どちらが効いているか分からなくなるので、何も変えずに止めます:",
         site.display()
     )];
     lines.extend(overlaps.iter().map(|f| format!("   {f}")));
@@ -475,9 +514,10 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim_end().to_string())
 }
 
-/// 既定の clone（共通のハーネスか、記録した環境の層）を、既定のブランチの、コミットされた最新にする。as_is は、
-/// 止めたときに示す、今の内容をそのまま同期するコマンド。places は、未コミットの変更を見る、配る場所（clone の先頭から）
-fn pull(repo: &Path, as_is_command: &str, places: &[String]) -> Result<(), Stop> {
+/// clone（共通のハーネスか、記録した環境の層）が既定のブランチにいて、配る場所に未コミットの変更が無いことを確かめ、
+/// 既定のブランチの名前を返す。as_is_command は、止めたときに示す、今の内容をそのまま同期するコマンド。places は、
+/// 未コミットの変更を見る、配る場所（clone の先頭から）
+fn check_clone(repo: &Path, as_is_command: &str, places: &[String]) -> Result<String, Stop> {
     let shown = repo.display();
     // git を起動できなければ、その理由を出す（下の判定は git の出力を見せて止めるが、起動できないと何も出ない）
     if let Err(e) = Command::new("git").arg("--version").output() {
@@ -537,12 +577,20 @@ fn pull(repo: &Path, as_is_command: &str, places: &[String]) -> Result<(), Stop>
             as_is,
         ]));
     }
+    Ok(default)
+}
+
+/// check_clone で確かめた clone を、git pull --ff-only で既定のブランチ（default）の最新にする
+fn fast_forward(repo: &Path, as_is_command: &str, default: &str) -> Result<(), Stop> {
+    let shown = repo.display();
     if git_out(repo, &["pull", "-q", "--ff-only"]).is_none() {
         return Err(stop(&[
             format!(
                 "❌ {shown} を git pull --ff-only で最新にできません（上の git の出力を参照）。古い内容を同期しないよう、ここで止めます"
             ),
-            as_is,
+            format!(
+                "   今の内容をそのまま同期するなら: {as_is_command}（Windows では claude-sync を claude-setup sync に読み替える）"
+            ),
         ]));
     }
     let head = git_out(repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
