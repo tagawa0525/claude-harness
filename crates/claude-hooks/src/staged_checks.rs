@@ -1,11 +1,11 @@
-//! `claude-hooks git-hook staged-checks [nix|python|markdown|rust]...`: ステージしたバージョン（コミットに入る内容）の
+//! `claude-hooks git-hook staged-checks [nix|python|markdown|rust]...`: ステージした内容（コミットに入る内容）の
 //! Nix、Python、Markdown、Rust の書式と lint を検査する（ADR-0028、ADR-0086）。グローバルの pre-commit がリポジトリの
 //! 直下で呼び、run-checks の Markdown のチェックが `staged_checks::run` を直に呼ぶ。ツール（nixfmt、ruff、
 //! markdownlint、rustfmt と cargo）はユーザーの PATH のものを使い、無ければその言語を飛ばす。言語を渡せばその言語だけを
 //! 検査する。
 //!
 //! 作業ツリーは書き換えない。一部だけステージしたファイルで、ステージしていない編集を検査せず、コミットに入れない
-//! ため。Markdown の自動修正はステージしたバージョンに当ててステージし直し、作業ツリーのファイルがステージした
+//! ため。Markdown の自動修正はステージした内容に当ててステージし直し、作業ツリーのファイルがステージした
 //! バージョンと同じときだけ、作業ツリーにも書く。
 //!
 //! 終了コード: 0 = 違反が無い、1 = 違反がある、2 = 使い方の誤り
@@ -147,12 +147,12 @@ fn blob(staged: &Staged) -> Result<Vec<u8>, String> {
     git(&["cat-file", "blob", &staged.blob], None)
 }
 
-/// ステージしたバージョンの内容。読めなければ理由を出して None（書式の違反とは分ける）
+/// ステージした内容。読めなければ理由を出して None（書式の違反とは分ける）
 fn staged_text(staged: &Staged) -> Option<Vec<u8>> {
     blob(staged)
         .map_err(|why| {
             println!(
-                "❌ {} のステージしたバージョンを読めません（{why}）",
+                "❌ {} のステージした内容を読めません（{why}）",
                 staged.path.display()
             )
         })
@@ -326,8 +326,8 @@ fn python(files: &[Staged], _work: &Path) -> bool {
     passed
 }
 
-/// ステージしたバージョンを元のパスのまま一時の場所に書き出し、そこで markdownlint を実行する（直下の設定と
-/// .markdownlintignore も、ステージしたバージョンをコピーし、相対のパスの書き方をそのまま効かせる。設定の
+/// ステージした内容を元のパスのまま一時の場所に書き出し、そこで markdownlint を実行する（直下の設定と
+/// .markdownlintignore も、ステージした内容をコピーし、相対のパスの書き方をそのまま効かせる。設定の
 /// extends が指す別のファイルはコピーしない）
 fn markdown(files: &[Staged], work: &Path) -> bool {
     let Some(markdownlint) = find_on_path("markdownlint") else {

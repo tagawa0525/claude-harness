@@ -10,7 +10,7 @@
 //!   scripts/run-python-tests.sh があればそれ、なければ tests/ かルートの test_*.py を pytest で、それも無ければ追跡
 //!   している test_*.py / *_test.py のあるディレクトリごとに
 //! - Nix: flake.nix がある、または .nix がステージ済み
-//! - Markdown: .md がステージ済み（staged_checks の markdown で、ステージしたバージョンを直して検査する。
+//! - Markdown: .md がステージ済み（staged_checks の markdown で、ステージした内容を直して検査する。
 //!   --merge では検査だけ）。
 //!   .pre-commit-config.yaml で design-records にオプトインしていれば、.md の変更が無くても design-records check
 //! - Shell: .sh がステージ済み（ステージ済みのファイルだけを shellcheck で検査）
@@ -721,7 +721,7 @@ impl Checks {
                     },
                 )?;
             } else {
-                // ステージしたバージョンを直してステージし直し、検査する（グローバルの pre-commit と同じ
+                // ステージした内容を直してステージし直し、検査する（グローバルの pre-commit と同じ
                 // staged_checks。作業ツリーを書き換えないので、一部だけステージした
                 // .md のステージしていない編集をステージしない）。同じバイナリの関数を直に呼ぶので、PATH に
                 // staged-checks が要らない。markdownlint が無ければ staged_checks が SKIP を出す

@@ -11,7 +11,7 @@
 rustPlatform.buildRustPackage {
   pname = "ja-terms";
   version = "0.1.0";
-  # prh.yml（共通の辞書）はテストが読む。CLI は埋めず、claude-setup sync が ~/.config/ja-terms/prh.yml に配ったものを読む（ADR-0097）
+  # prh.yml（共通の辞書）はテストが読む。CLI は埋めず、claude-setup sync が ~/.config/ja-terms/prh.yml に配布したものを読む（ADR-0097）
   src = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
@@ -25,7 +25,7 @@ rustPlatform.buildRustPackage {
   cargoLock.lockFile = ./Cargo.lock;
   # ja-terms staged のテストは、一時の git のリポジトリにステージして確かめる
   nativeCheckInputs = [ git ];
-  # ja-terms staged は git を呼ぶ。pre-commit が呼ぶバージョンは、ユーザーの PATH（git の無い PATH や古い git）に左右されない
+  # ja-terms staged は git を呼ぶ。pre-commit が呼ぶ ja-terms は、ユーザーの PATH（git の無い PATH や古い git）に左右されない
   # よう store の git を先に置く（cargo install する Windows では PATH の git を使う）
   nativeBuildInputs = [ makeBinaryWrapper ];
   postInstall = ''

@@ -13,8 +13,8 @@
 //!   git commit と git merge のルールが呼ぶ、件名の形と長さと本文の語の検査。理由は標準出力に出す
 //! - `ja-terms staged [--dictionary <辞書>]`: グローバルの pre-commit がリポジトリの直下で呼ぶ、ステージした内容の
 //!   検査（[`staged`]）。リポジトリの辞書を変えるコミットでは、下の overrides の `REPLACED: ` の行も出す（判定は変えない）
-//! - `ja-terms overrides`: 今のディレクトリの作業ツリーで、リポジトリの辞書を重ねると外れる共通の辞書の規則を出す
-//!   （[`ja_terms::overrides`]）。`REPO: ` と `COMMON: ` の行に辞書のパスと規則の数、外れる規則ごとに、リポジトリの辞書に
+//! - `ja-terms overrides`: 今のディレクトリの作業ツリーで、リポジトリの辞書を重ねると除外される共通の辞書の規則を出す
+//!   （[`ja_terms::overrides`]）。`REPO: ` と `COMMON: ` の行に辞書のパスと規則の数、除外される規則ごとに、リポジトリの辞書に
 //!   同じ pattern の規則が無ければ `REPLACED: `、あれば `SAME: ` の行。置き換えは意図したものでもありうる（ADR-0096）ので、
 //!   検査でなく一覧として、読めれば 0 で終わる
 //!
@@ -103,7 +103,7 @@ fn run(args: Vec<OsString>) -> Result<u8, Failure> {
     }
 }
 
-/// ja-terms overrides。今のディレクトリの作業ツリーの辞書の組と、重ねると外れる共通の規則を出す
+/// ja-terms overrides。今のディレクトリの作業ツリーの辞書の組と、重ねると除外される共通の規則を出す
 fn overrides() -> Result<u8, Failure> {
     let failure = |e: ja_terms::DictionaryError| Failure(e.to_string());
     let (repo_line, repo) = match repo::work_tree_top(Path::new(".")).map_err(failure)? {
@@ -157,7 +157,8 @@ pub(crate) fn print(out: &str) -> Result<(), Failure> {
 fn check(dictionary: &Dictionary, args: &[OsString]) -> Result<u8, Failure> {
     // textlint と同じく、引数をパスの字面でファイルの集まりにし（同じファイルは最初の引数の名前で 1 度だけ）、
     // どのファイルも読めることを確かめてから検査する
-    // ファイルは、textlint と同じく字面で .. を取り除いたパスで読む（OS に .. を任せると symlink を辿った先の親になる）
+    // ファイルは、textlint と同じく字面で解決したパス（`..` は直前の要素と打ち消す）で読む（OS に .. を任せると
+    // symlink を辿った先の親になる）
     let mut seen = std::collections::HashSet::new();
     let mut args_and_files = Vec::new();
     for arg in args {
@@ -241,7 +242,7 @@ fn commit_msg(dictionary: &Dictionary, path: &Path) -> Result<u8, Failure> {
     Ok(code)
 }
 
-/// Node.js の path.resolve と同じく、絶対パスにして . と .. を字面で取り除く（symlink は辿らない）
+/// Node.js の path.resolve と同じく、絶対パスにして . と .. を字面で解決する（`..` は直前の要素と打ち消し、symlink は辿らない）
 fn resolve(path: &Path) -> Result<std::path::PathBuf, Failure> {
     use std::path::Component;
     let absolute = std::path::absolute(path)

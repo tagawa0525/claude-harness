@@ -63,7 +63,7 @@ pub struct Diff {
 struct Rule {
     expected: String,
     regex: Regex,
-    /// regex の source（prh の pattern を正規表現にしたもの。重ねたときに外れた規則の比較と表示に使う）
+    /// regex の source（prh の pattern を正規表現にしたもの。重ねたときに除外された規則の比較と表示に使う）
     source: String,
     /// specs の (from, to)
     specs: Vec<(String, String)>,
@@ -639,7 +639,7 @@ fn expand(expected: &str, groups: &[Option<&str>]) -> String {
 }
 
 /// changeset.js の _prepare。並べ、同じ開始なら長い方を、違う開始なら先の方を残す。前の要素を除外する前の並びで
-/// 比べるので、2 度当てると外れるものが増えうる
+/// 比べるので、2 度当てると除外されるものが増えうる
 fn prepare(mut diffs: Vec<Diff>) -> Vec<Diff> {
     diffs.sort_by_key(|d| (d.start, d.end));
     let kept: Vec<&Diff> = diffs

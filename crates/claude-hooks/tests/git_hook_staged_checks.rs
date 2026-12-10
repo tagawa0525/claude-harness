@@ -1,4 +1,4 @@
-//! `claude-hooks git-hook staged-checks [言語]...` が、ステージしたバージョン（コミットに入る内容）の Nix、Python、
+//! `claude-hooks git-hook staged-checks [言語]...` が、ステージした内容（コミットに入る内容）の Nix、Python、
 //! Markdown、Rust を、PATH のツールで検査することを確かめる（ADR-0028、ADR-0086。グローバルの pre-commit と
 //! run-checks.sh の Markdown のチェックが呼ぶ）。ツールは偽のコマンド（examples/fake_tool.rs）を名前を変えて置く。
 //! 本物のツールでの Markdown の自動修正の書き戻しと Rust の edition は、nix/tests/ の pre-commit-partial-stage.sh、
@@ -179,7 +179,7 @@ fn nixfmt_checks_the_staged_blob_on_stdin() {
     let repo = Repo::new();
     repo.tool("nixfmt");
     repo.stage("a.nix", "{ }\n");
-    // 作業ツリーはステージしたバージョンと違ってよい（ステージしたバージョンを見る）
+    // 作業ツリーはステージした内容と違ってよい（ステージした内容を見る）
     std::fs::write(repo.work().join("a.nix"), "{a=1;}\n").unwrap();
     let stdin = repo.root.join("nixfmt.stdin");
     let out = repo.checks(
@@ -236,7 +236,7 @@ fn markdownlint_fixes_then_checks_a_copy_of_the_staged_files() {
             "markdownlint -- docs/a.md"
         ]
     );
-    // 作業ツリーでなく、ステージしたバージョンを書き出した場所で実行する
+    // 作業ツリーでなく、ステージした内容を書き出した場所で実行する
     for dir in std::fs::read_to_string(&cwd).unwrap().lines() {
         assert_ne!(
             std::fs::canonicalize(dir).ok(),

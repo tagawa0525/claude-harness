@@ -23,7 +23,7 @@
 //!   入る内容（index と HEAD の差）を gitleaks で見る（crate::gitleaks）。グローバルの pre-commit と pre-merge-commit
 //!   が、index を変える検査の後に呼ぶ。漏えいと、検査できないこと（gitleaks の失敗）を分けて出し、どちらも 1 で
 //!   止める。迂回は ALLOW_SECRET_COMMIT=<理由>（PreToolUse hook と同じ規則。ADR-0023）
-//! - staged-checks [言語]...: 既定の検査（ステージしたバージョンの書式と lint。crate::staged_checks）
+//! - staged-checks [言語]...: 既定の検査（ステージした内容の書式と lint。crate::staged_checks）
 //! - post-rewrite <amend|rebase>: rebase と amend で変わったコミットの番号を、作業ツリーの追跡している文書の中で
 //!   付け直す（commit-refs remap。ADR-0012）。測ったコミットの番号を文書に書くリポジトリだけが要るので、
 //!   `git config remap.commitRefs true` でオプトインする。標準入力の旧と新の対応は一度しか渡されないので、取っておいて

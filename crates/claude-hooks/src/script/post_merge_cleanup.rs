@@ -195,7 +195,7 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
     }
 
     // 既定のブランチがどの worktree にも無いとき、メインの worktree が branch でないブランチ（ほかのセッションの作業中の
-    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を切り離してしまう。
+    // もの）か detached HEAD を取り出していれば、そこで既定のブランチへ switch するとその作業を置き去りにしてしまう。
     // そのときは worktree を切り替えず、ref だけを進める（一時の worktree に取り出す案を捨てた理由は #453 のコメント）
     let checkout = default_root.is_some() || in_main;
     let sync_root = if checkout {
@@ -239,9 +239,9 @@ fn cleanup(branch: &str, base: Option<&str>) -> Result<(), i32> {
 }
 
 /// メインの worktree でチェックアウトしているブランチは、段階 2 で
-/// メインの worktree を既定のブランチへ切り替えて切り離す。
+/// メインの worktree を既定のブランチへ切り替えて、そのブランチのチェックアウトを解く。
 /// 未コミットの変更があると既定のブランチへ持ち込むので、linked worktree の remove と同じく止める。既定のブランチが別の
-/// worktree にあると切り替えられず、後の branch -d で止まるので、先に止めて切り離し方を示す（どちらも何も変えない）。
+/// worktree にあると切り替えられず、後の branch -d で止まるので、先に止めて解き方を示す（どちらも何も変えない）。
 /// 1 つ目で返すと、それを直して再実行した後に 2 つ目を知るので、両方を見てから止める
 fn main_worktree_can_switch(
     branch: &str,
