@@ -1006,3 +1006,86 @@ fn without_arguments_a_draft_of_the_site_settings_stops() {
     write(&site.join("claude-settings.json"), "{}");
     home.stops(&format!("claude-sync --site {}", site.display()));
 }
+
+#[test]
+fn a_site_file_inside_a_common_skill_directory_stops() {
+    // 層が共通のスキルのディレクトリにファイルを加えると、共通のスキルの中身が変わる
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/s/extra.md"), "site");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("skills/s"), "{}", stderr(&out));
+}
+
+#[test]
+fn with_a_source_a_draft_in_the_remembered_site_clone_stops_without_pulling() {
+    // home-manager の activation はソースを渡すので層を pull しないが、書きかけの層は配らない
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = site_clone(&home);
+    write(&site.join("claude/scripts/run.sh"), "draft");
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn with_a_source_a_remembered_site_clone_off_its_default_branch_stops() {
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = site_clone(&home);
+    home.git(&site, &["switch", "-q", "-c", "feat/x"]);
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("feat/x"), "{}", stderr(&out));
+}
+
+#[test]
+fn changing_the_site_says_to_run_settings_again() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    for args in [
+        vec![src.as_os_str(), "--site".as_ref(), site.as_os_str()],
+        vec![src.as_os_str(), "--no-site".as_ref()],
+    ] {
+        let out = home.sync_args(&args);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains("claude-setup settings"),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
+#[test]
+fn a_draft_in_the_site_clone_stops_before_the_common_clone_is_pulled() {
+    let home = Home::new();
+    let other = clones(&home);
+    let site = site_clone(&home);
+    advance(&home, &other, "v2");
+    write(&site.join("claude/scripts/run.sh"), "draft");
+    let out = home.sync(None);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    // 共通の clone を進めないので、止めた後も前の状態を同期し直せる
+    assert_eq!(read(&home.clone_dir().join("claude/CLAUDE.md")), "v1");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_site_in_the_nix_store_is_not_recorded() {
+    // activation に store の層を渡すと、clone の記録を上書きし、GC の後に同期が止まる
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync_args(&[
+        src.as_os_str(),
+        "--site".as_ref(),
+        "/nix/store/0000-site".as_ref(),
+    ]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
+}
