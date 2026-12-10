@@ -282,8 +282,12 @@ fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
             Ok(Some(dir))
         }
         Site::Recorded => {
-            let Ok(text) = fs::read_to_string(to.join(SITE_RECORD)) else {
-                return Ok(None);
+            // 記録が無いときだけ層なし。読めない記録（権限、ディレクトリ、UTF-8 でない）で層を黙って除外しない
+            let record = to.join(SITE_RECORD);
+            let text = match fs::read_to_string(&record) {
+                Ok(text) => text,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(e) => return Err(read_stop(&record, &e)),
             };
             let dir = PathBuf::from(text.trim_end_matches(['\n', '\r']));
             if dir.as_os_str().is_empty() {
@@ -496,9 +500,20 @@ fn check_unowned(to: &Path, site: &Path, manifest: &str) -> Result<(), Stop> {
             l == u || l.starts_with(&format!("{u}/"))
         })
     };
-    let unowned: Vec<&String> = units
+    // ~/.claude の側の名前は、大文字と小文字を ASCII の範囲で畳んで比べる（Windows と macOS では同じパス）
+    let existing = |u: &str| -> Option<String> {
+        let (place, name) = u.split_once('/')?;
+        fs::read_dir(to.join(place))
+            .ok()?
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .find(|n| n.eq_ignore_ascii_case(name))
+            .map(|n| format!("{place}/{n}"))
+    };
+    let unowned: Vec<String> = units
         .iter()
-        .filter(|u| fs::symlink_metadata(to.join(u)).is_ok() && !owned(u))
+        .filter_map(|u| existing(u))
+        .filter(|u| !owned(u))
         .collect();
     if unowned.is_empty() {
         return Ok(());
