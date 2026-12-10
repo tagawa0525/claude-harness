@@ -515,9 +515,9 @@ printf '確かめの結果。\n' > "$REPO/doc.txt"
 git -C "$REPO" add doc.txt
 printf '結果を確かめる。\n' > "$REPO/doc.txt"
 if git -C "$REPO" commit -q -m "docs: add" >"$WORK/out" 2>&1; then
-  ng "ステージした中身の崩れた語で止めない（作業ツリーを見ている）"
+  ng "ステージした内容の崩れた語で止めない（作業ツリーを見ている）"
 else
-  ok "ステージした中身の崩れた語で止める"
+  ok "ステージした内容の崩れた語で止める"
 fi
 
 # --- 3b. 行を折り返した動詞は止めない ----------------------------------------------------------------
@@ -723,11 +723,11 @@ fi
 git -C "$REPO" reset -q
 # 共通の規則を、同じ expected で pattern の違う規則で外す辞書のコミットは、止めずに知らせる（ja-terms overrides と同じ行）
 if ! commits "$REPO" .ja-terms/prh.yml "$(printf 'version: 1\nrules:\n  - expected: 確認\n    pattern: ぴよぴよ\n')"; then
-  ng "pre-commit: 共通の規則を外すリポジトリの辞書のコミットを止めた"
+  ng "pre-commit: 共通の規則を除外するリポジトリの辞書のコミットを止めた"
 elif grep -q "^REPLACED: 確認 .*ぴよぴよ" "$WORK/out"; then
-  ok "pre-commit: 共通の規則を外すリポジトリの辞書のコミットで、外れる規則を知らせる"
+  ok "pre-commit: 共通の規則を除外するリポジトリの辞書のコミットで、除外される規則を通知する"
 else
-  ng "pre-commit: 共通の規則を外すリポジトリの辞書のコミットで、外れる規則を知らせない"
+  ng "pre-commit: 共通の規則を除外するリポジトリの辞書のコミットで、除外される規則を通知しない"
 fi
 # 下の memory-index で使うので、辞書を戻す（上でコミットした辞書も、コミットで戻す）
 printf '%s\n' "$REPO_RULES" > "$REPO/.ja-terms/prh.yml"
@@ -997,24 +997,24 @@ printf '# 題\n\nふがふがの値\n' >"$WORK/added.md"
 rc=0
 "$JA_TERMS" check "$WORK/added.md" >"$WORK/out" 2>&1 || rc=$?
 if [ "$rc" = 0 ]; then
-  ok "共通の辞書を配り直す前は、足す規則の語を止めない"
+  ok "共通の辞書を配布し直す前は、追加する規則の語を止めない"
 else
-  ng "共通の辞書を配り直す前に、足す規則の語で止めた（終了コード $rc）"
+  ng "共通の辞書を配布し直す前に、追加する規則の語で止めた（終了コード $rc）"
 fi
 "$CLAUDE_SYNC" "$ADDED" >/dev/null
 rc=0
 "$JA_TERMS" check "$WORK/added.md" >"$WORK/out" 2>&1 || rc=$?
 if [ "$rc" = 1 ] && grep -qF 'ふがふが => ほげ' "$WORK/out"; then
-  ok "共通の辞書に足した規則は、claude-setup sync だけで、ビルドし直さない ja-terms に効く"
+  ok "共通の辞書に追加した規則は、claude-setup sync だけで、ビルドし直さない ja-terms に効く"
 else
-  ng "共通の辞書に足した規則が、claude-setup sync の後に効かない（終了コード $rc）"
+  ng "共通の辞書に追加した規則が、claude-setup sync の後に効かない（終了コード $rc）"
 fi
 # 配った辞書が無ければ、黙って通さず、配り方を示して止める
 rm "$HOME/.config/ja-terms/prh.yml"
 rc=0
 "$JA_TERMS" check "$WORK/added.md" >"$WORK/out" 2>&1 || rc=$?
 if [ "$rc" = 2 ] && grep -qF 'claude-sync' "$WORK/out"; then
-  ok "共通の辞書が無ければ、claude-sync で配るよう示して 2 で止める"
+  ok "共通の辞書が無ければ、claude-sync で配布するよう示して 2 で止める"
 else
   ng "共通の辞書が無いときの止まり方が違う（終了コード $rc）"
 fi

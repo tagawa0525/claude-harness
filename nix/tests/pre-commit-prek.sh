@@ -131,7 +131,7 @@ R=$(repo missing config)
 if run_hook "$R" no-prek && grep -q "prek" "$WORK/out"; then
   ok "prek が PATH に無ければ、その旨を出して既定の検査だけで通す"
 else
-  ng "prek が PATH に無いときに、知らせずに通したか、フックが失敗した"
+  ng "prek が PATH に無いときに、通知せずに通したか、フックが失敗した"
 fi
 
 # --- 5. fork でも、プロジェクトの設定（上流の規約）は実行する -------------------------------

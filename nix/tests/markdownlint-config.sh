@@ -62,9 +62,9 @@ cp "$ROOT/config/markdownlint/config" "$WORK/configured/.config/markdownlint/con
 configured=$(lint "$WORK/configured")
 for rule in MD013 MD033 MD034; do
   if grep -q "$rule" <<<"$configured"; then
-    ng "配る設定を ~/.config/markdownlint/config に置いても $rule を指摘する（設定が読まれていない）: $configured"
+    ng "配布する設定を ~/.config/markdownlint/config に置いても $rule を指摘する（設定が読まれていない）: $configured"
   else
-    ok "配る設定が $rule を無効にする"
+    ok "配布する設定が $rule を無効にする"
   fi
 done
 # 設定が読まれても、無効にしていない規則は効く（default: true）
@@ -91,9 +91,9 @@ else
   ng "設定が無いのに MD025 を指摘しない。この検査は設定の有無を見分けられない"
 fi
 if grep -q MD025 <<<"$(lint_fm "$WORK/configured")"; then
-  ng "配る設定を置いても、front matter の title と # の見出しを MD025 が指摘する"
+  ng "配布する設定を置いても、front matter の title と # の見出しを MD025 が指摘する"
 else
-  ok "配る設定が、front matter の title を先頭の見出しに数えない"
+  ok "配布する設定が、front matter の title を先頭の見出しに数えない"
 fi
 
 if ((failures > 0)); then

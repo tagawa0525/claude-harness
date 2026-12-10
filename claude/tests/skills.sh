@@ -63,14 +63,14 @@ if [[ -f "$CLAUDE_DIR/CLAUDE.md" && -d "$CLAUDE_DIR/skills" && -d "$CLAUDE_DIR/s
 
 while IFS= read -r hit; do
   it "skills: ADR の番号を書かない: $hit"
-  _fail "番号を外し、規則と理由をその場で分かるように書く"
+  _fail "番号を取り除き、規則と理由をその場で分かるように書く"
 done < <(grep -rniE "$ADR_REF" "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/skills" "$CLAUDE_DIR/scripts" | cut -c1-200)
 
 # hook の拒否メッセージ（Rust の文字列）も、どのプロジェクトのセッションにも出る。複数行の文字列の
 # 継続行も見る。テストのモジュール（#[cfg(test)] の直後の mod 以降）とコメント（行頭と行末の // 以降）は、読み手が nixfiles の開発者なので対象にしない
 while IFS= read -r hit; do
   it "skills: hook の拒否メッセージに ADR の番号を書かない: $hit"
-  _fail "番号を外し、規則と理由をメッセージの中で分かるように書く"
+  _fail "番号を取り除き、規則と理由をメッセージの中で分かるように書く"
 # `continue` のブロックは next の後でも走る。ファイルの終わりで close して、$. を次のファイルで 1 に戻す
 done < <(find "$HOOK_SRC" -name '*.rs' -print0 | xargs -0 -r perl -ne '
   if ($pend) { $pend = 0; if (/^\s*(pub(\([^)]*\))?\s+)?mod\b/) { close ARGV; next } }

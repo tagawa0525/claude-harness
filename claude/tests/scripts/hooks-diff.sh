@@ -80,7 +80,7 @@ assert_contains "$out" "$(printf 'LOOSENED\tblock-no-verify\tgit commit --no-ver
 it "hooks-diff: 新しい版で無くなったルールを LOOSENED に出す"
 make_fake_hooks "$TEST_ROOT/one-rule" "block-no-verify" "block-no-verify:deny:--no-verify"
 out=$(OLD_BIN="$TEST_ROOT/strict" NEW_BIN="$TEST_ROOT/one-rule" bash "$DIFF")
-assert_contains "$out" "$(printf 'LOOSENED\tguard-git-add\t(新しい版に無い)')"
+assert_contains "$out" "$(printf 'LOOSENED\tguard-git-add\t(新しいバージョンに無い)')"
 assert_contains "$out" "LOOSENED: 1"
 
 it "hooks-diff: deny 以外の判定の変化（additionalContext など）を CHANGED に出す"

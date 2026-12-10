@@ -344,7 +344,7 @@ it "pre-pr-create: ALLOW_MULTI_TOPIC=<理由> なら新しい ADR が複数で�
 out=$(run_hook pre-pr-create-check "ALLOW_MULTI_TOPIC=テスト用 $GOOD_CMD")
 assert_eq allow "$(decision "$out")"
 
-it "pre-pr-create: ALLOW_MULTI_TOPIC=1 は、本来の文言に理由を求める行を足して止める"
+it "pre-pr-create: ALLOW_MULTI_TOPIC=1 は、本来の文言に理由を求める行を追加して止める"
 out=$(run_hook pre-pr-create-check "ALLOW_MULTI_TOPIC=1 $GOOD_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "/topic-triage"
@@ -356,7 +356,7 @@ assert_not_contains "$(reason "$out")" "/topic-triage"
 git -C "$REPO" switch -q feat/x
 
 
-it "pre-pr-create: 同じブランチで足した ADR が requires でつながっていれば 1 トピックとして通す"
+it "pre-pr-create: 同じブランチで追加した ADR が requires でつながっていれば 1 トピックとして通す"
 git -C "$REPO" switch -q -c feat/linked-adrs main
 write_adr_requires "$REPO" 0002-use-b.md ""
 write_adr_requires "$REPO" 0003-use-c.md "ADR-0002"
@@ -557,7 +557,7 @@ for value in '$REASON' '"$(cat r.txt)"' '"ab $X"' 'ab$X' '<(true)' '$((1+1))'; d
   assert_contains "$(reason "$out")" "ALLOW_PROTECTED_PUSH には理由を記載"
 done
 
-it "escape: 展開を含んでも、字面の部分だけで 6 以上あれば通す（PR 番号などを展開で足せる）"
+it "escape: 展開を含んでも、字面の部分だけで 6 以上あれば通す（PR 番号などを展開で追加できる）"
 for value in '"rebase のみ $X"' '"rebase のみ、PR #$(gh pr view --json number -q .number)"' 'abcdef$X'; do
   out=$(run_hook guard-git-push "ALLOW_PROTECTED_PUSH=$value git push --force")
   assert_eq allow "$(decision "$out")"
@@ -1306,7 +1306,7 @@ out=$(PATH="$(minimal_path)" run_hook block-secret-commit 'git commit -m "chore:
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "gitleaks が PATH にありません"
 
-it "block-secret-commit: ALLOW_SECRET_COMMIT=1 は検査を実行し、漏えいがあれば本来の文言に理由を求める行を足す"
+it "block-secret-commit: ALLOW_SECRET_COMMIT=1 は検査を実行し、漏えいがあれば本来の文言に理由を求める行を追加する"
 fake_gitleaks "$LEAK_JSON" ok
 out=$(run_hook block-secret-commit 'ALLOW_SECRET_COMMIT=1 git commit -m "chore: conf"')
 assert_eq deny "$(decision "$out")"
@@ -1335,7 +1335,7 @@ make_repo "$REPO"
 git -C "$REPO" switch -q -c feat/x
 cd "$REPO" || exit 1
 
-it "block-no-verify: hook を飛ばす git commit / merge / pull と、hook の置き場所や CLAUDECODE の書き換えを止める"
+it "block-no-verify: hook を飛ばす git commit / merge / pull と、hook の配置先や CLAUDECODE の書き換えを止める"
 for cmd in 'git commit --no-verify -m "chore: a"' 'git commit --no-verif -m "chore: a"' 'git commit -n -m "chore: a"' \
   'git commit -nm "chore: a"' 'git -C . commit -anm "chore: a"' 'git -c core.hooksPath=/dev/null commit -m "chore: a"' \
   'git -c core.hookspath=/x commit -m "chore: a"' 'git -C . -c core.hooksPath=/x commit -m "chore: a"' \
@@ -1447,7 +1447,7 @@ for cmd in 'git add -u .' 'git add --update .' 'git add -u :/' 'git add -u . && 
   assert_eq allow "$(decision "$out")"
 done
 
-it "guard-git-add: -u でも、-A を足すか --no-update で打ち消せば、全体のパスは deny する"
+it "guard-git-add: -u でも、-A を追加するか --no-update で打ち消せば、全体のパスは deny する"
 for cmd in 'git add -u -A .' 'git add -u --no-update .' 'git add -u --no-up .' 'git add --end-of-options -u .'; do
   out=$(run_hook guard-git-add "$cmd")
   assert_eq deny "$(decision "$out")"
@@ -2398,20 +2398,20 @@ make_fake_gh_merge 'echo 0' 'echo abc' "$TWO_ADRS"
 out=$(run_hook pre-merge-check "ALLOW_MULTI_TOPIC=テスト用 $MERGE_CMD")
 assert_eq allow "$(decision "$out")"
 
-it "pre-merge-check: ALLOW_MULTI_TOPIC=1 は、本来の文言に理由を求める行を足して止める"
+it "pre-merge-check: ALLOW_MULTI_TOPIC=1 は、本来の文言に理由を求める行を追加して止める"
 out=$(run_hook pre-merge-check "ALLOW_MULTI_TOPIC=1 $MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "/topic-triage"
 assert_contains "$(reason "$out")" "ALLOW_MULTI_TOPIC には理由を記載"
 
-it "pre-merge-check: 同じ PR で足した ADR が requires でつながっていれば 1 トピックとして通す"
+it "pre-merge-check: 同じ PR で追加した ADR が requires でつながっていれば 1 トピックとして通す"
 cd "$TEST_ROOT/heredoc" || exit 1
 LINKED='case "$*" in *0003-use-c.md*) printf -- "---\nrequires: [ADR-0002]\n---\n" ;; *) printf -- "---\nrequires: []\n---\n" ;; esac'
 make_fake_gh_merge 'echo 0' 'echo abc' "$TWO_ADRS" "" "$LINKED"
 out=$(run_hook pre-merge-check "$MERGE_CMD")
 assert_eq allow "$(decision "$out")"
 
-it "pre-merge-check: requires でつながらない 2 件と、中身を読めない 2 件は deny する"
+it "pre-merge-check: requires でつながらない 2 件と、内容を読めない 2 件は deny する"
 make_fake_gh_merge 'echo 0' 'echo abc' "$TWO_ADRS" "" 'printf -- "---\nrequires: [ADR-0001]\n---\n"'
 out=$(run_hook pre-merge-check "$MERGE_CMD")
 assert_eq deny "$(decision "$out")"
@@ -2425,7 +2425,7 @@ out=$(run_hook pre-merge-check "$MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "変更ファイル"
 
-it "pre-merge-check: 変更ファイルを取得できないときも、短いエスケープには理由を求める行を足す"
+it "pre-merge-check: 変更ファイルを取得できないときも、短いエスケープには理由を求める行を追加する"
 out=$(run_hook pre-merge-check "ALLOW_MULTI_TOPIC=1 $MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "変更ファイル"
@@ -2592,7 +2592,7 @@ out=$(run_hook pre-git-merge-check 'git merge --no-ff feat/rename')
 assert_eq allow "$(decision "$out")"
 git config --unset diff.renames
 
-it "pre-git-merge-check: 同じブランチで足した ADR が requires でつながっていれば 1 トピックとして通す"
+it "pre-git-merge-check: 同じブランチで追加した ADR が requires でつながっていれば 1 トピックとして通す"
 git switch -q -c feat/linked main
 write_adr_requires "$REPO" 0008-use-h.md ""
 write_adr_requires "$REPO" 0009-use-i.md "ADR-0008"
@@ -3008,7 +3008,7 @@ it "guard-sbatch: ALLOW_FOREGROUND_SLURM=<理由> を付ければ slurm-run.sh �
 out=$(run_hook guard-sbatch "ALLOW_FOREGROUND_SLURM=テスト用 $HOME/.claude/scripts/slurm-run.sh -t 1 xlc-1B 'true'")
 assert_eq allow "$(decision "$out")"
 
-it "guard-sbatch: エスケープはそれぞれの検査だけを外す"
+it "guard-sbatch: エスケープはそれぞれの検査だけを解除する"
 out=$(run_hook guard-sbatch "ALLOW_FOREGROUND_SLURM=テスト用 sbatch --wrap 'true'")
 assert_eq deny "$(decision "$out")"
 out=$(run_hook guard-sbatch "ALLOW_RAW_SBATCH=テスト用 $HOME/.claude/scripts/slurm-run.sh -t 5 xlc-1B 'true'")
@@ -3830,7 +3830,7 @@ for cmd in 'nix build .#x 2>&1 | tail -20' 'nix flake check | tail' 'cargo test 
   assert_eq "$(rewritten "$cmd")" "$(updated_input "$out")"
 done
 
-it "require-pipefail: 書き換えたことと、終了コードがパイプの途中の失敗を映すこと、141 になりうることを Claude に知らせる"
+it "require-pipefail: 書き換えたことと、終了コードがパイプの途中の失敗を映すこと、141 になりうることを Claude に伝える"
 out=$(run_hook require-pipefail 'cargo test | tail')
 assert_contains "$(additional_context "$out")" "set -o pipefail; "
 assert_contains "$(additional_context "$out")" "パイプの途中"
