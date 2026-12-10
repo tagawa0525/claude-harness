@@ -771,3 +771,562 @@ fn without_arguments_stops_on_a_draft_of_the_ja_terms_dictionary() {
     write(&clone.join("crates/ja-terms/prh.yml"), "draft");
     home.stops(&format!("claude-sync {}", clone.display()));
 }
+
+impl Home {
+    /// `claude-setup sync <args>...`
+    fn sync_args(&self, args: &[&std::ffi::OsStr]) -> Output {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_claude-setup"));
+        self.env(&mut command);
+        command
+            .arg("sync")
+            .args(args)
+            .current_dir(&self.0)
+            .output()
+            .unwrap()
+    }
+}
+
+/// 共通のハーネスのソース（CLAUDE.md、skills、scripts）と、環境の層（同じ形）を作る
+fn common_and_site(home: &Home) -> (PathBuf, PathBuf) {
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    write(&src.join("claude/skills/s/SKILL.md"), "common skill");
+    write(&src.join("claude/scripts/a.sh"), "common script");
+    let site = home.0.join("site");
+    write(&site.join("claude/CLAUDE.md"), "# site\n");
+    write(&site.join("claude/skills/run/SKILL.md"), "site skill");
+    write(&site.join("claude/scripts/run.sh"), "site script");
+    (src, site)
+}
+
+#[test]
+fn a_site_is_layered_over_the_common_harness() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    // 層の CLAUDE.md は共通の CLAUDE.md の後ろにつながる
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n\n# site\n");
+    assert_eq!(read(&home.dest("skills/s/SKILL.md")), "common skill");
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "site skill");
+    assert_eq!(read(&home.dest("scripts/a.sh")), "common script");
+    assert_eq!(read(&home.dest("scripts/run.sh")), "site script");
+    let manifest = read(&home.dest(MANIFEST));
+    assert!(manifest.contains("skills/run/SKILL.md\n"), "{manifest}");
+    assert!(manifest.contains("scripts/run.sh\n"), "{manifest}");
+}
+
+#[test]
+fn a_site_file_at_the_path_of_a_common_file_stops_before_changing_anything() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    assert!(home.sync(Some(&src)).status.success());
+    write(&src.join("claude/CLAUDE.md"), "# common v2\n");
+    write(&site.join("claude/skills/s/SKILL.md"), "site copy of s");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("skills/s/SKILL.md"),
+        "{}",
+        stderr(&out)
+    );
+    // 共通の分も置かずに止める（層を黙って除外した状態を残さない）
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n");
+    assert_eq!(read(&home.dest("skills/s/SKILL.md")), "common skill");
+}
+
+#[test]
+fn the_site_is_remembered_and_no_site_forgets_it() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    // 層を渡さない次の同期（home-manager の activation など）も、記録した層を重ねる
+    write(&site.join("claude/CLAUDE.md"), "# site v2\n");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n\n# site v2\n");
+    assert_eq!(read(&home.dest("scripts/run.sh")), "site script");
+    // --no-site は記録を消し、層から配布したファイルも消す
+    let out = home.sync_args(&[src.as_os_str(), "--no-site".as_ref()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n");
+    assert!(!home.dest("scripts/run.sh").exists());
+    assert!(!home.dest("skills/run/SKILL.md").exists());
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n");
+}
+
+#[test]
+fn files_the_site_dropped_are_removed() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    std::fs::remove_file(site.join("claude/scripts/run.sh")).unwrap();
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(!home.dest("scripts/run.sh").exists());
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "site skill");
+}
+
+#[test]
+fn a_remembered_site_that_is_gone_stops() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    std::fs::remove_dir_all(&site).unwrap();
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--no-site"), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("CLAUDE.md")), "# common\n\n# site\n");
+}
+
+#[test]
+fn without_arguments_pulls_the_remembered_site_clone_too() {
+    let home = Home::new();
+    let _other = clones(&home);
+    // 層の origin と、それを clone した層と、origin を進めるもう 1 つの clone
+    let origin = home.0.join("site-origin.git");
+    home.git(&home.0, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    let site = home.0.join("site");
+    home.git(
+        &home.0,
+        &[
+            "clone",
+            "-q",
+            origin.to_str().unwrap(),
+            site.to_str().unwrap(),
+        ],
+    );
+    write(&site.join("claude/scripts/run.sh"), "v1");
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "v1"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    // 空の origin から clone したので origin/HEAD が無い。内容のある origin の clone と同じ状態にする
+    home.git(&site, &["remote", "set-head", "origin", "-a"]);
+    let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let other = home.0.join("site-other");
+    home.git(
+        &home.0,
+        &[
+            "clone",
+            "-q",
+            origin.to_str().unwrap(),
+            other.to_str().unwrap(),
+        ],
+    );
+    write(&other.join("claude/scripts/run.sh"), "v2");
+    home.git(&other, &["commit", "-qam", "v2"]);
+    home.git(&other, &["push", "-q", "origin", "HEAD"]);
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v2");
+}
+
+#[test]
+fn a_site_file_where_common_has_a_directory_or_the_reverse_stops() {
+    for (common_rel, site_rel) in [
+        ("claude/scripts/lib/x.sh", "claude/scripts/lib"),
+        ("claude/scripts/a.sh", "claude/scripts/a.sh/x"),
+    ] {
+        let home = Home::new();
+        let (src, site) = common_and_site(&home);
+        write(&src.join(common_rel), "common");
+        write(&site.join(site_rel), "site");
+        let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+        assert_eq!(out.status.code(), Some(1), "{site_rel}: {}", stderr(&out));
+        assert!(!home.dest("CLAUDE.md").exists(), "{site_rel}");
+    }
+}
+
+#[test]
+fn a_site_path_that_differs_only_in_case_stops() {
+    // Windows と macOS のファイルシステムは大文字と小文字を区別せず、同じファイルになる
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/S/SKILL.md"), "site");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("skills/S/SKILL.md"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn an_unreadable_common_claude_md_stops_instead_of_dropping_the_common_rules() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    std::fs::write(src.join("claude/CLAUDE.md"), [0xff, 0xfe, b'x']).unwrap();
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(!home.dest("CLAUDE.md").exists());
+}
+
+/// 層の origin と、それを clone して記録した層
+fn site_clone(home: &Home) -> PathBuf {
+    let origin = home.0.join("site-origin.git");
+    home.git(&home.0, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    let site = home.0.join("site");
+    home.git(
+        &home.0,
+        &[
+            "clone",
+            "-q",
+            origin.to_str().unwrap(),
+            site.to_str().unwrap(),
+        ],
+    );
+    write(&site.join("claude/scripts/run.sh"), "v1");
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "v1"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    // 空の origin から clone したので origin/HEAD が無い。内容のある origin の clone と同じ状態にする
+    home.git(&site, &["remote", "set-head", "origin", "-a"]);
+    let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    site
+}
+
+#[test]
+fn without_arguments_a_draft_the_site_does_not_deliver_does_not_stop() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude/commands/draft.md"), "draft");
+    home.sync_default();
+}
+
+#[test]
+fn a_draft_of_the_site_settings_is_not_applied() {
+    // 記録した層の clone は origin の既定のブランチのコミットから配布するので、書きかけの settings は settings.json に入らない
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(
+        &site.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(draft:*)"]}}"#,
+    );
+    home.sync_default();
+    let out = home.settings(r#"{"permissions": {"allow": ["Read"]}}"#);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(!read(&home.dest("settings.json")).contains("draft"));
+}
+
+#[test]
+fn a_site_file_inside_a_common_skill_directory_stops() {
+    // 層が共通のスキルのディレクトリにファイルを加えると、共通のスキルの内容が変わる
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/s/extra.md"), "site");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("skills/s"), "{}", stderr(&out));
+}
+
+#[test]
+fn with_a_source_a_draft_in_the_remembered_site_clone_is_not_delivered() {
+    // home-manager の activation（ソースを渡す同期）は、層の clone で作業中でも止まらず、コミット済みの層を配布する
+    let home = Home::new();
+    let _other = clones(&home);
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = site_clone(&home);
+    write(&site.join("claude/scripts/run.sh"), "draft");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn a_site_clone_on_another_branch_delivers_its_origin_default_branch() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = site_clone(&home);
+    home.git(&site, &["switch", "-q", "-c", "feat/x"]);
+    write(&site.join("claude/scripts/run.sh"), "feature");
+    home.git(&site, &["commit", "-qam", "feature"]);
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn changing_the_site_says_to_run_settings_again() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    for args in [
+        vec![src.as_os_str(), "--site".as_ref(), site.as_os_str()],
+        vec![src.as_os_str(), "--no-site".as_ref()],
+    ] {
+        let out = home.sync_args(&args);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains("claude-setup settings"),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+}
+
+#[test]
+fn an_unpushed_commit_in_the_site_clone_is_not_delivered() {
+    // 配布するのは origin の既定のブランチ（レビューしてマージしたもの）
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude/scripts/run.sh"), "unpushed");
+    home.git(&site, &["commit", "-qam", "unpushed"]);
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_site_in_the_nix_store_is_not_recorded() {
+    // activation に store の層を渡すと、clone の記録を上書きし、GC の後に同期が止まる
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync_args(&[
+        src.as_os_str(),
+        "--site".as_ref(),
+        "/nix/store/0000-site".as_ref(),
+    ]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
+}
+
+impl Home {
+    /// `claude-setup settings --static <statics>`
+    fn settings(&self, statics: &str) -> Output {
+        let path = self.0.join("static.json");
+        std::fs::write(&path, statics).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_claude-setup"));
+        self.env(&mut command);
+        command
+            .arg("settings")
+            .arg("--static")
+            .arg(&path)
+            .output()
+            .unwrap()
+    }
+}
+
+#[test]
+fn a_site_skill_already_in_claude_that_sync_did_not_deliver_stops() {
+    // ユーザーが置いたスキルか、Nix の外部のスキルを、層が黙って上書きしない
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&home.dest("skills/run/SKILL.md"), "user skill");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("skills/run"), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "user skill");
+}
+
+#[test]
+fn a_site_skill_the_last_sync_delivered_is_updated() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    write(&site.join("claude/skills/run/SKILL.md"), "site skill v2");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/run/SKILL.md")), "site skill v2");
+}
+
+#[test]
+fn an_empty_or_flag_like_site_value_is_a_usage_error() {
+    let home = Home::new();
+    let (src, _site) = common_and_site(&home);
+    for value in ["", "--no-site"] {
+        let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), value.as_ref()]);
+        assert_eq!(out.status.code(), Some(2), "{value:?}: {}", stderr(&out));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_into_the_nix_store_is_not_recorded_as_a_site() {
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let link = home.0.join("result");
+    std::os::unix::fs::symlink("/nix/store/0000-site", &link).unwrap();
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), link.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("/nix/store"), "{}", stderr(&out));
+}
+
+#[test]
+fn try_site_delivers_a_working_tree_once_without_changing_the_record() {
+    // 書きかけの層の worktree を試しても、記録した clone は変わらない（worktree を消した後も同期が止まらない）
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    let trial = home.0.join("site-trial");
+    write(&trial.join("claude/scripts/run.sh"), "trial");
+    let out = home.sync_args(&["--try-site".as_ref(), trial.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "trial");
+    std::fs::remove_dir_all(&trial).unwrap();
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+    assert!(read(&home.dest(".claude-sync-site")).contains(&site.display().to_string()));
+}
+
+#[test]
+fn a_layer_repository_without_origin_is_delivered_from_its_working_tree() {
+    let home = Home::new();
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let site = home.0.join("site");
+    write(&site.join("claude/scripts/run.sh"), "local");
+    home.git(&home.0, &["init", "-q", site.to_str().unwrap()]);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    write(&site.join("claude/scripts/run.sh"), "local v2");
+    let out = home.sync(Some(&src));
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "local v2");
+}
+
+#[test]
+fn a_site_clone_without_origin_head_stops_instead_of_guessing_main() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    home.git(&site, &["remote", "set-head", "origin", "-d"]);
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("set-head"), "{}", stderr(&out));
+}
+
+#[test]
+fn only_claude_and_the_settings_of_a_site_clone_are_copied() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("docs/big.md"), "not delivered");
+    write(&site.join("claude-settings.json"), "{}");
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "docs"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    home.sync_default();
+    let snapshot = home.dest(".claude-sync-site-snapshot");
+    assert!(snapshot.join("claude/scripts/run.sh").is_file());
+    assert!(snapshot.join("claude-settings.json").is_file());
+    assert!(!snapshot.join("docs").exists());
+}
+
+#[test]
+fn a_failed_sync_leaves_no_working_copy_of_the_site() {
+    // 作業のディレクトリは実行ごとの名前なので、失敗した同期が残すと次の同期は消さず、たまり続ける
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&site.join("claude/skills/s/extra.md"), "overlap");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    let left: Vec<String> = std::fs::read_dir(home.dest(""))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(".claude-sync-site-snapshot"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn try_site_does_not_replace_the_copy_that_settings_reads() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(
+        &site.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(recorded:*)"]}}"#,
+    );
+    home.git(&site, &["add", "."]);
+    home.git(&site, &["commit", "-qm", "settings"]);
+    home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    home.sync_default();
+    let trial = home.0.join("site-trial");
+    write(&trial.join("claude/scripts/run.sh"), "trial");
+    write(
+        &trial.join("claude-settings.json"),
+        r#"{"permissions": {"allow": ["Bash(trial:*)"]}}"#,
+    );
+    let out = home.sync_args(&["--try-site".as_ref(), trial.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let out = home.settings(r#"{"permissions": {"allow": ["Read"]}}"#);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let settings = read(&home.dest("settings.json"));
+    assert!(settings.contains("Bash(recorded:*)"), "{settings}");
+    assert!(!settings.contains("trial"), "{settings}");
+}
+
+#[test]
+fn a_local_branch_named_like_the_origin_branch_is_not_exported() {
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    home.git(&site, &["switch", "-q", "-c", "origin/main"]);
+    write(&site.join("claude/scripts/run.sh"), "local branch");
+    home.git(&site, &["commit", "-qam", "local"]);
+    home.sync_default();
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn a_recorded_layer_whose_git_fails_stops_instead_of_delivering_its_working_tree() {
+    // safe.directory の拒否や壊れた .git で git が失敗したとき、origin が無いとみなして書きかけを配布しない
+    let home = Home::new();
+    let _other = clones(&home);
+    let site = site_clone(&home);
+    write(&site.join("claude/scripts/run.sh"), "draft");
+    std::fs::rename(site.join(".git"), home.0.join("site-git")).unwrap();
+    write(&site.join(".git"), "gitdir: /nonexistent\n");
+    let src = home.0.join("src");
+    write(&src.join("claude/CLAUDE.md"), "# common\n");
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("git で読めません"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(read(&home.dest("scripts/run.sh")), "v1");
+}
+
+#[test]
+fn an_unreadable_site_record_stops_instead_of_dropping_the_layer() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    // 記録をディレクトリにして、NotFound でない理由で読めなくする
+    std::fs::remove_file(home.dest(".claude-sync-site")).unwrap();
+    std::fs::create_dir_all(home.dest(".claude-sync-site")).unwrap();
+    let out = home.sync(Some(&src));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("scripts/run.sh")), "site script");
+}
+
+#[test]
+fn a_site_skill_whose_name_differs_only_in_case_from_an_unowned_one_stops() {
+    let home = Home::new();
+    let (src, site) = common_and_site(&home);
+    write(&home.dest("skills/RUN/SKILL.md"), "user skill");
+    let out = home.sync_args(&[src.as_os_str(), "--site".as_ref(), site.as_os_str()]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert_eq!(read(&home.dest("skills/RUN/SKILL.md")), "user skill");
+}

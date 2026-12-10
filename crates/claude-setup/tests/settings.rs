@@ -468,3 +468,167 @@ fn a_failing_binary_keeps_the_date_line_and_says_it_failed() {
         "claude-hooks user-prompt-submit が終了コード 2 で終わりました（既定ブランチの進みを確かめていません）"
     );
 }
+
+/// 環境の層（ADR-0111）を記録し、同期の後の状態（層のコピーに claude-settings.json）を作る。返すのはコピーのディレクトリ
+/// （settings が読む場所）
+fn record_site(home: &Home, site_settings: &Value) -> PathBuf {
+    let site = home.0.join("site");
+    std::fs::create_dir_all(&site).unwrap();
+    std::fs::write(
+        home.0.join(".claude/.claude-sync-site"),
+        format!("{}\n", site.display()),
+    )
+    .unwrap();
+    let snapshot = home.0.join(".claude/.claude-sync-site-snapshot");
+    std::fs::create_dir_all(&snapshot).unwrap();
+    std::fs::write(
+        snapshot.join("claude-settings.json"),
+        site_settings.to_string(),
+    )
+    .unwrap();
+    snapshot
+}
+
+#[test]
+fn the_recorded_site_adds_its_allowed_commands_and_env() {
+    let home = Home::new();
+    record_site(
+        &home,
+        &json!({
+            "permissions": {"allow": ["Bash(sge-run.sh:*)", "Read"]},
+            "env": {"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe.corp"}
+        }),
+    );
+    let statics = json!({
+        "permissions": {"allow": ["Read", "Bash(git status:*)"], "deny": ["Bash(sudo:*)"]},
+        "env": {"PYTHONUTF8": "1"}
+    });
+    let settings = home.ok(&statics, &[]);
+    // 層の許可は共通の許可の後ろに加わり、同じものは重ねない。共通の deny は残る
+    assert_eq!(
+        settings["permissions"],
+        json!({"allow": ["Read", "Bash(git status:*)", "Bash(sge-run.sh:*)"], "deny": ["Bash(sudo:*)"]})
+    );
+    assert_eq!(
+        settings["env"],
+        json!({"PYTHONUTF8": "1", "CLAUDE_HOOKS_GITHUB_HOSTS": "ghe.corp"})
+    );
+}
+
+#[test]
+fn without_a_recorded_site_only_the_static_settings_apply() {
+    let home = Home::new();
+    let statics = json!({"permissions": {"allow": ["Read"]}});
+    let settings = home.ok(&statics, &[]);
+    assert_eq!(settings["permissions"], json!({"allow": ["Read"]}));
+}
+
+#[test]
+fn a_site_setting_other_than_allow_and_env_stops() {
+    // 層が共通の設定を黙って置き換えないよう、重ね方を決めたキーだけを受ける
+    let home = Home::new();
+    record_site(&home, &json!({"permissions": {"deny": ["Read"]}}));
+    let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("permissions.deny"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!home.settings().exists());
+}
+
+#[test]
+fn a_recorded_site_without_settings_adds_nothing() {
+    let home = Home::new();
+    let site = record_site(&home, &json!({}));
+    std::fs::remove_file(site.join("claude-settings.json")).unwrap();
+    let settings = home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(settings["permissions"], json!({"allow": ["Read"]}));
+}
+
+#[test]
+fn a_site_env_that_changes_a_common_value_stops() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"PYTHONUTF8": "0"}}));
+    let out = home.run(&json!({"env": {"PYTHONUTF8": "1"}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("PYTHONUTF8"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!home.settings().exists());
+}
+
+#[test]
+fn a_site_env_with_the_same_value_as_the_common_one_is_fine() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"PYTHONUTF8": "1"}}));
+    let settings = home.ok(&json!({"env": {"PYTHONUTF8": "1"}}), &[]);
+    assert_eq!(settings["env"], json!({"PYTHONUTF8": "1"}));
+}
+
+#[test]
+fn a_common_permissions_that_is_not_an_object_is_named_as_the_settings_not_the_site() {
+    let home = Home::new();
+    record_site(&home, &json!({"permissions": {"allow": ["Read"]}}));
+    let out = home.run(&json!({"permissions": []}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("重ねられません"), "{err}");
+    assert!(err.contains("permissions"), "{err}");
+}
+
+#[test]
+fn a_site_env_is_compared_with_the_common_settings_not_the_last_run() {
+    // 前の回に層が置いた値は共通の値でないので、層の値を変えられる
+    let home = Home::new();
+    record_site(
+        &home,
+        &json!({"env": {"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe.corp"}}),
+    );
+    home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    record_site(
+        &home,
+        &json!({"env": {"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe2.corp"}}),
+    );
+    let settings = home.ok(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(
+        settings["env"],
+        json!({"CLAUDE_HOOKS_GITHUB_HOSTS": "ghe2.corp"})
+    );
+}
+
+#[test]
+fn a_site_value_of_the_wrong_type_says_what_type_to_write() {
+    let home = Home::new();
+    record_site(&home, &json!({"permissions": {"allow": "Bash(x)"}}));
+    let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("配列"), "{err}");
+    assert!(!err.contains("重ねられません"), "{err}");
+}
+
+#[test]
+fn a_site_env_value_that_is_not_a_string_stops() {
+    // Claude Code の env の値は文字列
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"MAX_JOBS": 4}}));
+    let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("env.MAX_JOBS"), "{err}");
+    assert!(err.contains("文字列"), "{err}");
+}
+
+#[test]
+fn a_site_env_value_of_the_wrong_type_is_reported_before_comparing_with_the_common_value() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"MAX_JOBS": 4}}));
+    let out = home.run(&json!({"env": {"MAX_JOBS": "4"}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("文字列"), "{err}");
+}

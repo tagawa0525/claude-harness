@@ -73,8 +73,25 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
     } else {
         Map::new()
     };
+    // 層の env は、前の回に層が置いた値でなく、共通の静的な設定の値とだけ比べる
+    let common_env = statics
+        .get("env")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     for (key, value) in statics {
         settings.insert(key, value);
+    }
+    // 記録した環境の層（ADR-0111）の設定を、共通の静的な設定の上に重ねる
+    let site_settings = crate::sync::site_settings(&home.join(".claude"))
+        .map_err(|crate::sync::Stop(lines)| lines.join("\n"))?;
+    if let Some(site_settings) = site_settings {
+        layer_site(
+            &mut settings,
+            &common_env,
+            &read_json(&site_settings)?,
+            &site_settings,
+        )?;
     }
     let hooks = settings
         .entry("hooks")
@@ -119,6 +136,92 @@ pub fn run(home: &Path, options: &Options) -> Result<(), String> {
         })?;
     }
     write_json(&path, &Value::Object(settings))
+}
+
+/// 層の設定を settings に重ねる。`permissions.allow` は共通の許可の後ろに、無いものだけを加え、`env` はキーごとに
+/// 置く。層が共通の設定を黙って置き換えないよう、共通と違う値の `env` と、ほかのキーは受けずに止める（重ね方を
+/// 決めたキーだけを受ける）
+fn layer_site(
+    settings: &mut Map<String, Value>,
+    common_env: &Map<String, Value>,
+    site: &Value,
+    path: &Path,
+) -> Result<(), String> {
+    let refuse = |key: &str| {
+        format!(
+            "❌ {} の {key} は重ねられません（環境の層の設定で重ねられるのは permissions.allow と env だけ）。書き換えずに止めます",
+            path.display()
+        )
+    };
+    let wrong_type = |key: &str, kind: &str| {
+        format!(
+            "❌ {} の {key} は{kind}で書きます。書き換えずに止めます",
+            path.display()
+        )
+    };
+    // 層の値でなく、共通の静的な設定か settings.json の形の誤り
+    let not_object = |key: &str| {
+        format!(
+            "❌ 静的な設定か ~/.claude/settings.json の {key} がオブジェクトか配列の形ではありません。書き換えずに止めます"
+        )
+    };
+    let Value::Object(site) = site else {
+        return Err(format!(
+            "❌ {} はオブジェクトの JSON ではありません",
+            path.display()
+        ));
+    };
+    for (key, value) in site {
+        match (key.as_str(), value) {
+            ("permissions", Value::Object(permissions)) => {
+                for (name, allow) in permissions {
+                    if name != "allow" {
+                        return Err(refuse(&format!("permissions.{name}")));
+                    }
+                    let Value::Array(allow) = allow else {
+                        return Err(wrong_type("permissions.allow", "配列"));
+                    };
+                    let list = settings
+                        .entry("permissions")
+                        .or_insert_with(|| Value::Object(Map::new()))
+                        .as_object_mut()
+                        .ok_or_else(|| not_object("permissions"))?
+                        .entry("allow")
+                        .or_insert_with(|| Value::Array(Vec::new()))
+                        .as_array_mut()
+                        .ok_or_else(|| not_object("permissions.allow"))?;
+                    for rule in allow {
+                        if !list.contains(rule) {
+                            list.push(rule.clone());
+                        }
+                    }
+                }
+            }
+            ("env", Value::Object(env)) => {
+                let target = settings
+                    .entry("env")
+                    .or_insert_with(|| Value::Object(Map::new()))
+                    .as_object_mut()
+                    .ok_or_else(|| not_object("env"))?;
+                for (name, value) in env {
+                    if !value.is_string() {
+                        return Err(wrong_type(&format!("env.{name}"), "文字列"));
+                    }
+                    if common_env.get(name).is_some_and(|common| common != value) {
+                        return Err(format!(
+                            "❌ {} の env.{name} が、共通の設定の値を変えます。層は共通の値を置き換えないので、書き換えずに止めます",
+                            path.display()
+                        ));
+                    }
+                    target.insert(name.clone(), value.clone());
+                }
+            }
+            ("permissions", _) => return Err(wrong_type("permissions", "オブジェクト")),
+            ("env", _) => return Err(wrong_type("env", "オブジェクト")),
+            _ => return Err(refuse(key)),
+        }
+    }
+    Ok(())
 }
 
 /// UserPromptSubmit の登録。bin があれば `date` の後に呼ぶ（sh と Git Bash の単一引用符で括り、`'` は閉じて書き直す）

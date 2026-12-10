@@ -27,11 +27,50 @@ impl Rule for BlockClaudeGeneratedWrite {
         let Some(rel) = synced_path(&input.file_path, &input.cwd, &crate::shell::home()) else {
             return Vec::new();
         };
+        let home = crate::shell::home();
+        let site = std::fs::read_to_string(home.join(".claude").join(SITE_RECORD))
+            .ok()
+            .map(|text| PathBuf::from(text.trim_end_matches(['\n', '\r'])))
+            .filter(|dir| !dir.as_os_str().is_empty());
+        let snapshot = Some(home.join(".claude").join(SITE_SNAPSHOT)).filter(|d| d.is_dir());
+        let hint = source_hint(&rel, site.as_deref(), snapshot.as_deref());
         vec![Finding::Deny(format!(
             "~/.claude/{rel} は claude-setup sync がソースのリポジトリの claude から配布するファイルの配置先です。ここを書き換えても\
-             ソースには届きません。ソースのリポジトリ（claude-harness の claude/{rel}）の worktree で直してください。\
+             ソースには届きません。ソースのリポジトリ（{hint}）の worktree で直してください。\
              直すものが自分の作業の範囲外なら、直す内容を報告に書いてください。"
         ))]
+    }
+}
+
+/// claude-setup sync が記録した環境の層のパス（~/.claude の下。1 行）
+const SITE_RECORD: &str = ".claude-sync-site";
+
+/// claude-setup sync が配布した層のコピー（~/.claude の下。記録した層の clone なら origin のコミットの内容）
+const SITE_SNAPSHOT: &str = ".claude-sync-site-snapshot";
+
+/// rel を直すソースの場所。環境の層（site）が配布したファイルは層を示す（共通のハーネスは public で、層の環境に固有の
+/// 文を置かない）。CLAUDE.md は共通の分と層の分をつなげたものなので両方を示す
+/// snapshot は同期が配布した層のコピー（clone の作業ツリーが origin より遅れていても、配布したスキルを層のものと分かる）
+fn source_hint(rel: &str, site: Option<&Path>, snapshot: Option<&Path>) -> String {
+    let common = format!("claude-harness の claude/{rel}");
+    let Some(site) = site else {
+        return common;
+    };
+    // skills と scripts は、いちばん上の名前（スキルのディレクトリ）が層にあれば層のもの（新しく作るファイルも層で直す）
+    let unit: String = rel.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+    // 同期が層から配布するのは CLAUDE.md、skills、scripts だけ（commands は層にあっても配布しない）
+    if rel != "CLAUDE.md" && !(unit.starts_with("skills/") || unit.starts_with("scripts/")) {
+        return common;
+    }
+    let delivered = snapshot.is_some_and(|s| s.join("claude").join(&unit).exists());
+    if !site.join("claude").join(&unit).exists() && !delivered {
+        return common;
+    }
+    let layer = format!("環境の層の {}", site.join("claude").join(rel).display());
+    if rel == "CLAUDE.md" {
+        format!("共通の分は {common}、環境の層の分は {layer}")
+    } else {
+        layer
     }
 }
 
@@ -100,6 +139,43 @@ mod tests {
         ] {
             assert!(deny(&p), "{p}");
         }
+    }
+
+    #[test]
+    fn a_file_the_site_delivered_points_to_the_site_not_the_common_harness() {
+        let site =
+            std::env::temp_dir().join(format!("generated-write-site-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&site);
+        std::fs::create_dir_all(site.join("claude/skills/run")).unwrap();
+        std::fs::write(site.join("claude/skills/run/SKILL.md"), "x").unwrap();
+        std::fs::write(site.join("claude/CLAUDE.md"), "x").unwrap();
+        let from_site = source_hint("skills/run/SKILL.md", Some(&site), None);
+        let common = source_hint("skills/delegate/SKILL.md", Some(&site), None);
+        let claude_md = source_hint("CLAUDE.md", Some(&site), None);
+        // 層のスキルに新しく作るファイルも、層を示す
+        let new_in_site = source_hint("skills/run/notes.md", Some(&site), None);
+        // clone の作業ツリーに無くても、同期が配布したコピー（origin のコミット）にあれば層のもの
+        let snapshot = site.join("snapshot");
+        std::fs::create_dir_all(snapshot.join("claude/skills/pushed")).unwrap();
+        let pushed = source_hint("skills/pushed/SKILL.md", Some(&site), Some(&snapshot));
+        let _ = std::fs::remove_dir_all(&site);
+        assert!(from_site.contains("環境の層"), "{from_site}");
+        assert!(new_in_site.contains("環境の層"), "{new_in_site}");
+        assert!(pushed.contains("環境の層"), "{pushed}");
+        // commands は同期が層から配布しないので、層にあっても共通のハーネスを示す
+        std::fs::create_dir_all(site.join("claude/commands")).unwrap();
+        std::fs::write(site.join("claude/commands/c.md"), "x").unwrap();
+        let command = source_hint("commands/c.md", Some(&site), None);
+        assert!(command.contains("claude-harness"), "{command}");
+        assert!(!from_site.contains("claude-harness"), "{from_site}");
+        assert!(
+            common.contains("claude-harness の claude/skills/delegate/SKILL.md"),
+            "{common}"
+        );
+        // CLAUDE.md は共通の分と層の分をつなげたもの
+        assert!(claude_md.contains("claude-harness"), "{claude_md}");
+        assert!(claude_md.contains("環境の層"), "{claude_md}");
+        assert!(source_hint("CLAUDE.md", None, None).contains("claude-harness"));
     }
 
     #[test]
