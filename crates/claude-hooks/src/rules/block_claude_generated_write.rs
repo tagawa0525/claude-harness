@@ -58,6 +58,10 @@ fn source_hint(rel: &str, site: Option<&Path>, snapshot: Option<&Path>) -> Strin
     };
     // skills と scripts は、いちばん上の名前（スキルのディレクトリ）が層にあれば層のもの（新しく作るファイルも層で直す）
     let unit: String = rel.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
+    // 同期が層から配布するのは CLAUDE.md、skills、scripts だけ（commands は層にあっても配布しない）
+    if rel != "CLAUDE.md" && !(unit.starts_with("skills/") || unit.starts_with("scripts/")) {
+        return common;
+    }
     let delivered = snapshot.is_some_and(|s| s.join("claude").join(&unit).exists());
     if !site.join("claude").join(&unit).exists() && !delivered {
         return common;
