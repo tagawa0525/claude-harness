@@ -28,7 +28,7 @@ restore() {
   fi
 }
 # 一時の置き場を消せなくても入れ直しは済んでいるので、終了コードを変えずに知らせる
-trap 'restore; [ -z "$build" ] || rm -rf "$build" || echo "一時の置き場を消せませんでした: $build" >&2' EXIT
+trap 'restore; [ -z "$build" ] || rm -rf "$build" || echo "一時の保存先を消せませんでした: $build" >&2' EXIT
 # 消せなくても入れ直しは済んでいるので、止めずに知らせる（次の回にまた消す）
 remove_old() {
   rm -f "$1" || echo "退けた exe を消せませんでした（次の回にまた消します）: $1" >&2
@@ -81,7 +81,7 @@ if ! grep -qsxF "$path_line" ~/.bashrc; then
   echo "$path_line" >>~/.bashrc
   # 知らせの文の ~ は、利用者に見せるパスの表記で、展開しない
   # shellcheck disable=SC2088
-  echo "~/.bashrc で ~/.claude/bin を PATH の先頭に足しました。Git Bash を開き直してください"
+  echo "~/.bashrc で ~/.claude/bin を PATH の先頭に追加しました。Git Bash を開き直してください"
 fi
 
 # Stop の hook が自動メモリを refs/memory-backup に退避する先。.gitignore は同期したものと自動メモリだけを除外から外す

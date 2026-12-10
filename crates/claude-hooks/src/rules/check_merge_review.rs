@@ -973,7 +973,7 @@ mod tests {
         git(&repo.dir(), &["switch", "-q", "main"]);
         repo.commit_on_branch(&[("src/b.rs", &format!("// see {}\n", &reviewed[..9]))]);
         let r = repo.check_body(&body(&reviewed, FINDINGS));
-        assert!(r.is_empty(), "付け替えは知らせない");
+        assert!(r.is_empty(), "付け替えは通知しない");
     }
 
     #[test]

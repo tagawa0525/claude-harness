@@ -252,13 +252,13 @@ fn print_done(key: &str, files: &[String], done: &str) {
     let end = command(&["--end", key]);
     if rest.is_empty() {
         println!(
-            "NEXT: このファイルの結果を取り込む。ほかにも出力のファイルの無い待ち（/code-review、親の返事）があれば、ターンを終えずに {} で呼び直し、すべて済んだら {end} で待ちを消す",
+            "NEXT: このファイルの結果を取り込む。ほかにも出力のファイルの無い待ち（/code-review、親の応答）があれば、ターンを終えずに {} で呼び直し、すべて済んだら {end} で待ちを消す",
             command(&[key])
         );
     } else {
         let again: Vec<&str> = std::iter::once(key).chain(rest).collect();
         println!(
-            "NEXT: このファイルの結果を取り込む。ほかにも待つもの（残りの出力のファイル、出力のファイルの無い /code-review、親の返事）があれば、ターンを終えずに {} で呼び直し、すべて済んだら {end} で待ちを消す",
+            "NEXT: このファイルの結果を取り込む。ほかにも待つもの（残りの出力のファイル、出力のファイルの無い /code-review、親の応答）があれば、ターンを終えずに {} で呼び直し、すべて済んだら {end} で待ちを消す",
             command(&again)
         );
     }
@@ -325,7 +325,7 @@ fn wait(key: &str, files: &[String]) -> i32 {
                 limit / 60
             );
             println!(
-                "NEXT: 待つのをやめる。投げたジョブと、その background の slurm-run.sh は止めない（scancel も TaskStop もしない。親が slurm-wait.sh で番号から引き継ぐ）。待っていたもの（ジョブの番号と background の出力のファイル、レビュー、返事の来ない許可）と残りの作業を報告の「続きの作業」に書き、{} で待ちを消してから、/delegate の手順 9 のとおり SubagentHandback で報告して終える",
+                "NEXT: 待つのをやめる。投げたジョブと、その background の slurm-run.sh は止めない（scancel も TaskStop もしない。親が slurm-wait.sh で番号から引き継ぐ）。待っていたもの（ジョブの番号と background の出力のファイル、レビュー、応答の来ない許可）と残りの作業を報告の「続きの作業」に書き、{} で待ちを消してから、/delegate の手順 9 のとおり SubagentHandback で報告して終える",
                 command(&["--end", key])
             );
             return 3;
@@ -336,7 +336,7 @@ fn wait(key: &str, files: &[String]) -> i32 {
             }
             println!("WAIT: 待つだけで {elapsed} 分");
             println!(
-                "NEXT: ターンを終えずに、同じ引数でもう一度呼ぶ。呼び出しの後に通知（終わりの通知、親の返事）が届いていれば、それで続け、待つものがすべて済んだら {} で待ちを消す。線を超えると END を出す",
+                "NEXT: ターンを終えずに、同じ引数でもう一度呼ぶ。呼び出しの後に通知（終わりの通知、親の応答）が届いていれば、それで続け、待つものがすべて済んだら {} で待ちを消す。線を超えると END を出す",
                 command(&["--end", key])
             );
             return 0;

@@ -49,7 +49,7 @@ use std::process::Command;
 
 const USAGE: &str = "Usage: slurm-queue.sh [--order [--first <番号>]]";
 
-const NOTE_DIRTY: &str = "NOTE: commit= の末尾が -dirty のジョブは、コミットしていない変更のある版で走り、結果は hash のコミットから再現できない";
+const NOTE_DIRTY: &str = "NOTE: commit= の末尾が -dirty のジョブは、コミットしていない変更のあるバージョンで走り、結果は hash のコミットから再現できない";
 const NOTE_UNCLASSED_BEHIND: &str = "NOTE: 区分が - のジョブは slurm-run.sh の外から投げたもので、区分と目的が無く、並べ直されずに区分のあるジョブの後ろに回る";
 const NOTE_UNCLASSED: &str =
     "NOTE: 区分が - のジョブは slurm-run.sh の外から投げたもので、区分と目的が無い";
@@ -864,7 +864,7 @@ mod tests {
         assert_eq!(
             lines[9..],
             [
-                "NOTE: commit= の末尾が -dirty のジョブは、コミットしていない変更のある版で走り、結果は hash のコミットから再現できない",
+                "NOTE: commit= の末尾が -dirty のジョブは、コミットしていない変更のあるバージョンで走り、結果は hash のコミットから再現できない",
                 "NOTE: 区分が - のジョブは slurm-run.sh の外から投げたもので、区分と目的が無く、並べ直されずに区分のあるジョブの後ろに回る",
                 "NOTE: （動かせない）は保留（優先度が 1 以下）か配列の親ジョブで、scontrol top で並べ直せず、並べ直したジョブの後ろに回る",
                 "NOTE: SUSPENDED は timed のジョブに止められた main のジョブで、それが終わると続きから再開する",

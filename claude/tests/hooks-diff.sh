@@ -163,7 +163,7 @@ for r in "${OLD_RULES[@]}"; do
   if has "$r" "${NEW_RULES[@]}"; then
     RULES+=("$r")
   else
-    printf 'LOOSENED\t%s\t(新しい版に無い)\n' "$r"
+    printf 'LOOSENED\t%s\t(新しいバージョンに無い)\n' "$r"
     loosened=$((loosened + 1))
   fi
 done

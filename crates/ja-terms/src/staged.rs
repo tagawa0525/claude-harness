@@ -128,7 +128,7 @@ fn staged_dictionary(top: &Path) -> Result<(Dictionary, Vec<String>), Failure> {
         None => None,
         Some(mode) if is_regular(&mode) => {
             let yaml = git(Some(top), &["show", &format!(":{REPO_DICTIONARY}")])?;
-            let name = format!("{REPO_DICTIONARY}（ステージした版）");
+            let name = format!("{REPO_DICTIONARY}（ステージしたバージョン）");
             // 作業ツリーの辞書（Dictionary::load）と同じく、UTF-8 でなければ読めないとして止める
             let yaml = String::from_utf8(yaml)
                 .map_err(|e| Failure(format!("{name}: 読めない: UTF-8 でない（{e}）")))?;
@@ -242,7 +242,7 @@ pub(crate) fn run(given: Option<Dictionary>) -> Result<u8, Failure> {
             let (dictionary, replaced) = staged_dictionary(&top)?;
             if !replaced.is_empty() && changes_dictionary(&top)? {
                 print(&format!(
-                    "⚠️  ステージした {REPO_DICTIONARY} が、共通の辞書の規則を、同じ expected で pattern の違う規則で外します。置き換えるつもりが無ければ、外れる共通の規則もリポジトリの辞書にコピーしてください（ja-terms overrides で一覧を出す）\n{}\n",
+                    "⚠️  ステージした {REPO_DICTIONARY} が、共通の辞書の規則を、同じ expected で pattern の違う規則で除外します。置き換えるつもりが無ければ、除外される共通の規則もリポジトリの辞書にコピーしてください（ja-terms overrides で一覧を出す）\n{}\n",
                     replaced.join("\n")
                 ))?;
             }

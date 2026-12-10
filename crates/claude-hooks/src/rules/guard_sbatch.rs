@@ -186,7 +186,7 @@ impl Rule for GuardSbatch {
         }
         if shell.commands().iter().any(scancel_filters) {
             control.push(Finding::Deny(format!(
-                "scancel を利用者・名前・状態などで絞ると、ほかのエージェントのジョブも取り消します。自分が投げたジョブ（JOB: の行で控えた番号）を scancel <番号> で 1 本ずつ取り消してください。{}",
+                "scancel をユーザー・名前・状態などで絞ると、ほかのエージェントのジョブも取り消します。自分が投げたジョブ（JOB: の行で控えた番号）を scancel <番号> で 1 本ずつ取り消してください。{}",
                 escape_hint("ALLOW_SLURM_CONTROL")
             )));
         }

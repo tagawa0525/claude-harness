@@ -38,7 +38,7 @@ pub fn run(home: &Path, bin: &str) -> Result<(), String> {
         && !same_path(home, current, &dir)
     {
         return Err(format!(
-            "❌ グローバルの core.hooksPath は {current} を指しています。ハーネスの git hook（{}）に向けると、そこの hook が走らなくなるので、ここで止めます\n   修正方法: そこの hook を移すか外してから、git config --global --unset core.hooksPath のあと、もう一度実行してください",
+            "❌ グローバルの core.hooksPath は {current} を指しています。ハーネスの git hook（{}）に向けると、そこの hook が走らなくなるので、ここで止めます\n   修正方法: そこの hook を移すか取り除いてから、git config --global --unset core.hooksPath のあと、もう一度実行してください",
             dir.display()
         ));
     }
@@ -61,7 +61,7 @@ pub fn run(home: &Path, bin: &str) -> Result<(), String> {
         .collect();
     if !foreign.is_empty() {
         return Err(format!(
-            "❌ {} に、ハーネスのものでない hook があります（{}）。上書きすると走らなくなるので、ここで止めます\n   修正方法: その hook を移すか外してから、もう一度実行してください",
+            "❌ {} に、ハーネスのものでない hook があります（{}）。上書きすると走らなくなるので、ここで止めます\n   修正方法: その hook を移すか取り除いてから、もう一度実行してください",
             dir.display(),
             foreign.join("、")
         ));

@@ -54,7 +54,7 @@ impl Rule for BlockSecretRead {
             Ok(p) => p,
             Err(why) => {
                 notice(format!(
-                    "block-secret-read: 設定を読めないので、秘密の置き場を照らしていません（{why}）"
+                    "block-secret-read: 設定を読めないので、秘密の保存先を照らしていません（{why}）"
                 ));
                 return Vec::new();
             }
@@ -477,10 +477,10 @@ fn message(found: &[(PathBuf, String)]) -> String {
         }
     }
     format!(
-        "{} は秘密の置き場（Claude Code の設定の permissions.deny の {}）です。中身がコマンドの出力に出ると、\
+        "{} は秘密の保存先（Claude Code の設定の permissions.deny の {}）です。内容がコマンドの出力に出ると、\
          人の確認を経ずに会話や外へ送るコマンドに渡りうるので、Read と同じく Bash でも読み取りを拒みます。\
-         中身が要るときは、ユーザーに手で渡すよう頼んでください。鍵を使うだけのコマンド（ssh -i、ssh-add）と、\
-         置き場を作るか有無を見るだけのコマンド（mkdir、chmod、test）は止めません",
+         内容が要るときは、ユーザーに手で渡すよう依頼してください。鍵を使うだけのコマンド（ssh -i、ssh-add）と、\
+         保存先を作るか有無を見るだけのコマンド（mkdir、chmod、test）は止めません",
         paths.join("、"),
         rules.join("、")
     )

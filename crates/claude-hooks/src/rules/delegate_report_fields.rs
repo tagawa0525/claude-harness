@@ -25,7 +25,7 @@ pub struct DelegateReportFields;
 /// 報告の最初の節の名前
 const SUMMARY: &str = "親が先に読む要点";
 /// その直後に置く節の名前
-const DEFERRED: &str = "外したもの、後回しにしたもの";
+const DEFERRED: &str = "除外したもの、後回しにしたもの";
 
 /// 見出しの名前の部分（`## ` の後）が、name か、name に括弧（`（…）` か `(…)`）の限定を 1 つ続けたものか。限定の中の
 /// 括弧の入れ子は許し、限定が閉じた後に文が続く行は、その節の見出しとしない
@@ -136,7 +136,7 @@ impl Rule for DelegateReportFields {
             Some((at, title)) if is_named(title, DEFERRED) => {
                 let end = titles.get(summary + 2).map_or(lines.len(), |(e, _)| *e);
                 if lines[at + 1..end].iter().all(|l| l.trim().is_empty()) {
-                    format!("「{DEFERRED}」の節の中身が空です")
+                    format!("「{DEFERRED}」の節の内容が空です")
                 } else {
                     return Vec::new();
                 }
@@ -149,9 +149,9 @@ impl Rule for DelegateReportFields {
         };
         vec![Finding::Deny(format!(
             "/delegate の担当の報告（`## {SUMMARY}` で始まる節を持つメッセージ）で、{problem}。\n\
-             外したものと後回しにしたものが成功の報告に埋もれないよう、報告は「{SUMMARY}」の直後に「{DEFERRED}」の節を置きます（~/.claude/skills/delegate/references/working.md の手順 9）。\n\
-             判定: コードブロック（``` か ~~~ のフェンスの間）の外の、行頭の `## ` の見出しを節とし、`## {SUMMARY}` の次の節が `## {DEFERRED}`（後ろに括弧の限定を 1 つ続けてもよい）で、中身が空白だけでないことを見ます。\n\
-             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が頼んだ担当の報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
+             除外したものと後回しにしたものが成功の報告に埋もれないよう、報告は「{SUMMARY}」の直後に「{DEFERRED}」の節を置きます（~/.claude/skills/delegate/references/working.md の手順 9）。\n\
+             判定: コードブロック（``` か ~~~ のフェンスの間）の外の、行頭の `## ` の見出しを節とし、`## {SUMMARY}` の次の節が `## {DEFERRED}`（後ろに括弧の限定を 1 つ続けてもよい）で、内容が空白だけでないことを見ます。\n\
+             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から除外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が依頼した担当の報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
         ))]
     }
 }
@@ -165,7 +165,7 @@ mod tests {
 ## 親が先に読む要点
 - 完成の形を満たした
 
-## 外したもの、後回しにしたもの
+## 除外したもの、後回しにしたもの
 なし
 
 ## ブランチと worktree
@@ -198,11 +198,14 @@ mod tests {
 
     #[test]
     fn report_without_the_field_is_denied_with_the_fix() {
-        let report = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let report = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         for tool in ["SendMessage", "SubagentHandback"] {
             let findings = check(tool, &report);
             let reason = deny_reason(&findings);
-            assert!(reason.contains("外したもの、後回しにしたもの"), "{reason}");
+            assert!(
+                reason.contains("除外したもの、後回しにしたもの"),
+                "{reason}"
+            );
             assert!(reason.contains("修正方法"), "{reason}");
         }
     }
@@ -215,7 +218,7 @@ mod tests {
 ## ブランチと worktree
 - y
 
-## 外したもの、後回しにしたもの
+## 除外したもの、後回しにしたもの
 なし
 ";
         let findings = check("SendMessage", report);
@@ -225,8 +228,8 @@ mod tests {
     #[test]
     fn empty_field_is_denied() {
         let report = REPORT.replace(
-            "## 外したもの、後回しにしたもの\nなし\n",
-            "## 外したもの、後回しにしたもの\n  \n",
+            "## 除外したもの、後回しにしたもの\nなし\n",
+            "## 除外したもの、後回しにしたもの\n  \n",
         );
         let findings = check("SendMessage", &report);
         assert!(deny_reason(&findings).contains("なし"));
@@ -234,7 +237,7 @@ mod tests {
 
     #[test]
     fn empty_field_at_the_end_of_the_message_is_denied() {
-        let report = "## 親が先に読む要点\n- x\n\n## 外したもの、後回しにしたもの\n";
+        let report = "## 親が先に読む要点\n- x\n\n## 除外したもの、後回しにしたもの\n";
         assert_eq!(check("SubagentHandback", report).len(), 1);
     }
 
@@ -246,8 +249,8 @@ mod tests {
                 "## 親が先に読む要点（管理のセッション向けの要約）",
             )
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの（この PR）",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの（この PR）",
             );
         assert!(check("SendMessage", &report).is_empty());
     }
@@ -273,13 +276,13 @@ mod tests {
 
     #[test]
     fn headings_inside_a_code_block_do_not_count_as_the_next_section() {
-        let report = "## 親が先に読む要点\n- x\n\n```text\n## 外したもの、後回しにしたもの\nなし\n```\n\n## ブランチと worktree\n";
+        let report = "## 親が先に読む要点\n- x\n\n```text\n## 除外したもの、後回しにしたもの\nなし\n```\n\n## ブランチと worktree\n";
         assert_eq!(check("SendMessage", report).len(), 1);
     }
 
     #[test]
     fn field_whose_body_is_only_a_code_block_passes() {
-        let report = "## 親が先に読む要点\n- x\n\n## 外したもの、後回しにしたもの\n```text\nscripts/a.py を検査から外した\n```\n";
+        let report = "## 親が先に読む要点\n- x\n\n## 除外したもの、後回しにしたもの\n```text\nscripts/a.py を検査から除外した\n```\n";
         assert!(check("SendMessage", report).is_empty());
     }
 
@@ -299,7 +302,7 @@ mod tests {
     fn unclosed_code_block_before_the_summary_does_not_hide_the_report() {
         let report = format!(
             "```bash で実行した\n\n{}",
-            REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
         );
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
@@ -309,21 +312,21 @@ mod tests {
         let report = REPORT
             .replace("## 親が先に読む要点", "## 親が先に読む要点 (要約)")
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの (この PR)",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの (この PR)",
             );
         assert!(check("SendMessage", &report).is_empty());
         let unfielded = REPORT
             .replace("## 親が先に読む要点", "## 親が先に読む要点 (要約)")
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         assert_eq!(check("SendMessage", &unfielded).len(), 1);
     }
 
     #[test]
     fn heading_with_text_after_a_closed_qualifier_is_not_the_field() {
         let report = REPORT.replace(
-            "## 外したもの、後回しにしたもの",
-            "## 外したもの、後回しにしたもの（なし）以下は別の話",
+            "## 除外したもの、後回しにしたもの",
+            "## 除外したもの、後回しにしたもの（なし）以下は別の話",
         );
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
@@ -331,14 +334,14 @@ mod tests {
     #[test]
     fn heading_indented_by_up_to_three_spaces_counts() {
         let report = REPORT
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
             .replace("## 親が先に読む要点", "   ## 親が先に読む要点");
         assert_eq!(check("SendMessage", &report).len(), 1);
     }
 
     #[test]
     fn deny_reason_does_not_cite_an_adr_number() {
-        let report = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let report = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         let findings = check("SendMessage", &report);
         assert!(!deny_reason(&findings).contains("ADR-"));
     }
@@ -358,12 +361,12 @@ mod tests {
                 "## 親が先に読む要点（ADR-0098（案）の分）",
             )
             .replace(
-                "## 外したもの、後回しにしたもの",
-                "## 外したもの、後回しにしたもの（PR (1) の分）",
+                "## 除外したもの、後回しにしたもの",
+                "## 除外したもの、後回しにしたもの（PR (1) の分）",
             );
         assert!(check("SendMessage", &report).is_empty());
         let unfielded = REPORT
-            .replace("## 外したもの、後回しにしたもの\nなし\n\n", "")
+            .replace("## 除外したもの、後回しにしたもの\nなし\n\n", "")
             .replace(
                 "## 親が先に読む要点",
                 "## 親が先に読む要点（ADR-0098（案）の分）",
@@ -373,14 +376,14 @@ mod tests {
 
     #[test]
     fn atx_heading_variants_count() {
-        let unfielded = REPORT.replace("## 外したもの、後回しにしたもの\nなし\n\n", "");
+        let unfielded = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         for summary in ["## 親が先に読む要点 ##", "##\t親が先に読む要点"] {
             let report = unfielded.replace("## 親が先に読む要点", summary);
             assert_eq!(check("SendMessage", &report).len(), 1, "{summary}");
         }
         let closed = REPORT.replace(
-            "## 外したもの、後回しにしたもの",
-            "## 外したもの、後回しにしたもの ##",
+            "## 除外したもの、後回しにしたもの",
+            "## 除外したもの、後回しにしたもの ##",
         );
         assert!(check("SendMessage", &closed).is_empty());
     }

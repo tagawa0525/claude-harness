@@ -44,7 +44,7 @@ contract=modules/home/parts/tests/harness-contract.sh
 [[ -n "$host" ]] || die "検査する構成の名前が分かりません（HOSTNAME が空）。引数で渡してください"
 head=$(git -C "$repo" rev-parse HEAD) || die "$repo の HEAD を読めません"
 if [[ -n "$(git -C "$repo" status --porcelain)" ]]; then
-  echo "NOTE: 作業ツリーに変更があります。検査するのはコミットした版（${head:0:8}）だけです"
+  echo "NOTE: 作業ツリーに変更があります。検査するのはコミットしたバージョン（${head:0:8}）だけです"
 fi
 
 # fetch できないまま手元の origin の版と比べると、遅れたブランチを通しうるので止める
@@ -78,17 +78,17 @@ cd "$work/nixfiles" || die "一時の worktree に移れません"
 
 echo "==> nixfiles（$ref $(git rev-parse --short HEAD)）の lock のハーネスを、$repo の ${head:0:8} に向ける"
 nix flake lock --option warn-dirty false --override-input claude-harness "git+file://$repo?rev=$head" ||
-  die "lock のハーネスをこの版に向けられません（nix flake lock の失敗。上の nix の error の行が原因）"
+  die "lock のハーネスをこのバージョンに向けられません（nix flake lock の失敗。上の nix の error の行が原因）"
 # nix は、上書きする input が flake に無いと、警告だけで lock を変えずに 0 で終わる。前の lock の版を検査して OK を
 # 出さないよう、向いた先を確かめる
 locked=$(jq -r '.nodes["claude-harness"].locked.rev // ""' flake.lock) || die "nixfiles の flake.lock を読めません"
 [[ "$locked" == "$head" ]] ||
-  die "lock のハーネスがこの版に向いていません（lock は ${locked:-なし}）。nixfiles の flake の input の名前が claude-harness でなくなっていれば、このスクリプトを合わせてください"
+  die "lock のハーネスがこのバージョンに向いていません（lock は ${locked:-なし}）。nixfiles の flake の input の名前が claude-harness でなくなっていれば、このスクリプトを合わせてください"
 
 if bash "$contract" "$host" 2>&1 | tee "$work/contract.out"; then
-  echo "OK: nixfiles の検査が、${head:0:8} の版で通りました"
+  echo "OK: nixfiles の検査が、${head:0:8} のバージョンで通りました"
 elif grep -q '^✗' "$work/contract.out"; then
-  echo "FAILED: nixfiles の検査が、${head:0:8} の版で落ちました（✗ の行が原因）。ハーネスが約束を変えたなら nixfiles を合わせる PR を先に出し（確かめるのは NIXFILES_REF）、検査の前提が古ければ検査を直します" >&2
+  echo "FAILED: nixfiles の検査が、${head:0:8} のバージョンで落ちました（✗ の行が原因）。ハーネスが約束を変えたなら nixfiles を合わせる PR を先に出し（確かめるのは NIXFILES_REF）、検査の前提が古ければ検査を直します" >&2
   exit 1
 else
   die "nixfiles の検査を最後まで実行できませんでした（✗ の行が無い。構成 nixosConfigurations.$host を評価できないか、ビルドの失敗。上の nix の error の行が原因）"

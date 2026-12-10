@@ -61,7 +61,7 @@ impl Overridden<'_> {
                     "（specs は違う）"
                 };
                 format!(
-                    "SAME: {head}同じ pattern のリポジトリの辞書の {} 番目の規則{specs}が外す",
+                    "SAME: {head}同じ pattern のリポジトリの辞書の {} 番目の規則{specs}が除外する",
                     same.position
                 )
             }
@@ -76,7 +76,7 @@ impl Overridden<'_> {
                         )
                     })
                     .collect();
-                format!("REPLACED: {head}{}が外す", by.join("、"))
+                format!("REPLACED: {head}{}が除外する", by.join("、"))
             }
         }
     }

@@ -37,7 +37,7 @@ pub fn body(source: &Path, workdir: &Path, words: &Words) -> Result<String, Stop
     let common_copy = workdir.join(crate::run::COMMON_COPY);
     let dictionaries = match words.dictionaries.as_slice() {
         [only] if *only == common_copy => format!(
-            "ja-terms の共通の辞書（run が読んだ中身を {} にコピーしたもの）",
+            "ja-terms の共通の辞書（run が読んだ内容を {} にコピーしたもの）",
             only.display()
         ),
         _ => shown(&words.dictionaries),

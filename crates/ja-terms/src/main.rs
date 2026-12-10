@@ -130,7 +130,7 @@ fn overrides() -> Result<u8, Failure> {
         .map(|repo| overridden(repo, &common).iter().map(|o| o.line()).collect())
         .unwrap_or_default();
     let mut out = format!(
-        "{repo_line}\nCOMMON: {}（{} 規則。うち {} 規則を、同じ expected のリポジトリの規則が外す）\n",
+        "{repo_line}\nCOMMON: {}（{} 規則。うち {} 規則を、同じ expected のリポジトリの規則が除外する）\n",
         path.display(),
         common.len(),
         lines.len()

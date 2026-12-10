@@ -395,13 +395,13 @@ fn scan_secrets() -> i32 {
                 println!("- {leak}");
             }
             println!(
-                "   対処: git restore --staged <file> で外し、必要なら .gitignore に足してください。push 済みの値はローテーションしてください"
+                "   対処: git restore --staged <file> でコミット対象から除外し、必要なら .gitignore に追加してください。push 済みの値はローテーションしてください"
             );
             println!(
                 "   誤検出なら、その行に gitleaks:allow を書いてください（.gitleaksignore / .gitleaks.toml でも可）"
             );
             println!(
-                "   どうしても外すときは、理由を値にして ALLOW_SECRET_COMMIT=<理由> を付けてください（理由はそのまま記録に残ります）。機械で判定できる理由なら hook の不足なので、issue に書いてください"
+                "   どうしても拒否を解除するときは、理由を値にして ALLOW_SECRET_COMMIT=<理由> を付けてください（理由はそのまま記録に残ります）。機械で判定できる理由なら hook の不足なので、issue に書いてください"
             );
             reason_required();
             1
@@ -684,7 +684,7 @@ fn report_unclean(dir: &Path, modified: &[String], untracked: &[String]) {
     }
     if !unignored.is_empty() {
         println!(
-            "   次のファイルは、マージするブランチが .gitignore から外した生成物（HEAD の .gitignore では無視されていた。ブランチが生成する処理を消したか置き換えたなど）:"
+            "   次のファイルは、マージするブランチが .gitignore から取り除いた生成物（HEAD の .gitignore では無視されていた。ブランチが生成する処理を消したか置き換えたなど）:"
         );
         for f in &unignored {
             println!("     {f}");
@@ -694,18 +694,18 @@ fn report_unclean(dir: &Path, modified: &[String], untracked: &[String]) {
             println!("     {f}");
         }
         println!(
-            "   修正方法: git merge --abort で取り消す。上の生成物は、DVC のキャッシュなどに記録された版と中身が同じで戻せるなら作業ツリーから消す。記録された版と中身が違うか、記録が無ければ、消すと戻せないので、何の出力でなぜ違うかの原因を調べてから消すか移すかを決める（残して無視し続けるなら、マージするブランチの .gitignore に行を戻す）。ほかの変更はコミットして（不要なファイルは消して）から、もう一度マージしてください"
+            "   修正方法: git merge --abort で取り消す。上の生成物は、DVC のキャッシュなどに記録されたバージョンと内容が同じで戻せるなら作業ツリーから消す。記録されたバージョンと内容が違うか、記録が無ければ、消すと戻せないので、何の出力でなぜ違うかの原因を調べてから消すか移すかを決める（残して無視し続けるなら、マージするブランチの .gitignore に行を戻す）。ほかの変更はコミットして（不要なファイルは消して）から、もう一度マージしてください"
         );
         return;
     }
     if ignore_unreadable && !untracked.is_empty() {
         println!(
-            "   マージで変わる .gitignore を読めなかった（理由は上のエラー）。上の一覧には、マージするブランチが .gitignore から外した生成物が混ざりうる"
+            "   マージで変わる .gitignore を読めなかった（理由は上のエラー）。上の一覧には、マージするブランチが .gitignore から取り除いた生成物が混ざりうる"
         );
     }
     if mark_failed {
         println!(
-            "   マージで次の .gitignore が変わるが、HEAD の .gitignore で無視されていたファイルの判定に失敗した（理由は上のエラー）。上の一覧には、マージするブランチが .gitignore から外した生成物が混ざりうる:"
+            "   マージで次の .gitignore が変わるが、HEAD の .gitignore で無視されていたファイルの判定に失敗した（理由は上のエラー）。上の一覧には、マージするブランチが .gitignore から取り除いた生成物が混ざりうる:"
         );
         for f in &ignore_changed {
             println!("     {f}");
