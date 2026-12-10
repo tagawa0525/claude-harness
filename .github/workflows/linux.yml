@@ -1,6 +1,6 @@
 # Linux で Rust の crate のテスト（cargo-test）と、claude/tests の sh のテスト（sh-test）を流す。cfg(unix) のテスト（tests/git_spawn.rs の偽の squeue など）は Windows の CI で
 # 流れず、nix flake check は重くて PR の前に飛ばしやすいので、PR の上では nix を使わないテストを流す（#180）。
-# windows.yml と同じ形で、crate ごとの matrix にする
+# windows.yml と同じ形で、crate ごとの matrix にする。setup は NixOS でない Linux の入れ方（scripts/install.sh）を流して確かめる
 name: linux
 
 on:
@@ -42,3 +42,95 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: bash claude/tests/${{ matrix.suite }}.sh
+
+  # NixOS でない Linux の入れ方（docs/install-with-cargo.md の scripts/install.sh）を流し、登録した PreToolUse hook が
+  # main への git commit を止め、feature branch の git commit を gitleaks に通して許すことを確かめる（ADR-0114 の確認）
+  setup:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      # SHA256 はリリースの gitleaks_8.30.1_checksums.txt の値（2026-12-11 に取得）
+      - run: |
+          set -euo pipefail
+          tgz=$RUNNER_TEMP/gitleaks.tar.gz
+          curl -fsSL -o "$tgz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$tgz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >>"$GITHUB_PATH"
+      # home-manager の管理する機械（~/.claude/bin/claude-hooks が /nix/store の下への link）では、何も変えずに止まる。
+      # 偽の HOME の link の先は無くてよい（スクリプトは link の先のパスだけを見る）
+      - name: Stop on a machine home-manager manages
+        run: |
+          set -euo pipefail
+          home=$(mktemp -d)
+          mkdir -p "$home/.claude/bin"
+          ln -s /nix/store/0000000000000000000000000000000-claude-hooks/bin/claude-hooks "$home/.claude/bin/claude-hooks"
+          before=$(find "$home" | sort)
+          if out=$(HOME="$home" bash scripts/install.sh 2>&1); then
+            echo "home-manager の管理する HOME で、スクリプトが通りました"
+            exit 1
+          fi
+          echo "$out"
+          grep -qF homeManagerModules <<<"$out"
+          test "$(find "$home" | sort)" = "$before"
+      - name: Follow docs/install-with-cargo.md
+        run: bash scripts/install.sh
+      - name: Check the paths the scripts and messages use
+        run: |
+          set -euo pipefail
+          rc=0
+          "$HOME/.claude/bin/claude-hooks" local-review-covers || rc=$?
+          test "$rc" -eq 2
+          # スキルと修正方法の文が名前で呼ぶコマンドは、scripts/install.sh が ~/.bashrc で PATH に追加する ~/.claude/bin のもの
+          for name in claude-setup commit-refs ja-terms design-records history-rewrite; do
+            found=$(bash -c 'source ~/.bashrc && command -v "$1"' _ "$name")
+            test "$found" -ef "$HOME/.claude/bin/$name"
+          done
+      - name: Check the registered hook
+        run: |
+          set -euo pipefail
+          command -v gitleaks
+          hook=$(jq -r '.hooks.PreToolUse[].hooks[] | select(.args == ["pre-tool-use"]) | .command' ~/.claude/settings.json)
+          test "$hook" = "$HOME/.claude/bin/claude-hooks"
+          repo=$(mktemp -d)
+          export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.com GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.com
+          git -C "$repo" init -q -b main
+          # スクリプトはグローバルの git hook も置く。ローカルの core.hooksPath で外し、git hook の無いリポジトリとして流す
+          git -C "$repo" config core.hooksPath .git/hooks
+          git -C "$repo" commit -q --allow-empty -m "chore: start"
+          run() {
+            jq -n --arg c "$1" --arg d "$repo" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$hook" pre-tool-use
+          }
+          expect_deny() {
+            local out
+            out=$(run 'git commit -m "feat: add a"')
+            echo "$out"
+            [ "$(jq -r '.hookSpecificOutput.permissionDecision // empty' <<<"$out")" = deny ]
+            jq -r '.hookSpecificOutput.permissionDecisionReason' <<<"$out" | grep -qF "$1"
+          }
+          expect_deny 'main / master ブランチへの直接コミット'
+          git -C "$repo" switch -q -c feat/a
+          echo a >"$repo/a"
+          git -C "$repo" add a
+          out=$(run 'git commit -m "feat: add a"')
+          echo "$out"
+          [ -z "$out" ]
+          # gitleaks が実際に調べていることを、トークンらしき値で確かめる（値はその場で作り、ファイルに残さない）
+          echo "token = \"ghp_$(openssl rand -hex 18)\"" >"$repo/b"
+          git -C "$repo" add b
+          expect_deny '機密情報らしき内容'
+      # 2 回目（更新）も通り、退けたバイナリを残さない
+      - name: Update
+        run: |
+          set -euo pipefail
+          bash scripts/install.sh
+          left=$(find ~/.claude/bin -name '*.old-*')
+          if [ -n "$left" ]; then
+            echo "退けたバイナリが残っています:"
+            echo "$left"
+            exit 1
+          fi
