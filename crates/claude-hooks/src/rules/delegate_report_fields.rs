@@ -197,6 +197,16 @@ mod tests {
     }
 
     #[test]
+    fn report_with_the_former_field_name_passes() {
+        let report = REPORT.replace(
+            "## 除外したもの、後回しにしたもの",
+            "## 外したもの、後回しにしたもの",
+        );
+        assert!(check("SendMessage", &report).is_empty());
+        assert!(check("SubagentHandback", &report).is_empty());
+    }
+
+    #[test]
     fn report_without_the_field_is_denied_with_the_fix() {
         let report = REPORT.replace("## 除外したもの、後回しにしたもの\nなし\n\n", "");
         for tool in ["SendMessage", "SubagentHandback"] {
