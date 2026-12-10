@@ -905,6 +905,8 @@ fn without_arguments_pulls_the_remembered_site_clone_too() {
     home.git(&site, &["add", "."]);
     home.git(&site, &["commit", "-qm", "v1"]);
     home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    // 空の origin から clone したので origin/HEAD が無い。中身のある origin の clone と同じ状態にする
+    home.git(&site, &["remote", "set-head", "origin", "-a"]);
     let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
     assert!(out.status.success(), "{}", stderr(&out));
     let other = home.0.join("site-other");
@@ -983,6 +985,8 @@ fn site_clone(home: &Home) -> PathBuf {
     home.git(&site, &["add", "."]);
     home.git(&site, &["commit", "-qm", "v1"]);
     home.git(&site, &["push", "-q", "origin", "HEAD"]);
+    // 空の origin から clone したので origin/HEAD が無い。中身のある origin の clone と同じ状態にする
+    home.git(&site, &["remote", "set-head", "origin", "-a"]);
     let out = home.sync_args(&["--site".as_ref(), site.as_os_str()]);
     assert!(out.status.success(), "{}", stderr(&out));
     site
