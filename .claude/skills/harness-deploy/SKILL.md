@@ -46,11 +46,12 @@ description: claude-harness の PR をマージした後の配備。post-merge-c
      claude-sync も実行しない。マージした変更が `claude/` だけでも、そのスキルが lock にまだ入っていない hook の変更と対に
      なっている（hook が照合する文字列を変えた前の PR の続き）ときは、先に入れると新しいスキルを前の hook が拒否するので、
      rebuild が通るまで claude-sync を実行しない
-   - 層の記録が無かったなら、rebuild の後（`--site` を知る claude-setup が入った後）で、層の clone を書きかけの無い main に
+   - 層の記録が無かったなら、rebuild が通った後（`--site` を知る claude-setup が入り、lock が main に進んだ後）で、層の clone を書きかけの無い main に
      してから `claude-sync --site ~/nix/claude-harness-home` で記録する（`--site` の回は作業ツリーを配布し、記録した後の同期は
      origin/HEAD の指すブランチを配布する）。層の許可を settings.json に入れるため、今の home-manager の generation の
      activation を `~/.local/state/home-manager/gcroots/current-home/activate` で実行し直す（sudo は要らない。rebuild を
-     もう 1 度実行しても、構成が同じなので activation は走らない）。共通に同じ名前の
+     もう 1 度実行しても、構成が同じなので activation は走らない）。activation は lock のバージョンの共通のハーネスを同期し直すので、
+     rebuild が止まって claude-sync だけを先に実行した間は実行しない（先に入れた main のバージョンが lock のバージョンに戻る）。共通に同じ名前の
      スキルが残っている間（層に移す PR を配備する前）に記録すると、同期が重なりで止まる
 3. 確かめる
 
