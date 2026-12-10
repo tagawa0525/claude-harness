@@ -277,7 +277,12 @@ fn site_dir(to: &Path, site: &Site) -> Result<Option<PathBuf>, Stop> {
                 .unwrap_or_else(|| dir.clone());
             if dir.starts_with("/nix/store") || resolved.starts_with("/nix/store") {
                 return Err(stop(&[
-                    format!("❌ nix store の層は記録しません: {}", dir.display()),
+                    // リンクなら、止めた理由が分かるようリンクの先も示す
+                    format!(
+                        "❌ nix store の層は記録しません: {}（{}）",
+                        dir.display(),
+                        resolved.display()
+                    ),
                     "   層の clone を claude-setup sync --site <clone> で 1 度記録し、activation には --site を渡しません".to_string(),
                 ]));
             }
