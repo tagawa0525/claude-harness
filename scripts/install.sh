@@ -88,6 +88,14 @@ done
 hook=~/.claude/bin/claude-hooks$ext
 if [ -n "$windows" ]; then
   hook=$(cygpath -w "$hook")
+else
+  # git hook の gitleaks は、claude-hooks の隣で探す（hook を起動する git の PATH に頼らない。Windows は PATH の前に
+  # claude-hooks のディレクトリを探すので、名前で起動して見つかる）
+  if gitleaks=$(command -v gitleaks); then
+    ln -sfn "$gitleaks" ~/.claude/bin/gitleaks
+  else
+    echo "gitleaks が PATH にありません。入れてからもう一度流してください。無いと git hook がすべてのコミットを止めます（docs/install-with-cargo.md）" >&2
+  fi
 fi
 ~/.claude/bin/claude-setup sync "$repo"
 ~/.claude/bin/claude-setup settings --static claude-settings.json --pre-tool-use "$hook" --stop "$hook" --user-prompt-submit "$hook"
