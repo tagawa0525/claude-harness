@@ -1,5 +1,5 @@
 #!/bin/sh
-# kept-sentences.sh — 規則の文書を縮めたとき、今の版の文のうち元の版に無いものを出す。中身は
+# kept-sentences.sh — 規則の文書を縮めたとき、今のバージョンの文のうち元のバージョンに無いものを出す。内容は
 # claude-hooks script kept-sentences（Rust にして Windows でも Python なしで動かす）
 #
 # Usage: kept-sentences.sh --old <元のバージョン>... --new <今のバージョン>...

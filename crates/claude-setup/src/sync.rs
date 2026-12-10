@@ -309,7 +309,7 @@ fn pull(repo: &Path) -> Result<(), Stop> {
                 "❌ {shown} は {default} でなく {branch} にあります。古い内容を同期しないよう、ここで止めます"
             ),
             format!(
-                "   別のセッションがこのブランチで作業中かもしれないので、ここで switch しません（切り替えると、その作業中の作業ツリーを黙って切り替えます）。最新を入れるなら、作業の終わりを待つか、{default} を別の worktree で開いて、そのパスで claude-sync（Windows では claude-setup sync）を実行します"
+                "   別のセッションがこのブランチで作業中かもしれないので、ここで switch しません（切り替えると、そのセッションの作業中のブランチを黙って入れ替えます）。最新を入れるなら、作業の終わりを待つか、{default} を別の worktree で開いて、そのパスで claude-sync（Windows では claude-setup sync）を実行します"
             ),
             as_is,
         ]));

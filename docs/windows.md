@@ -7,7 +7,7 @@ description: ネイティブの Windows（WSL を使わない）で、cargo inst
 # Windows で使う
 
 ネイティブの Windows（WSL を使わない）では、Nix の代わりに `cargo install` と `claude-setup` で入れる（ADR-0084）。
-今入るのは、`~/.claude` の中身（CLAUDE.md、スキル、スクリプト）、settings.json の静的な設定、PreToolUse hook、
+今入るのは、`~/.claude` の内容（CLAUDE.md、スキル、スクリプト）、settings.json の静的な設定、PreToolUse hook、
 現在時刻と既定ブランチの進みを出す UserPromptSubmit hook、自動メモリを退避する Stop の hook、グローバルの git hook（pre-commit、pre-merge-commit、
 commit-msg、post-rewrite。`~/.config/git/hooks` に置き、グローバルの `core.hooksPath` を向ける）、改行を LF にそろえる
 グローバルの git の attributes（`config/git/attributes` を `~/.config/git/attributes` に置く。ADR-0105）。グローバルの
@@ -25,7 +25,7 @@ winget install Microsoft.VisualStudio.2022.BuildTools \
 ```
 
 PreToolUse hook は、git の hook の無いリポジトリの `git commit` を gitleaks で調べ、gitleaks が無いとすべての `git commit` を
-止める。スキルと hook が呼ぶ sh のスクリプトは jq を使わない（前の手順で入れた jq は、残しても外してもよい）。
+止める。スキルと hook が呼ぶ sh のスクリプトは jq を使わない（前の手順で入れた jq は、残しても削除してもよい）。
 Windows でハーネスのテストの sh（`crates/claude-hooks/tests/*.sh` など）を流すときだけ jq が要る。
 
 前から Git for Windows を入れている機械では、バージョンを上げる（`winget upgrade Git.Git`）。`commit-refs` の履歴の書き換え
@@ -61,8 +61,8 @@ SKIP になる）。設定を持たないリポジトリで効くグローバル
 置き、`ja-terms` はそこを読む（ADR-0097。ビルドに埋めない）。スクリプトが `claude-setup sync` を流す前は、`ja-terms` が辞書が無い
 として検査を止め、コミットが通らない。辞書の規則だけが変わったときは、clone を更新して `claude-setup sync` を流せば効く。
 
-スクリプトは、Git Bash の `~/.bashrc` で `~/.claude/bin` を PATH の先頭に足す（Claude Code の Bash ツールも `~/.bashrc` を
-読む）。足したときはそう知らせるので、Git Bash を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
+スクリプトは、Git Bash の `~/.bashrc` で `~/.claude/bin` を PATH の先頭に追加する（Claude Code の Bash ツールも `~/.bashrc` を
+読む）。追加したときはそう表示するので、Git Bash を開き直す。スキルと hook の修正方法の文は `claude-setup` と `commit-refs` を
 名前で呼ぶ。前の手順で `~/.cargo/bin` に入れていたら、古いバージョンが残らないよう削除する（スクリプトはしない）:
 
 ```bash
@@ -78,7 +78,7 @@ git の ref `refs/memory-backup` にコミットする。`~/.claude` が git の
 や会話の記録が入りうる。上の階層のリポジトリの下に作るかは、そのリポジトリとの兼ね合いで決める。ADR-0076）。退避は
 `git add -f` でメモリだけを入れるので、何も追跡しないリポジトリでも動く（コミットには git の `user.name` と `user.email`
 が要る）。スクリプトは、`~/.claude` がリポジトリでなければ `.gitignore` と一緒に作り（既にある `.gitignore` は上書きしない）、
-上の階層のリポジトリの下にあれば作らずに知らせる。`.gitignore` は、同期した CLAUDE.md、スキル、スクリプトと自動メモリだけを
+上の階層のリポジトリの下にあれば作らずに通知する。`.gitignore` は、同期した CLAUDE.md、スキル、スクリプトと自動メモリだけを
 除外の対象から取り除く。すべてを除外（`/*`）すると、Claude Code の Grep（ripgrep）が `.gitignore` に従って、`~/.claude` の中の
 スキルも自動メモリも見つけなくなる（実機の Windows で確かめた）。`.credentials.json`、会話の記録、`bin` は除外のまま残る。
 退避の後に、最後の応答が英語で書かれていれば、日本語で書き直すよう応答を続けさせる（ADR-0108）。
