@@ -33,7 +33,7 @@ description: claude-harness を新しい機械に入れるとき、入れた機�
 ## 入れた後の確認
 
 ```bash
-ls ~/.claude/bin                                    # claude-hooks と ja-terms（Windows は claude-setup などの 6 つ）
+ls ~/.claude/bin                                    # claude-hooks と ja-terms（Windows と NixOS でない Linux は claude-setup などの 6 つ）
 ls ~/.claude/CLAUDE.md ~/.claude/skills ~/.claude/scripts
 cat ~/.claude/.claude-sync-site                     # 記録した環境の層
 ls ~/.config/ja-terms/prh.yml ~/.config/markdownlint/config
