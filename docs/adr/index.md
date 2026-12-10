@@ -95,6 +95,6 @@
 * [ADR-0108: Stop の hook（claude-hooks stop）で、最後の応答が日本語で書かれていなければ終了コード 2 で応答を続けさせ、日本語で書き直させる](0108-send-back-english-responses-from-stop-hook.md) - claude-hooks stop が、自動メモリの退避の後に、hook の入力の last_assistant_message を数え、英語の語が 15 以上で日本語の文字が 20 未満なら、日本語で書き直す理由を出して終了コード 2 で応答を続けさせる。Stop の登録は今の 1 件のまま変えない
 * [ADR-0109: 読み取りはどのパスでも確認なしにし、秘密の置き場だけ deny で拒む](0109-allow-read-everywhere-deny-secrets.md) - 静的な設定（claude-settings.json）の permissions.allow に範囲を付けない Read を置き、Read、Grep、Glob をどのパスでも確認なしにする。分かっている秘密の置き場（SSH、AWS、gh、GnuPG、sops の age 鍵と復号した秘密、git と netrc の資格情報、Claude の資格情報、.env）の Read は deny で拒む
 * [ADR-0110: 秘密の置き場の Bash での読み取りを、設定の Read の deny を一覧として hook で照らして拒む](0110-deny-secret-reads-in-bash-from-settings.md) - claude-hooks の PreToolUse のルール block-secret-read が、設定の permissions.deny の Read の規則（~/ か // で始まるもの）を秘密の置き場の一覧として実行時に読み、Bash のコマンドの引数と入力のリダイレクトのパスを照らして拒む。一覧は静的な deny だけに持つ。照らすのはモデルが普通に書く形だけで、置き場の名前を書くだけで中身を出さないコマンドは通す
-* [ADR-0111: 環境に固有の文と値を、共通のハーネスの上に claude-setup sync が重ねる環境の層に置く](0111-layer-site-specific-parts-over-common-harness.md)
-* [ADR-0112: 環境に固有の値を、環境の層が持つ 1 つの設定ファイルから claude-hooks が読む](0112-read-site-values-from-one-config-file.md)
+* [ADR-0111: 環境に固有の文と値を、共通のハーネスの上に claude-setup sync が重ねる環境の層に置く](0111-layer-site-specific-parts-over-common-harness.md) - 環境に固有の文と値を、共通のハーネスの上に claude-setup sync が重ねる環境の層に置く
+* [ADR-0112: 環境に固有の値を、環境の層が持つ 1 つの設定ファイルから claude-hooks が読む](0112-read-site-values-from-one-config-file.md) - 環境に固有の値を、環境の層が持つ 1 つの設定ファイルから claude-hooks が読む
 * [ADR-0113: GitHub Enterprise のホストを、gh の GH\_HOST でなくハーネスの変数 CLAUDE\_HOOKS\_GITHUB\_HOSTS で受ける](0113-list-github-enterprise-hosts-in-harness-variable.md) - GitHub Enterprise のホストを、gh の GH_HOST でなくハーネスの変数 CLAUDE_HOOKS_GITHUB_HOSTS で受ける

@@ -518,7 +518,7 @@ fn without_a_recorded_site_only_the_static_settings_apply() {
 
 #[test]
 fn a_site_setting_other_than_allow_and_env_stops() {
-    // 層が共通の設定を黙って置き換えないよう、重ね方を決めた鍵だけを受ける
+    // 層が共通の設定を黙って置き換えないよう、重ね方を決めたキーだけを受ける
     let home = Home::new();
     record_site(&home, &json!({"permissions": {"deny": ["Read"]}}));
     let out = home.run(&json!({"permissions": {"allow": ["Read"]}}), &[]);
