@@ -18,20 +18,28 @@ impl Hosts {
         Hosts::with(&std::env::var(HOSTS_VAR).unwrap_or_default())
     }
 
-    /// github.com と、listed（カンマか空白で区切ったホスト）
+    /// github.com と、listed（カンマか空白で区切ったホスト）。URL の形（`https://ghe.corp/`）で書いたものもホストとして
+    /// 読み、ポートは除く（リモートの URL のホスト（[`host_and_path`]）はポートを除くので、どちらとも比べられるように）
     pub fn with(listed: &str) -> Hosts {
         let mut hosts = vec![DEFAULT_HOST.to_string()];
         hosts.extend(
             listed
                 .split(|c: char| c == ',' || c.is_whitespace())
-                .filter(|h| !h.is_empty())
-                .map(str::to_ascii_lowercase),
+                .map(|h| {
+                    let h = h
+                        .strip_prefix("https://")
+                        .or_else(|| h.strip_prefix("http://"))
+                        .unwrap_or(h);
+                    without_port(h.trim_end_matches('/')).to_ascii_lowercase()
+                })
+                .filter(|h| !h.is_empty()),
         );
         Hosts(hosts)
     }
 
-    /// host が GitHub のホストか（大文字と小文字は区別しない）
+    /// host が GitHub のホストか（大文字と小文字は区別せず、ポートは除いて比べる）
     pub fn is_host(&self, host: &str) -> bool {
+        let host = without_port(host);
         self.0.iter().any(|h| h.eq_ignore_ascii_case(host))
     }
 
@@ -52,6 +60,10 @@ impl Hosts {
                 })
             })
     }
+}
+
+fn without_port(host: &str) -> &str {
+    host.split_once(':').map_or(host, |(h, _)| h)
 }
 
 /// 文字列が GitHub のリモートを含むか（[`Hosts::from_env`] の [`Hosts::mentions`]）

@@ -79,7 +79,7 @@ pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
     )
 }
 
-/// リモートのいずれかが GitHub（github.com か GH_HOST のホスト。[`crate::github`]）を指すか（PR フローの適用対象か）
+/// リモートのいずれかが GitHub（github.com か CLAUDE_HOOKS_GITHUB_HOSTS のホスト。[`crate::github`]）を指すか（PR フローの適用対象か）
 pub fn has_github_remote(dir: &Path) -> bool {
     git(dir, &["remote", "-v"]).is_some_and(|s| crate::github::mentions(&s))
 }

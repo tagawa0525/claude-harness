@@ -332,6 +332,19 @@ fn repo_host(r: &str) -> Option<String> {
     }
 }
 
+/// PR のホストが GitHub のホストの一覧に無ければ、止める理由。pre-merge-check はそのホストに問い合わせて検査できるが、
+/// 止めた後に案内する PR のスクリプト（record-local-review.sh など）は一覧に無いホストの URL を受けず、抜けられない
+fn unlisted_host_reason(host: Option<&str>, hosts: &crate::github::Hosts) -> Option<String> {
+    let host = host.filter(|h| !hosts.is_host(h))?;
+    Some(format!(
+        "PR のホスト {host} が、GitHub のホストの一覧（環境変数 {}）にありません。PR のスクリプト（request-rereview.sh、\
+         record-local-review.sh など）がこのホストの URL を受けないので、{} に {host} を足してから（ADR-0113。\
+         README の「GitHub Enterprise で使う」）、もう一度実行してください",
+        crate::github::HOSTS_VAR,
+        crate::github::HOSTS_VAR
+    ))
+}
+
 /// ファイルの内容を `ref` 時点で読む contents API の endpoint
 fn contents_endpoint(owner: &str, name: &str, path: &str, git_ref: &str) -> String {
     // 区切りの / は残し、# ? 空白などをフラグメントや query と読まれないようにする
@@ -849,14 +862,26 @@ impl Rule for PreMergeCheck {
                 .and_then(|u| pr_url::parse_resolved(u).ok());
             let url_repo = url_pr.as_ref().map(|pr| pr.repo.clone());
             // API の呼び先のホスト。gh api は cwd のリポジトリのホストでなく GH_HOST（無ければ gh の既定のホスト）に
-            // つなぐので、gh が解いた PR の url のホスト（一覧を問わない）か -R のホストを渡す。どちらも読めなければ
-            // None で、GH_HOST を触らず gh の既定に任せる（GitHub Enterprise だけにログインした機械ではそのホスト）
+            // つなぐので、gh が解いた PR の url のホスト（一覧を問わない）、-R のホスト、cwd のリポジトリの url の
+            // ホストの順に取って渡す。どれも読めなければ None で、GH_HOST を触らず gh の既定に任せる
             let host: Option<String> = url_pr
                 .map(|pr| pr.host)
-                .or_else(|| repo.as_deref().and_then(repo_host));
+                .or_else(|| repo.as_deref().and_then(repo_host))
+                .or_else(|| {
+                    gh::gh(&dir, &["repo", "view", "--json", "url", "--jq", ".url"])
+                        .ok()
+                        .and_then(|u| {
+                            crate::github::host_and_path(u.trim())
+                                .map(|(h, _)| h.to_ascii_lowercase())
+                        })
+                });
             let host = host.as_deref();
-            // 案内の URL のホスト
+            // 案内の URL のホスト。owner と name を cwd の gh repo view で読めたなら url も読めるので、ホストが分からない
+            // のは gh repo view も失敗したとき（owner と name も空で、案内に URL を書かない）
             let url_host = host.unwrap_or(crate::github::DEFAULT_HOST);
+            if let Some(reason) = unlisted_host_reason(host, &crate::github::Hosts::from_env()) {
+                reasons.push(reason);
+            }
             let (owner, name) = match url_repo.as_deref().or(repo.as_deref()) {
                 Some(r) => {
                     let (o, n) = split_repo(r);
