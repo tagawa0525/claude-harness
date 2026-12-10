@@ -4,7 +4,6 @@ description: セッションの引き継ぎ。/clear やセッションの終わ
 allowed-tools:
   - Bash(~/.claude/skills/handoff/scripts/resume-state.sh)
   - Bash(~/.claude/scripts/git-info.sh)
-  - Bash(~/.claude/scripts/slurm-queue.sh)
   - Bash(~/.claude/skills/retro/scripts/memory-index.sh:*)
   - Bash(gh issue *)
   - Bash(gh pr comment *)
