@@ -19,7 +19,7 @@ rustPlatform.buildRustPackage {
   # tests/sync.rs は一時の clone（bare の origin を含む）で git を実行する
   nativeCheckInputs = [ git ];
   # sync は記録した環境の層の clone から git で書き出す（ADR-0111）。home-manager の activation の PATH に git が
-  # あるとは限らないので、git を PATH の後ろに足して包む（後ろにするのは、ユーザーの git と、その git だけが見つける
+  # あるとは限らないので、git を PATH の後ろに追加して包む（後ろにするのは、ユーザーの git と、その git だけが見つける
   # 資格情報の helper を先に使うため）
   nativeBuildInputs = [ makeWrapper ];
   postInstall = ''
