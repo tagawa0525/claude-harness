@@ -622,3 +622,13 @@ fn a_site_env_value_that_is_not_a_string_stops() {
     assert!(err.contains("env.MAX_JOBS"), "{err}");
     assert!(err.contains("文字列"), "{err}");
 }
+
+#[test]
+fn a_site_env_value_of_the_wrong_type_is_reported_before_comparing_with_the_common_value() {
+    let home = Home::new();
+    record_site(&home, &json!({"env": {"MAX_JOBS": 4}}));
+    let out = home.run(&json!({"env": {"MAX_JOBS": "4"}}), &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("文字列"), "{err}");
+}
