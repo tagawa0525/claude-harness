@@ -1360,6 +1360,16 @@ mod tests {
     }
 
     #[test]
+    fn repo_host_is_the_host_of_r_without_its_port() {
+        assert_eq!(
+            repo_host("https://ghe.corp:8443/octo/repo").as_deref(),
+            Some("ghe.corp")
+        );
+        assert_eq!(repo_host("GHE.corp/octo/repo").as_deref(), Some("ghe.corp"));
+        assert_eq!(repo_host("octo/repo"), None);
+    }
+
+    #[test]
     fn split_repo_reads_owner_repo_host_and_url_forms() {
         use super::split_repo;
         assert_eq!(split_repo("octo/repo"), ("octo", "repo"));
