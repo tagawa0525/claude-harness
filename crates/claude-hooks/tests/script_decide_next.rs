@@ -1,5 +1,5 @@
 //! `claude-hooks script decide-next <PR の URL>` が、PR のレビューの状態から次の一手（VERDICT）を 1 つに決めることを
-//! 確かめる（ADR-0087。`~/.claude/skills/gh-pr-review/scripts/decide-next.sh` が呼ぶ）。判定の表の場合分け（周回の
+//! 確かめる（ADR-0087。`~/.claude/skills/gh-pr-review/scripts/decide-next.sh` が呼ぶ）。判定の表の場合分け（ラウンドの
 //! 数え方、文書だけの PR、レビューの失敗、重大度、ローカルレビューの記録）は、sh から呼ぶ
 //! `claude/tests/scripts/gh-pr-review.sh` が確かめる。記録の判定は `claude-hooks local-review-covers` を呼ぶ
 //! （CLAUDE_HOOKS_BIN があればそれ、無ければ自分。sh のテストが偽物に差し替える）
@@ -185,7 +185,7 @@ fn local_reviewed_with_copilot_findings_notes_the_ledger() {
 
 #[test]
 fn local_reviewed_before_the_requested_review_arrives_notes_the_ledger_of_the_earlier_review() {
-    // 要求（02:00）の後のレビューは未着（RESPONSE: none）でも、前の周（01:00）の指摘は台帳に載っているはず
+    // 要求（02:00）の後のレビューは未着（RESPONSE: none）でも、前のラウンド（01:00）の指摘は台帳に載っているはず
     let review = Review {
         body: "### 🟡 Changes recommended",
         inline: "101\n",

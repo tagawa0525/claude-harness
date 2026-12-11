@@ -1,8 +1,8 @@
 //! `decide-next.sh <PR の URL>`: レビューへの対応の後に、次に取る一手を 1 つに決める（/gh-pr-review の Step 6）。
 //!
 //! 出力（テキスト）:
-//! - `ROUND: <n>`: 周回の数（情報。上限は無い）。Copilot へのレビューの要求の件数（PR を作ったときの自動の要求を含む）と
-//!   Copilot のレビューの件数の多い方（要求のイベントを伴わずにレビューが付くリポジトリでも周回を見失わない）。
+//! - `ROUND: <n>`: ラウンドの数（情報。上限は無い）。Copilot へのレビューの要求の件数（PR を作ったときの自動の要求を含む）と
+//!   Copilot のレビューの件数の多い方（要求のイベントを伴わずにレビューが付くリポジトリでもラウンドを見失わない）。
 //!   reset-rounds の印があれば、最後の印より後の要求の件数
 //! - `RESPONSE: review | none`: 直近の要求より後に提出された Copilot のレビューがあるか（要求が無ければ最初のレビューを
 //!   対象にする）
@@ -20,7 +20,7 @@
 //! - Suppressed comments か Previously missed があれば、`--- suppressed ---` / `--- previously missed ---` の後に本文
 //!
 //! 「対応する」「push する」「要求する」を 1 つの判定に潰すと、どの段階にいるかがモデルの記憶頼りになり、要求を忘れる。
-//! 段階ごとに VERDICT を分け、次の一手を 1 つに決める。Copilot の PR のコメントはレビューではないので、応答にも周回にも
+//! 段階ごとに VERDICT を分け、次の一手を 1 つに決める。Copilot の PR のコメントはレビューではないので、応答にもラウンドにも
 //! 数えない
 
 use super::{get_latest_review, get_review_comments, gh_review_requests, pr_url};
@@ -54,15 +54,15 @@ pub fn main(args: &[String]) -> i32 {
 
 fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     let number = &pr.number;
-    // 取れなければ空として続けない（周回の数を少なく見積もる）
+    // 取れなければ空として続けない（ラウンドの数を少なく見積もる）
     let Ok(mut requests) = gh_review_requests::request_times(pr) else {
         eprintln!(
-            "ERROR: PR #{number} のレビュー要求を取得できませんでした（周回数が数えられません）"
+            "ERROR: PR #{number} のレビュー要求を取得できませんでした（ラウンド数が数えられません）"
         );
         return Err(1);
     };
     let last_request_at = requests.last().cloned().unwrap_or_default();
-    // 周回を数え直した印（reset-rounds のコメント）。最後の印より後の要求だけを数える。取れなければ、印を見落とさない
+    // ラウンドを数え直した印（reset-rounds のコメント）。最後の印より後の要求だけを数える。取れなければ、印を見落とさない
     // よう止める
     let Ok(resets) = crate::gh::output_for_repo(
         pr,
@@ -74,7 +74,9 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
             RESETS,
         ],
     ) else {
-        eprintln!("ERROR: PR #{number} のコメントを取得できませんでした（周回数が数えられません）");
+        eprintln!(
+            "ERROR: PR #{number} のコメントを取得できませんでした（ラウンド数が数えられません）"
+        );
         return Err(1);
     };
     let last_reset_at = String::from_utf8_lossy(&resets)
@@ -160,7 +162,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     } else {
         request_count.max(review_count)
     };
-    // 直近の要求より後に提出されたレビューだけを今の周の応答とみなす（ISO 8601 は文字列の順が時刻の順）
+    // 直近の要求より後に提出されたレビューだけを今のラウンドの応答とみなす（ISO 8601 は文字列の順が時刻の順）
     let response = !last_review_at.is_empty() && last_review_at > last_request_at;
     let head_reviewed = !reviewed_sha.is_empty() && reviewed_sha == head;
 
@@ -185,7 +187,7 @@ fn decide(pr: &pr_url::Pr) -> Result<String, i32> {
     let missed: u64 = field("PREVIOUSLY_MISSED").parse().unwrap_or(0);
     let canonical = pr.url();
     // 判定の次の行に次の一手を、Copilot の指摘が既にあるのに Copilot を待たずに終えるときは台帳の確認を出す。指摘は
-    // 今の周の応答でなくても（要求の後のレビューが未着でも）、前の周のものが台帳に載っているはず
+    // 今のラウンドの応答でなくても（要求の後のレビューが未着でも）、前のラウンドのものが台帳に載っているはず
     let next = |line: &mut dyn FnMut(String), verdict: &str| {
         line(format!("NEXT: {}", next_step(verdict, &canonical)));
         if verdict == "STOP_LOCAL_REVIEWED" && review_count > 0 && inline + missed + suppressed > 0

@@ -1,5 +1,5 @@
-//! `reset-rounds.sh <PR の URL> <理由>`: レビューの周回を 0 から数え直す印のコメントを PR に付ける（/gh-pr-review の
-//! Step 6）。ユーザーの追加の要望に対応した変更は、それまでの指摘への対応とは別の仕事なので、新しい周回として数える。
+//! `reset-rounds.sh <PR の URL> <理由>`: レビューのラウンドを 0 から数え直す印のコメントを PR に付ける（/gh-pr-review の
+//! Step 6）。ユーザーの追加の要望に対応した変更は、それまでの指摘への対応とは別の仕事なので、新しいラウンドとして数える。
 //! decide-next.sh は最後の印より後のレビュー要求だけを数える。理由は PR に残り、いつ誰の要望で数え直したかを後から追える
 
 use super::pr_url;
@@ -28,7 +28,7 @@ pub fn main(args: &[String]) -> i32 {
             "comment",
             &pr.number,
             "--body",
-            &format!("{MARK}\nレビューの周回を数え直す: {reason}"),
+            &format!("{MARK}\nレビューのラウンドを数え直す: {reason}"),
         ],
     )
 }

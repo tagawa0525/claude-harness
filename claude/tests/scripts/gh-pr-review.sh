@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copilot レビューの周回（gh-pr-review/scripts/*.sh / gh-wait-review.sh） のテスト
+# Copilot レビューのラウンド（gh-pr-review/scripts/*.sh / gh-wait-review.sh） のテスト
 #
 # 実行: bash claude/tests/scripts/gh-pr-review.sh（まとめて実行: bash claude/tests/scripts.sh）
 #
@@ -335,10 +335,10 @@ assert_not_contains "$(fake_log gh)" "pr comment"
 cd "$TEST_ROOT/elsewhere" || exit 1
 
 # ===========================================================================
-# gh-pr-review/scripts/decide-next.sh: 周回と応答はレビュー要求とレビュー提出で数える
+# gh-pr-review/scripts/decide-next.sh: ラウンドと応答はレビュー要求とレビュー提出で数える
 # ===========================================================================
 # Copilot のコメント（swe-agent の「対応を確認しました」等）はレビューではないので
-# 周回を終わらせない。数えるのは Copilot へのレビュー要求とレビュー提出だけにする
+# ラウンドを終わらせない。数えるのは Copilot へのレビュー要求とレビュー提出だけにする
 
 # 未解決／解決済みのレビュースレッド（GraphQL reviewThreads の 1 ノード）
 OPEN_THREAD='{"id":"T1","isResolved":false,"isOutdated":false,"path":"a.txt","line":3,"comments":{"pageInfo":{"hasNextPage":false},"nodes":[{"databaseId":11,"id":"C1","body":"fix this","author":{"__typename":"Bot","login":"copilot-pull-request-reviewer"},"createdAt":"2026-09-08T02:30:00Z","url":"u1","replyTo":null}]}}'
@@ -350,7 +350,7 @@ DONE_THREAD='{"id":"T1","isResolved":true,"isOutdated":false,"path":"a.txt","lin
 # 既定では head とレビュー対象が一致し、スレッドは解決済み。
 # files は PR の変更ファイルを出力するコマンド（既定はコードのファイル 1 件）。
 # gh pr view --json files は先頭 100 件で切れるので、ページングする REST API で取る
-# resets は周回を数え直した印のコメントの時刻を出力するコマンド（既定は無し）
+# resets はラウンドを数え直した印のコメントの時刻を出力するコマンド（既定は無し）
 # locals はローカルレビューの記録の「SHA High の数」を出力するコマンド（既定は対応を push した head の def5678）。
 # レビューの本文は v2 の形でないので、重大度は分からない（High が残るとみなす）
 fake_gh_decide() {
@@ -406,7 +406,7 @@ assert_contains "$out" "HEAD_REVIEWED: no"
 assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
 
 it "decide-next: 文書（docs/）だけの PR は、対応を push しても再レビューを要求せず STOP_DOCS_REVIEWED"
-# 文章は細部をいくらでも掘れるので、最初のレビューで指摘を受けたら周回を止める
+# 文章は細部をいくらでも掘れるので、最初のレビューで指摘を受けたらラウンドを止める
 # （hook の pre-merge-check も同じ条件で再レビューを求めない）
 fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'printf "%s\n" docs/plans/010_x.md docs/plans/sub/011_y.md'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
@@ -444,15 +444,15 @@ fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'exit 1' true
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "VERDICT: LOCAL_REVIEW_NEEDED"
 
-it "decide-next: 周回の上限は無い（MAX_ROUNDS を出さず、--max-rounds を受けない）"
+it "decide-next: ラウンドの上限は無い（MAX_ROUNDS を出さず、--max-rounds を受けない）"
 fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_not_contains "$out" "MAX_ROUNDS"
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL" --max-rounds 2 2>&1)
 assert_eq 1 $?
 
-it "decide-next: 周回を数え直した印があれば、それより後の要求だけを数える"
-# ユーザーの追加の要望に対応した変更は、新しい周回として数える（reset-rounds.sh）
+it "decide-next: ラウンドを数え直した印があれば、それより後の要求だけを数える"
+# ユーザーの追加の要望に対応した変更は、新しいラウンドとして数える（reset-rounds.sh）
 fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'echo a.txt' 'echo 2026-09-08T01:00:00Z'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "ROUND: 1"
@@ -469,7 +469,7 @@ fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'echo a.txt' 
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "ROUND: 0"
 
-it "decide-next: 印のコメントを取得できなければ、周回を数えずにエラー"
+it "decide-next: 印のコメントを取得できなければ、ラウンドを数えずにエラー"
 fake_gh_decide 2026-09-08T03:00:00Z def5678 abc1234 "$DONE_THREAD" 'echo a.txt' 'exit 1'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL" 2>&1)
 assert_eq 1 $?
@@ -489,7 +489,7 @@ assert_eq 1 $?
 assert_contains "$out" "Usage:"
 
 it "decide-next: 指摘に対応済み（未解決ゼロ・head レビュー済み）なら STOP_DECLINED"
-# 全件 decline のように push を伴わない対応で終わった周。再度要求しても同じ
+# 全件 decline のように push を伴わない対応で終わったラウンド。再度要求しても同じ
 # レビューが返るだけなので、依頼せず終了する
 fake_gh_decide 2026-09-08T03:00:00Z
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
@@ -777,7 +777,7 @@ assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
 # 重大度: Copilot の本文（v2）で残っている High を数え、再依頼を決める（ADR-0043）
 # ===========================================================================
 # 2026-09-19 からの本文は <!-- ccr-overview-v2 --> で始まり、指摘ごとに重大度のアイコン（alt="High severity"）を
-# 持つ。開いている指摘（その回の新しい指摘には「· New」）、解決した指摘、Previously missed（前の周で見落とした、
+# 持つ。開いている指摘（その回の新しい指摘には「· New」）、解決した指摘、Previously missed（前のラウンドで見落とした、
 # 変わっていないコードへの指摘。本文だけにあり、スレッドにならない）の節に分かれる
 
 # sev <High|Medium|Low>: 本文の重大度のアイコン
@@ -819,7 +819,7 @@ assert_contains "$out" "REMAINING_HIGH: 0"
 assert_contains "$out" "REMAINING_MEDIUM: 1"
 assert_contains "$out" "REMAINING_LOW: 1"
 
-it "get-latest-review: 前の周から残る（New の付かない）High も数える"
+it "get-latest-review: 前のラウンドから残る（New の付かない）High も数える"
 fake_gh_review_body "$BODY_CARRIED_HIGH" 101
 out=$("$REVIEW_SCRIPTS/get-latest-review.sh" "$PR_URL")
 assert_contains "$out" "REMAINING_HIGH: 1"
@@ -1151,7 +1151,7 @@ fake_gh_severity "$BODY_NEW_HIGH" 'echo def5678 0'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
 
-it "decide-next: 前の周から残る High でも STOP_LOCAL_REVIEWED"
+it "decide-next: 前のラウンドから残る High でも STOP_LOCAL_REVIEWED"
 fake_gh_severity "$BODY_CARRIED_HIGH" 'echo def5678 0'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
@@ -1171,7 +1171,7 @@ fake_gh_severity "### 🟡 Changes recommended" 'echo def5678 0'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
 
-it "decide-next: レビューの後に周回を数え直していても、head にローカルレビューの記録があれば STOP_LOCAL_REVIEWED"
+it "decide-next: レビューの後にラウンドを数え直していても、head にローカルレビューの記録があれば STOP_LOCAL_REVIEWED"
 fake_gh_severity "$BODY_MEDIUM" 'echo def5678 0' 'echo 2026-09-08T04:00:00Z'
 out=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL")
 assert_contains "$out" "VERDICT: STOP_LOCAL_REVIEWED"
@@ -1212,7 +1212,7 @@ assert_not_contains "$out" "VERDICT:"
 # レビュー要求の取得失敗は「要求なし」と区別する
 # ===========================================================================
 # 取得できないまま空として続けると、要求が登録されているのに「登録されません
-# でした」と誤診したり、周回数を過少に見積もったりする。理由を出して止める
+# でした」と誤診したり、ラウンド数を過少に見積もったりする。理由を出して止める
 
 # fake_gh_timeline_fails: レビュー要求（timeline）の取得だけが失敗する gh
 fake_gh_timeline_fails() {
@@ -1220,7 +1220,7 @@ fake_gh_timeline_fails() {
   \"api --paginate repos/{owner}/{repo}/issues/1/timeline\"*) echo 'gh: HTTP 502' >&2; exit 1 ;;"
 }
 
-it "decide-next: レビュー要求を取得できなければ周回数を推測せず止まる"
+it "decide-next: レビュー要求を取得できなければラウンド数を推測せず止まる"
 fake_gh_timeline_fails
 err=$("$REVIEW_SCRIPTS/decide-next.sh" "$PR_URL" 2>&1)
 assert_eq 1 $?

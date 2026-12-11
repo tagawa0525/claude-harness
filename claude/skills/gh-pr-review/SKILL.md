@@ -54,7 +54,7 @@ PR のレビューコメントを確認し、対応する。件数・状態・�
 `get-latest-review.sh` の次の 2 つはレビュー本文にだけ現れ、スレッドが無い（返信と resolve はできない）:
 
 - **Suppressed comments**: Copilot が低確度と判断した指摘。扱いは Step 6
-- **Previously missed**（`--- previously missed ---` 以降）: 前の周で見落とした、変わっていないコードへの指摘。
+- **Previously missed**（`--- previously missed ---` 以降）: 前のラウンドで見落とした、変わっていないコードへの指摘。
   通常の指摘として Step 3 で処置を決め、台帳に載せる。`REMAINING_HIGH` は、開いている指摘とこの節の High の数
 
 ## Step 3: 前提の検証と処置の決定
@@ -86,16 +86,16 @@ Copilot の指摘も、直すかは /git-merge の「レビュー」の節の「
   重複して書かず、コードへの参照（ファイルと関数名）で書く
 - decline: 競合状態・エッジケースなど実装の細部、言い回しや網羅性の指摘。
   `This will be settled with tests in the implementation PR.` か、不要な理由の事実を添えて返信する
-- レビューは最初の 1 周で止まる（`STOP_DOCS_REVIEWED`）。その後に直した文は GitHub のレビューを受けないので、fix の
+- レビューは最初の 1 ラウンドで止まる（`STOP_DOCS_REVIEWED`）。その後に直した文は GitHub のレビューを受けないので、fix の
   コミットを push する前に、Step 6 の「ローカルレビュー」の回し方で `/code-review low` を回す
 
 重大度は Copilot の本文のまま High / Medium / Low で数える。ローカルの `/code-review` の指摘は、「直す指摘の基準」の
 blocking を High、non-blocking を Medium か Low（表記・好み）として数える。対応順は High（誤動作・セキュリティ・
 データの破損・ゲートの迂回）→ Medium（限られた条件の不具合・品質）→ Low（表記・好み）→ 質問（回答のみ）。
 
-### 3.3 同一指摘の再提起（2 周目以降）
+### 3.3 同一指摘の再提起（2 ラウンド目以降）
 
-前の周の台帳（Step 8）と突き合わせ、同じ論点は新規として扱わない:
+前のラウンドの台帳（Step 8）と突き合わせ、同じ論点は新規として扱わない:
 
 - decline 済み → 前回の返信 URL を引いて同じ根拠で返信する。再検証は前提が変わったときだけ
 - fix 済みの箇所 → 修正の反映漏れ（push 漏れ、別箇所の取り残し）を確認する
@@ -136,7 +136,7 @@ EOF
 
 ## Step 6: 再レビューの判定
 
-周の終わりは、指摘ゼロでなく次の `VERDICT` で決める（周回の上限は無い）:
+ラウンドの終わりは、指摘ゼロでなく次の `VERDICT` で決める（ラウンドの上限は無い）:
 
 ```bash
 ~/.claude/skills/gh-pr-review/scripts/decide-next.sh "{pr_url}"
@@ -157,12 +157,12 @@ EOF
 
 次の一手は、`VERDICT` の次の `NEXT:` の行（と `NOTE:` の行）に従う。
 
-レビューが届いたら `decide-next.sh` を再実行する。新しい周に入るときは、台帳（Step 8 の形式）を先に出力してから
+レビューが届いたら `decide-next.sh` を再実行する。新しいラウンドに入るときは、台帳（Step 8 の形式）を先に出力してから
 Step 2 に戻る（コンテキストが要約されても処置の履歴を残すため）。
 
 **ローカルレビュー**: head のローカルレビューの記録は、Copilot のレビューの代わりになる。
 
-- 記録は `/code-review` を回した head に付ける（PR を作る前の /gh-pr-create の周を含む）。`--unlogged` の理由には、
+- 記録は `/code-review` を回した head に付ける（PR を作る前の /gh-pr-create のラウンドを含む）。`--unlogged` の理由には、
   その head を回した実際の回し方を書く（マージの hook が記録をレビュー済みに数える）
 - 最初の head は必ず回す。対応を push した head に回すかは、/git-merge の「直す指摘の基準」の「終わり」の項で決め、
   回さないなら理由をマージの本文に書く
@@ -179,7 +179,7 @@ cd <worktree> && ~/.claude/skills/gh-pr-review/scripts/record-local-review.sh "{
 
 - `--finding` は指摘 1 件ごとに 1 つ付け、数を件数の合計に合わせる（0 件なら付けない）。値は 1 行で、重大度、ファイルと行、
   要旨、直すか `再現なし` か。記録のコメントに残るので、セッションが替わっても、対応しなかった指摘をマージの本文に書ける
-- PR の URL を対象に渡した周（`WORKTREE` が none）は、`cd` を付けずに、末尾に `--unlogged '<その回し方>'` を付ける
+- PR の URL を対象に渡したラウンド（`WORKTREE` が none）は、`cd` を付けずに、末尾に `--unlogged '<その回し方>'` を付ける
 - 記録は回した head とその回の指摘の数の組。指摘を直したら、直した head を push して回し直し、その head に記録する。
   同じ head を回し直したら、最後の記録で決まる
 - High（blocking）の残る記録はレビュー済みに数えないので直し、回し直すかは「終わり」の項で決める。Medium と Low
@@ -199,7 +199,7 @@ cd <worktree> && ~/.claude/skills/gh-pr-review/scripts/record-local-review.sh "{
 **Suppressed comments**: 3.2 の分け方（文書だけの PR はその分け方）で fix に当たるものだけ対応する。escalate に
 当たるものは Step 8 の「要判断」に入れ、ほかは対応せず Step 8 に列挙する。
 
-**追加の変更**: ユーザーが途中で追加の変更を求めたときは、周回を数え直す印を付けてよい（`ROUND` の表示だけが 0 に戻る。
+**追加の変更**: ユーザーが途中で追加の変更を求めたときは、ラウンドを数え直す印を付けてよい（`ROUND` の表示だけが 0 に戻る。
 マージの可否は、新しい head のローカルレビューの記録で決まる）:
 
 ```bash
@@ -216,27 +216,27 @@ cd <worktree> && ~/.claude/skills/gh-pr-review/scripts/record-local-review.sh "{
 
 ## Step 8: 完了報告
 
-周回ごとに台帳を出力し、最終周でまとめる。件数は論点の数（再提起は同じ行に周回を追記）。
+ラウンドごとに台帳を出力し、最終ラウンドでまとめる。件数は論点の数（再提起は同じ行にラウンドを追記）。
 
 ```text
 ✅ レビュー対応が完了しました
 
 PR: {url}
 コミット: {hash}
-レビュー周回: {ROUND}
+レビューラウンド: {ROUND}
 終了理由: {指摘なし | 全件 decline | Suppressed comments のみ | 文書の初回レビュー対応済み | ローカルレビュー済み}
 
 台帳:
-| 周 | コメント | 場所 | 重大度 | 処置 | 結果（commit / 理由 / 前回参照） |
+| ラウンド | コメント | 場所 | 重大度 | 処置 | 結果（commit / 理由 / 前回参照） |
 | -- | -------- | ---- | ------ | ---- | -------------------------------- |
 | 1 | #discussion_r{id} | path:line | High | fix | {hash} |
-| 1,2 | #discussion_r{id} | path:line | Medium | decline | 2 周目は同一指摘。前回返信を参照 |
+| 1,2 | #discussion_r{id} | path:line | Medium | decline | 2 ラウンド目は同一指摘。前回返信を参照 |
 | 2 | Previously missed | path:line | Medium | fix | {hash} |
 
 対応サマリー: fix {n}（High {n} / Medium {n} / Low {n}）、decline {n}、回答 {n}、要判断 {n}
 以下は該当があるときだけ:
 - レビュアーの確認待ち: {人間のスレッドで返信済み・未 resolve}
-- 未確認の対応: {最終周で対応・見送りした指摘}
+- 未確認の対応: {最終ラウンドで対応・見送りした指摘}
 - 対応しなかった Suppressed comments: {本文の要旨}
 - レビューを受けていない変更: {commit hash と要旨}
 

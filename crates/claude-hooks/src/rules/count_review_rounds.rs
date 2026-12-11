@@ -1,14 +1,14 @@
-//! count-review-rounds: ローカルの /code-review の周をブランチごとに数え、何周目かをモデルに伝える（止めない）
+//! count-review-rounds: ローカルの /code-review のラウンドをブランチごとに数え、何ラウンド目かをモデルに伝える（止めない）
 //!
-//! 1 周目の後にもう 1 周回すかは、修正の大きさと危険からモデルが決める（/git-merge の「直す指摘の基準」）。数えるのは
-//! 決定的なので hook が行い、判断の材料として周の数を渡す。周の数で止めないのは、確かめた誤りの修正まで数で止めると、
+//! 1 ラウンド目の後にもう 1 ラウンド回すかは、修正の大きさと危険からモデルが決める（/git-merge の「直す指摘の基準」）。数えるのは
+//! 決定的なので hook が行い、判断の材料としてラウンドの数を渡す。ラウンドの数で止めないのは、確かめた誤りの修正まで数で止めると、
 //! 修正が誰にも読まれずに残るか、別の名前のブランチに移す回り道を誘うため。
 //!
 //! - 数える呼び出し: Skill の `code-review` だけ。対象は引数の中で最初にある、ディレクトリとして在る絶対パス（無ければ
 //!   hook の cwd）で、その worktree がチェックアウトしているブランチを数える。親が Agent でサブエージェントにレビューを依頼する
-//!   周も、サブエージェントが呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
+//!   ラウンドも、サブエージェントが呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
 //!   否定や別のスキルを呼ぶ文に当たるか、依頼する文を落とした）
-//! - 保存先: リポジトリの共通の git ディレクトリの `claude-review-rounds/<ブランチ名>`（`/` は `%2F`）。1 行が 1 周で、
+//! - 保存先: リポジトリの共通の git ディレクトリの `claude-review-rounds/<ブランチ名>`（`/` は `%2F`）。1 行が 1 ラウンドで、
 //!   回したときの HEAD と時刻と、呼んだセッションの ID と、回した worktree を書く。worktree を消して作り直しても、rebase で HEAD が変わっても数は残る。ブランチの
 //!   reflog の最も古い時刻より前の行は、消した前の同じ名前のブランチのものとして数えない（ブランチを消すと reflog も
 //!   消え、作り直すと新しく始まる。rebase では続く。マージの前に rebase した HEAD は既定ブランチの祖先にならないので、
@@ -28,7 +28,7 @@ pub struct CountReviewRounds;
 const STATE_DIR: &str = "claude-review-rounds";
 
 /// 引数の中のパスを切る字（空白、囲みの `` ` ``、引用符、括弧、和文の句読点）。record-local-review が /code-review の依頼文の
-/// 対象を同じ字で切り、周の行の worktree と比べる
+/// 対象を同じ字で切り、ラウンドの行の worktree と比べる
 pub(crate) fn is_word_stop(c: char) -> bool {
     c.is_whitespace() || "`'\"「」（）()。、,;".contains(c)
 }
@@ -76,7 +76,7 @@ fn live_rounds(dir: &Path, branch: &str, path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// dir の clone の、周の数の保存先（共通の git ディレクトリの下。worktree をまたいで 1 つ）。dir が git のリポジトリの
+/// dir の clone の、ラウンドの数の保存先（共通の git ディレクトリの下。worktree をまたいで 1 つ）。dir が git のリポジトリの
 /// 中でなければ None
 fn state_dir(dir: &Path) -> Option<PathBuf> {
     // リポジトリを指す GIT_* を継承しない（git の hook の中や、そこから起動したセッションでは GIT_DIR が渡り、dir の
@@ -95,7 +95,7 @@ fn state_dir(dir: &Path) -> Option<PathBuf> {
     (out.status.success() && !common.is_empty()).then(|| Path::new(common).join(STATE_DIR))
 }
 
-/// 保存先の 1 行（1 周）。`at` は呼んだときの UNIX 秒、`session` は呼んだ Claude Code のセッションの ID、`dir` は回した
+/// 保存先の 1 行（1 ラウンド）。`at` は呼んだときの UNIX 秒、`session` は呼んだ Claude Code のセッションの ID、`dir` は回した
 /// worktree（どちらも、書く前のバージョンの行と、ID の無い入力では None）
 pub(crate) struct Round {
     pub(crate) head: String,
@@ -107,7 +107,7 @@ pub(crate) struct Round {
 /// 保存先の 1 つのファイル（ブランチ）の名前と行
 pub(crate) type BranchRounds = (String, Vec<Round>);
 
-/// dir の clone の、周の数の保存先と、ファイルの名前（[`branch_file_name`]）ごとの行（書いた順）。dir が git のリポジトリの
+/// dir の clone の、ラウンドの数の保存先と、ファイルの名前（[`branch_file_name`]）ごとの行（書いた順）。dir が git のリポジトリの
 /// 中でなければ None
 pub(crate) fn rounds(dir: &Path) -> Option<(PathBuf, Vec<BranchRounds>)> {
     let state_dir = state_dir(dir)?;
@@ -144,7 +144,7 @@ pub(crate) fn rounds(dir: &Path) -> Option<(PathBuf, Vec<BranchRounds>)> {
     Some((state_dir, files))
 }
 
-/// dir の clone の、周の数の保存先と、そこに head を HEAD にして /code-review を呼んだ行があるか。ブランチは問わない
+/// dir の clone の、ラウンドの数の保存先と、そこに head を HEAD にして /code-review を呼んだ行があるか。ブランチは問わない
 /// （同じ SHA なら同じコミット。ブランチの名前を変えても引ける）。dir が git のリポジトリの中でなければ None。
 /// 行があるのは呼んだことで、レビューが対象を読めたことまでは示さない（[`CountReviewRounds`] は結果を見ない）
 pub(crate) fn round_ran_at(dir: &Path, head: &str) -> Option<(PathBuf, bool)> {
@@ -155,8 +155,8 @@ pub(crate) fn round_ran_at(dir: &Path, head: &str) -> Option<(PathBuf, bool)> {
 
 fn context(branch: &str, round: usize) -> String {
     format!(
-        "ブランチ {branch} のローカルの /code-review の {round} 周目です（サブエージェントと親の周の合計。rebase の後の周も数えます）。\
-         周の数では止めません。直した後にもう 1 周回すかは、修正の大きさと危険で決めます（/git-merge の「直す指摘の基準」の「終わり」の項）。"
+        "ブランチ {branch} のローカルの /code-review の {round} ラウンド目です（サブエージェントと親のラウンドの合計。rebase の後のラウンドも数えます）。\
+         ラウンドの数では止めません。直した後にもう 1 ラウンド回すかは、修正の大きさと危険で決めます（/git-merge の「直す指摘の基準」の「終わり」の項）。"
     )
 }
 
@@ -189,7 +189,7 @@ impl Rule for CountReviewRounds {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        // セッションは、record-local-review が 0 件の記録の前に、この周の /code-review の記録（サブエージェントの
+        // セッションは、record-local-review が 0 件の記録の前に、このラウンドの /code-review の記録（サブエージェントの
         // transcript）を探すのに使う。空白を含む値は行の区切りを崩すので書かない
         let session = &input.session_id;
         if session.is_empty() || session.contains(char::is_whitespace) {
@@ -201,7 +201,7 @@ impl Rule for CountReviewRounds {
             .and_then(|()| std::fs::write(&path, lines.join("\n") + "\n"));
         if let Err(e) = written {
             notice(format!(
-                "count-review-rounds: {} に周の数を書けません: {e}",
+                "count-review-rounds: {} にラウンドの数を書けません: {e}",
                 path.display()
             ));
             return Vec::new();
@@ -284,17 +284,17 @@ mod tests {
         CountReviewRounds.check(input, &Shell::parse(""))
     }
 
-    /// 周を回し、hook が伝えた文（止めたら panic）
+    /// ラウンドを回し、hook が伝えた文（止めたら panic）
     fn round(input: &Input) -> String {
         let mut context = None;
         for f in run(input) {
             match f {
-                Finding::Deny(s) => panic!("周の数では止めないはず: {s}"),
+                Finding::Deny(s) => panic!("ラウンドの数では止めないはず: {s}"),
                 Finding::Context(s) => context = Some(s),
-                Finding::Prepend { .. } => panic!("周の数ではコマンドを書き換えないはず"),
+                Finding::Prepend { .. } => panic!("ラウンドの数ではコマンドを書き換えないはず"),
             }
         }
-        context.expect("周の数を伝えるはず")
+        context.expect("ラウンドの数を伝えるはず")
     }
 
     #[test]
@@ -302,7 +302,7 @@ mod tests {
         let r = repo("feat/x");
         for n in 1..=9 {
             let context = round(&review(&r));
-            assert!(context.contains(&format!("{n} 周目")), "{context}");
+            assert!(context.contains(&format!("{n} ラウンド目")), "{context}");
             assert!(context.contains("feat/x"), "{context}");
         }
     }
@@ -330,7 +330,7 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].head, head);
         assert_eq!(lines[0].session.as_deref(), Some("0a87f718-session"));
-        // 回した worktree（空白を含んでもよい）。record-local-review が、同じ頃に回したほかの worktree の周と分ける
+        // 回した worktree（空白を含んでもよい）。record-local-review が、同じ頃に回したほかの worktree のラウンドと分ける
         assert_eq!(lines[0].dir.as_deref(), Some(r.dir.as_path()));
         // 前のバージョンの hook が書いた、セッションの無い行も読む
         let state = state_dir(&r.dir).unwrap();
@@ -368,7 +368,7 @@ mod tests {
                 "数えないはず: {prompt}"
             );
         }
-        assert!(round(&review(&r)).contains("1 周目"));
+        assert!(round(&review(&r)).contains("1 ラウンド目"));
     }
 
     #[test]
@@ -378,14 +378,14 @@ mod tests {
         for _ in 0..3 {
             assert!(run(&simplify).is_empty());
         }
-        assert!(round(&review(&r)).contains("1 周目"));
+        assert!(round(&review(&r)).contains("1 ラウンド目"));
     }
 
     #[test]
     fn review_without_a_path_counts_the_branch_of_cwd() {
         let r = repo("docs/y");
         round(&skill("code-review", "high", &r.dir));
-        assert!(round(&review(&r)).contains("2 周目"));
+        assert!(round(&review(&r)).contains("2 ラウンド目"));
     }
 
     #[test]
@@ -396,7 +396,7 @@ mod tests {
             &format!("high `{}`。焦点: a", r.dir.display()),
             Path::new("/"),
         ));
-        assert!(round(&review(&r)).contains("2 周目"));
+        assert!(round(&review(&r)).contains("2 ラウンド目"));
     }
 
     #[test]
@@ -424,7 +424,7 @@ mod tests {
             Path::new("/"),
         );
         let context = round(&input);
-        assert!(context.contains("1 周目"), "{context}");
+        assert!(context.contains("1 ラウンド目"), "{context}");
         assert!(context.contains("docs/z"), "{context}");
     }
 
@@ -436,7 +436,7 @@ mod tests {
         commit(&r.dir, "on-main");
         git(&r.dir, &["switch", "-q", "docs/y"]);
         git(&r.dir, &["rebase", "-q", "main"]);
-        assert!(round(&review(&r)).contains("2 周目"));
+        assert!(round(&review(&r)).contains("2 ラウンド目"));
     }
 
     #[test]
@@ -450,7 +450,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         git(&r.dir, &["switch", "-q", "-c", "docs/y"]);
         commit(&r.dir, "again");
-        assert!(round(&review(&r)).contains("1 周目"));
+        assert!(round(&review(&r)).contains("1 ラウンド目"));
     }
 
     #[test]
@@ -468,7 +468,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         git(&r.dir, &["switch", "-q", "-c", "docs/y"]);
         commit(&r.dir, "again");
-        assert!(round(&review(&r)).contains("1 周目"));
+        assert!(round(&review(&r)).contains("1 ラウンド目"));
     }
 
     #[test]

@@ -119,7 +119,7 @@ fn documents_only_is_low() {
         stdout(&out),
         format!(
             "BASE: main\nTARGET: feat/docs\nWORKTREE: {root}\nFILES: 2\nLEVEL: low\n\
-             NEXT: /code-review low {root}（1 周目はこの LEVEL で回す。直した後の周のレベルは /git-merge の「直す指摘の基準」の「終わり」の項で決める）\n",
+             NEXT: /code-review low {root}（1 ラウンド目はこの LEVEL で回す。直した後のラウンドのレベルは /git-merge の「直す指摘の基準」の「終わり」の項で決める）\n",
             root = root.trim()
         )
     );

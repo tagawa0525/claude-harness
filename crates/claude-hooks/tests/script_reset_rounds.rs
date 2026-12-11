@@ -1,4 +1,4 @@
-//! `claude-hooks script reset-rounds <PR の URL> <理由>` が、PR の URL のリポジトリの PR に、レビューの周回を数え直す
+//! `claude-hooks script reset-rounds <PR の URL> <理由>` が、PR の URL のリポジトリの PR に、レビューのラウンドを数え直す
 //! 印のコメントを付けることを確かめる（ADR-0087。`~/.claude/skills/gh-pr-review/scripts/reset-rounds.sh` が呼ぶ）。
 //! 印の形は decide-next.sh が数えるもの
 
@@ -22,7 +22,7 @@ fn comments_the_mark_and_the_reason_on_the_pr_of_the_url() {
     assert_eq!(
         fake.log(),
         "gh pr comment 42 --body <!-- review-rounds-reset -->\n\
-         レビューの周回を数え直す: ユーザーの要望: 表を足す\n"
+         レビューのラウンドを数え直す: ユーザーの要望: 表を足す\n"
     );
     assert_eq!(fake.env(), "GH_REPO=octo/repo\nGH_HOST=github.com\n");
 }

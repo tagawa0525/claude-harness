@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nix でビルドした claude-hooks の count-review-rounds が、/code-review の周を止めずに数え、何周目かを伝えることを
+# nix でビルドした claude-hooks の count-review-rounds が、/code-review のラウンドを止めずに数え、何ラウンド目かを伝えることを
 # 確かめる（package.nix の installCheckPhase が呼ぶ）。数え方の細部はユニットテスト（src/rules/count_review_rounds.rs）が見る。
 #
 # 使い方: review-rounds.sh <claude-hooks の実行ファイル>
@@ -26,15 +26,15 @@ fail() {
   exit 1
 }
 
-# 周を n 回回し、どの回も止めずに周の数を伝えることを確かめる
+# ラウンドを n 回回し、どの回も止めずにラウンドの数を伝えることを確かめる
 expect_counted() {
   local rounds=$1 out decision
   for ((i = 1; i <= rounds; i++)); do
     out=$(review)
     decision=$(jq -r '.hookSpecificOutput.permissionDecision // empty' <<<"$out")
-    [ -z "$decision" ] || fail "$i 周目も止めないはず" "$out"
-    jq -e --arg n "$i 周目" '.hookSpecificOutput.additionalContext | contains($n)' <<<"$out" >/dev/null ||
-      fail "$i 周目と伝えるはず" "$out"
+    [ -z "$decision" ] || fail "$i ラウンド目も止めないはず" "$out"
+    jq -e --arg n "$i ラウンド目" '.hookSpecificOutput.additionalContext | contains($n)' <<<"$out" >/dev/null ||
+      fail "$i ラウンド目と伝えるはず" "$out"
     jq -e '.systemMessage == null' <<<"$out" >/dev/null || fail "判定できない理由は無いはず" "$out"
   done
 }

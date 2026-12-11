@@ -8,14 +8,14 @@
 //!
 //! その head で /code-review を呼んだことは、count-review-rounds の hook が clone に書く行（呼んだときの HEAD）で
 //! 確かめ、行が無ければ記録しない。確かめる clone は起動したディレクトリのもの。直した後の head と rebase の後の head に、
-//! 回さずに前の周の数で記録を付けると、マージの hook の「最後の push を覆うレビューがありません」の通知が出なくなる。
+//! 回さずに前のラウンドの数で記録を付けると、マージの hook の「最後の push を覆うレビューがありません」の通知が出なくなる。
 //! hook が行を書かない回し方（対象に PR の URL を渡した、detached HEAD の worktree、ユーザーが打った /code-review）は、
 //! `--unlogged <理由>` で理由を記録のコメントに残して付ける。前の記録が覆う head（rebase だけの head）かは、ここでは
 //! 確かめず、拒否の文で decide-next.sh を示す（比べた案は claude-harness の issue 281）
 //!
-//! 0 件の記録は、行に書かれたセッションの /code-review のサブエージェントの記録（その head の周の行の直後に始まったもの）
+//! 0 件の記録は、行に書かれたセッションの /code-review のサブエージェントの記録（その head のラウンドの行の直後に始まったもの）
 //! の tool の結果に、PR の差分の追加行が入っているときだけ付ける。入っていなければ付けず、レベルを上げて欠けたファイルを
-//! 焦点にした周を NEXT: で示す。記録か差分を引けなければ、`--unlogged <理由>` で理由を残して付ける
+//! 焦点にしたラウンドを NEXT: で示す。記録か差分を引けなければ、`--unlogged <理由>` で理由を残して付ける
 //!
 //! 指摘は、1 件ごとに要旨を `--finding <1 行>` で受けて、記録のコメントに書く。件数だけの記録では、対応しなかった指摘の
 //! 内容が会話にしか残らず、セッションが替わるとマージの本文に書けない。数が件数の合計と合わなければ記録しない。
@@ -190,8 +190,8 @@ pub fn main(args: &[String]) -> i32 {
         );
         return 1;
     }
-    // 0 件の記録は、指摘ゼロの周と何も読まずに返した周（大きな出力のファイルを開かない、
-    // テストだけの差分でテストを除外する）を返答からは見分けられないので、その周の記録の
+    // 0 件の記録は、指摘ゼロのラウンドと何も読まずに返したラウンド（大きな出力のファイルを開かない、
+    // テストだけの差分でテストを除外する）を返答からは見分けられないので、そのラウンドの記録の
     // tool の結果に差分が入ったかで確かめる（ADR-0103）
     let mut unverified = false;
     if total == 0
@@ -202,7 +202,7 @@ pub fn main(args: &[String]) -> i32 {
             Read::Yes => {}
             Read::No(missed) => {
                 eprintln!(
-                    "ERROR: {} で回した /code-review の記録（{} 件。最後は {}）の tool の結果に、PR の差分の追加行が {} 行のうち {} 行入っていません（{}。記録を付けていません）。0 件の返答は、差分を読んだ周でなければ未実施です",
+                    "ERROR: {} で回した /code-review の記録（{} 件。最後は {}）の tool の結果に、PR の差分の追加行が {} 行のうち {} 行入っていません（{}。記録を付けていません）。0 件の返答は、差分を読んだラウンドでなければ未実施です",
                     short(&head),
                     missed.transcripts,
                     missed.latest.display(),
@@ -211,7 +211,7 @@ pub fn main(args: &[String]) -> i32 {
                     missed.files.join("、")
                 );
                 println!(
-                    "NEXT: /code-review {} {} 焦点: {} の差分 を回し、その head にもう一度記録する（この head の周は、このファイルの追加行を読んでいない）",
+                    "NEXT: /code-review {} {} 焦点: {} の差分 を回し、その head にもう一度記録する（この head のラウンドは、このファイルの追加行を読んでいない）",
                     raised(&missed.effort),
                     missed.target,
                     missed.files.join("、")
@@ -267,11 +267,11 @@ fn short(sha: &str) -> &str {
     sha.get(..7).unwrap_or(sha)
 }
 
-/// 0 件の記録の前に確かめた、その周の /code-review が差分を読んだか
+/// 0 件の記録の前に確かめた、そのラウンドの /code-review が差分を読んだか
 enum Read {
-    /// その head の周の /code-review の記録の tool の結果に、求める追加行が全部ある
+    /// その head のラウンドの /code-review の記録の tool の結果に、求める追加行が全部ある
     Yes,
-    /// 記録はあるが、その head の周を合わせても追加行が欠ける
+    /// 記録はあるが、その head のラウンドを合わせても追加行が欠ける
     No(Missed),
     /// 記録か差分を引けない（理由。拒否の文で「ので」を続ける）
     Unknown(String),
@@ -303,7 +303,7 @@ struct Transcript {
     text: String,
 }
 
-/// 周の行が示す、その周の記録が始まるウィンドウ（UNIX のマイクロ秒の [from, to)）と、回した worktree（dir）とその根（tree。git の
+/// ラウンドの行が示す、そのラウンドの記録が始まるウィンドウ（UNIX のマイクロ秒の [from, to)）と、回した worktree（dir）とその根（tree。git の
 /// toplevel。引けなければ行の worktree のまま）
 struct Window {
     from: i64,
@@ -319,8 +319,8 @@ static ANSI_ESCAPE: LazyLock<Regex> =
 /// 比べる行の先頭の文字数。Read は 2000 文字を超える行を切って返すので、長い行の後ろの欠けを読んでいないと数えない
 const LINE_CHARS: usize = 200;
 
-/// 周の行の時刻から、その周の /code-review のサブエージェントの記録が始まるまでの上限（秒）。2026-11-20 に、記録 199 件の
-/// 始まりが周の行の 1 秒以内だった。同じセッションで後に回したほかの PR の周を数えないためのウィンドウ
+/// ラウンドの行の時刻から、そのラウンドの /code-review のサブエージェントの記録が始まるまでの上限（秒）。2026-11-20 に、記録 199 件の
+/// 始まりがラウンドの行の 1 秒以内だった。同じセッションで後に回したほかの PR のラウンドを数えないためのウィンドウ
 const START_WINDOW: i64 = 60;
 
 /// 子のエージェントに差分を読ませる /code-review のレベル。子の記録は `.forked-skill.json` を持たないので数えない。
@@ -329,14 +329,14 @@ const CHILD_READING: [&str; 2] = ["xhigh", "max"];
 
 fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     let Some((_, files)) = crate::rules::rounds(dir) else {
-        return Read::Unknown("clone の周の保存先を引けない".to_string());
+        return Read::Unknown("clone のラウンドの保存先を引けない".to_string());
     };
     let mut sessions = BTreeSet::new();
     let mut windows = Vec::new();
     let mut previous = BTreeSet::new();
-    // 前の周は、起動したディレクトリのブランチの行から決める。保存先は clone で 1 つで、
-    // ほかのブランチのファイルにも同じ head の行がありうる（同じコミットを別のブランチで回した）。その行の前の周は、
-    // このブランチの PR の前の周ではない
+    // 前のラウンドは、起動したディレクトリのブランチの行から決める。保存先は clone で 1 つで、
+    // ほかのブランチのファイルにも同じ head の行がありうる（同じコミットを別のブランチで回した）。その行の前のラウンドは、
+    // このブランチの PR の前のラウンドではない
     // ブランチは、保存先と同じく起動したディレクトリの clone から引く（渡った GIT_DIR に向かない）
     let branch = git_out(dir, &["branch", "--show-current"]).unwrap_or_default();
     let branch = crate::rules::branch_file_name(branch.trim_end());
@@ -367,7 +367,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     }
     if sessions.is_empty() {
         return Read::Unknown(format!(
-            "{} の周の行に、回したセッションが書かれていない（セッションを書く前のバージョンの hook で回した）",
+            "{} のラウンドの行に、回したセッションが書かれていない（セッションを書く前のバージョンの hook で回した）",
             short(head)
         ));
     }
@@ -375,7 +375,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     let transcripts = review_transcripts(&config, &sessions, &windows);
     let Some(latest) = transcripts.last() else {
         return Read::Unknown(format!(
-            "{} の周の行の {START_WINDOW} 秒以内に始まった /code-review の記録が {} の下のセッション {} に無い",
+            "{} のラウンドの行の {START_WINDOW} 秒以内に始まった /code-review の記録が {} の下のセッション {} に無い",
             short(head),
             config.join("projects").display(),
             sessions.iter().cloned().collect::<Vec<_>>().join("、")
@@ -386,7 +386,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
         return Read::Unknown(format!("PR #{} の差分を gh で取れない", pr.number));
     };
     let pr_lines = added_lines(&String::from_utf8_lossy(&diff));
-    // 前の周の PR の差分は、PR の base との分かれ目から引く（rebase の後も、base の変更を PR の変更と数えない）
+    // 前のラウンドの PR の差分は、PR の base との分かれ目から引く（rebase の後も、base の変更を PR の変更と数えない）
     let base = if previous.is_empty() {
         None
     } else {
@@ -415,7 +415,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
             pr.number
         ));
     }
-    // 欠けたファイルを焦点に回し直した周はそのファイルだけを読むので、その head の周が合わせて読んだ差分で数える
+    // 欠けたファイルを焦点に回し直したラウンドはそのファイルだけを読むので、その head のラウンドが合わせて読んだ差分で数える
     // 求める行は、tool の結果のどれかの行の終わりと合うときだけ読んだとする（長い行の途中の一部は読んだことを示さない）。
     // 接頭辞（diff の印、Read の行番号、grep の位置など）は結果の形ごとに違うので問わない。先頭の [`LINE_CHARS`] 文字で
     // 切った行は、続きがあるので終わりを問わない
@@ -445,7 +445,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
         .find(|t| CHILD_READING.contains(&t.effort.as_str()))
     {
         return Read::Unknown(format!(
-            "{} の周の /code-review は子のエージェントに差分を読ませ、子の記録は数えない",
+            "{} のラウンドの /code-review は子のエージェントに差分を読ませ、子の記録は数えない",
             t.effort
         ));
     }
@@ -464,7 +464,7 @@ fn read_check(pr: &pr_url::Pr, head: &str, dir: &Path) -> Read {
     })
 }
 
-/// pr の追加行のうち、前の周の head から変わったもの。前の周が無ければ None。base（PR の base の SHA）を引ければ、前の周の
+/// pr の追加行のうち、前のラウンドの head から変わったもの。前のラウンドが無ければ None。base（PR の base の SHA）を引ければ、前のラウンドの
 /// PR の差分（分かれ目から前の head まで）に無い行。引けなければ、前の head が祖先のとき `git diff <前の head> <head>` の
 /// 追加行と重なる行で、rebase した head（祖先でない）と base を merge した head は None（base の変更と PR の変更を分けられないので、PR の差分の全部を
 /// 求める）
@@ -506,7 +506,7 @@ fn changed_since(
     Some(out)
 }
 
-/// 読んだかを比べる追加行（ファイルごと）。前の周から変わった行（changed）があればそれに絞る（直した後の周は、直した差分を
+/// 読んだかを比べる追加行（ファイルごと）。前のラウンドから変わった行（changed）があればそれに絞る（直した後のラウンドは、直した差分を
 /// 焦点に読む）。lock のファイルは読まないので除外する。テストのファイル（/code-review の low が除外する）は、
 /// ほかのファイルの行があれば除外する
 fn required_lines(
@@ -517,7 +517,7 @@ fn required_lines(
         m.into_iter().filter(|(f, _)| !is_lock(f)).collect()
     };
     let narrowed = changed.map(not_lock).unwrap_or_default();
-    // 前の周から変わった行が無い（rebase だけ、消すだけの修正）なら、PR の差分の全部を求める
+    // 前のラウンドから変わった行が無い（rebase だけ、消すだけの修正）なら、PR の差分の全部を求める
     let lines = if narrowed.is_empty() {
         not_lock(pr)
     } else {
@@ -534,7 +534,7 @@ fn required_lines(
 /// /code-review の low が除外すると書くテストの形（`test/`、`spec/`、`__tests__/`、`*_test.*`、`*.test.*`、
 /// `fixtures/`、`testdata/`）に、`tests/`、`test_*`、`*_spec.*`、`*.spec.*` を追加したもの
 /// （大文字と小文字を区別しない）。名前に test を含むだけの本体（`latest.rs`）は除外しない（除外すると、
-/// 本体を読まない周を通す。low が `':!*test*'` で除外して読まなかったなら、読んでいないとして回し直す）
+/// 本体を読まないラウンドを通す。low が `':!*test*'` で除外して読まなかったなら、読んでいないとして回し直す）
 fn is_test(path: &str) -> bool {
     let lower = path.to_lowercase();
     let mut parts: Vec<&str> = lower.split('/').collect();
@@ -753,7 +753,7 @@ fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
     }) {
         return None;
     }
-    // NEXT: の対象は worktree の中のディレクトリ。無ければ周の行の worktree、それも無ければ None で起動したディレクトリにする
+    // NEXT: の対象は worktree の中のディレクトリ。無ければラウンドの行の worktree、それも無ければ None で起動したディレクトリにする
     // （依頼文の最初の語は、焦点の文やオプションでありうる）
     let target = target_dir
         .filter(|d| toplevel(d).is_some())
@@ -820,7 +820,7 @@ fn review_words(prompt: &str) -> impl Iterator<Item = &str> {
 
 /// 依頼文の対象のディレクトリ。count-review-rounds が行の worktree を決めるのと同じく、語のうち最初の、在るディレクトリの
 /// 絶対パス（在るディレクトリでない語（和文が続いた、空白で切れた）は飛ばす）。無ければ None（対象を書かない、PR の番号を
-/// 渡した、消えた worktree を渡した周）
+/// 渡した、消えた worktree を渡したラウンド）
 fn review_dir(prompt: &str) -> Option<PathBuf> {
     review_words(prompt)
         .map(|w| PathBuf::from(crate::shell::native(w).as_ref()))
@@ -846,7 +846,7 @@ fn push_text(content: Option<&Value>, out: &mut String) {
     }
 }
 
-/// 読んでいなかった周の次のレベル（xhigh と max は依頼されたときだけ回すので、high の上に上げない）
+/// 読んでいなかったラウンドの次のレベル（xhigh と max は依頼されたときだけ回すので、high の上に上げない）
 fn raised(effort: &str) -> &str {
     if effort == "low" { "medium" } else { "high" }
 }
@@ -858,7 +858,7 @@ mod tests {
     #[test]
     fn test_files_are_named_by_the_patterns_code_review_skips() {
         // /code-review の low が除外すると書く形（test/、spec/、__tests__/、*_test.*、*.test.*、fixtures/、testdata/）
-        // と tests/、test_*。名前に test を含むだけのファイルは本体として求める（除外すると、本体を読まない周を通す）
+        // と tests/、test_*。名前に test を含むだけのファイルは本体として求める（除外すると、本体を読まないラウンドを通す）
         for path in [
             "tests/a.rs",
             "crates/x/tests/common/mod.rs",

@@ -11,7 +11,7 @@
 //!    （`git push -u origin HEAD && gh pr create …`。ADR-0042 の普通に書く形。push の引数や `;` `||` は読まない）
 //! 4. --web を使わない（ブラウザを開かず URL を報告する）
 //! 5. ブランチが新しい ADR を 2 件以上加えていない（1 ブランチ 1 トピック。判定はマージの時点の
-//!    pre-git-merge-check と共有する。レビューの周を回した後にマージで止まると、その周が無駄になる）。
+//!    pre-git-merge-check と共有する。レビューのラウンドを回した後にマージで止まると、そのラウンドが無駄になる）。
 //!    base は --base（`origin/<base>`）、無ければ gh と同じく head のブランチの gh-merge-base の設定、
 //!    それも無ければ既定ブランチ。head は --head（`origin/<head>`）、
 //!    無ければ HEAD。`owner:branch` の head と、-R / --repo / GH_REPO で origin と別のリポジトリに出す

@@ -1623,7 +1623,7 @@ assert_eq allow "$(decision "$out")"
 # pre-merge-check: PR がレビューを受けているか
 # ===========================================================================
 # 止めるのは、レビュー（失敗していない bot のレビューか、ローカルレビューの記録）を 1 度も受けていない PR だけ。
-# 古い head にだけレビューがある PR は止めず、その後に変わったファイルを伝える（もう 1 周回すかはモデルが決める）
+# 古い head にだけレビューがある PR は止めず、その後に変わったファイルを伝える（もう 1 ラウンド回すかはモデルが決める）
 
 it "pre-merge-check: レビューを 1 度も受けていない PR は deny し、次の一手を促す"
 make_fake_gh_merge 'echo 0' 'echo old'
@@ -1743,7 +1743,7 @@ assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "レビューが実行されていません"
 
 it "pre-merge-check: レビューを 1 度も受けていない PR は、ALLOW_UNREVIEWED_HEAD を付けても止める"
-# 1 周目の正規の手順（ローカルレビューの記録）がいつでもあるので、回避する口を置かない
+# 1 ラウンド目の正規の手順（ローカルレビューの記録）がいつでもあるので、回避する口を置かない
 out=$(run_hook pre-merge-check "ALLOW_UNREVIEWED_HEAD=テスト用 $MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "レビューが実行されていません"
@@ -2001,7 +2001,7 @@ assert_contains "$(reason "$out")" "request-rereview.sh"
 assert_not_contains "$(reason "$out")" "ALLOW_UNREVIEWED_HEAD"
 assert_not_contains "$(reason "$out")" "挙動を変えない"
 assert_not_contains "$(reason "$out")" "ユーザーが承認"
-assert_not_contains "$(reason "$out")" "周回上限"
+assert_not_contains "$(reason "$out")" "ラウンド上限"
 
 # 記録があれば再レビューではなくローカルレビューの記録で終える（ADR-0043）。条件は並べない
 # High が残らなければ再レビューではなくローカルレビューの記録で終える（ADR-0043）。条件は並べない
@@ -2047,7 +2047,7 @@ make_fake_gh_merge_local "$LOCAL_ABC" \
 out=$(run_hook pre-merge-check "$MERGE_CMD")
 assert_eq allow "$(decision "$out")"
 
-it "pre-merge-check: Copilot のレビューの後に周回を数え直していても、記録があればマージできる"
+it "pre-merge-check: Copilot のレビューの後にラウンドを数え直していても、記録があればマージできる"
 make_fake_gh_merge_local \
   "printf '%s\n' '<!-- review-rounds-reset -->' '<!-- local-review sha=abc high=0 medium=0 low=0 -->'"
 out=$(run_hook pre-merge-check "$MERGE_CMD")

@@ -21,7 +21,7 @@ assert_contains "$out" "LEVEL: low"
 assert_contains "$out" "TARGET: feat/docs"
 assert_contains "$out" "BASE: main"
 assert_contains "$out" "FILES: 2"
-# 周の数はモデルが決めるので、上限を出さない
+# ラウンドの数はモデルが決めるので、上限を出さない
 assert_not_contains "$out" "ROUNDS"
 
 it "review-level: 文書でないファイルを含む変更は high"
