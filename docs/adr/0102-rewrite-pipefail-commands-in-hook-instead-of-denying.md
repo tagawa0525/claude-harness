@@ -16,7 +16,7 @@ description: require-pipefail は止める形を拒否せず、許可の判断�
 require-pipefail（`crates/claude-hooks/src/rules/require_pipefail.rs`）は、`nix build`、`nix flake check`、`cargo`、
 `run-checks.sh` を、後ろのステージに tail か head があるパイプの途中に置き、pipefail のシェルのオプションが無い形を
 拒否していた。エスケープは無く、拒否の後のモデルの動きは、`set -o pipefail;` を前に付けて同じコマンドを打ち直す
-ことにほぼ決まっている。xlc-e5 のセッションでは 2026-11-19 の約 3 時間に、親と担当の合計で 17 回の拒否と打ち直しが
+ことにほぼ決まっている。xlc-e5 のセッションでは 2026-11-19 の約 3 時間に、親とサブエージェントの合計で 17 回の拒否と打ち直しが
 あった（#355 の本文。xlc-e5 の振り返りが伝えた数で、このリポジトリでは数えていない）。
 
 hook の文書（https://code.claude.com/docs/en/hooks の PreToolUse decision control、2026-11-20 に読んだ）は、
@@ -110,11 +110,11 @@ hook の文書（https://code.claude.com/docs/en/hooks の PreToolUse decision c
 
 ## 補足
 
-- 2026-11-20: このブランチのレビューの途中で、子のシェルの文字列の扱いを 2 度作り直した。1 周目の指摘
-  （`bash -c 'cargo test | tail'` の外に付けても効かない）の後、文字列の中の対象を全部拒否した。2 周目の指摘
+- 2026-11-20: このブランチのレビューの途中で、子のシェルの文字列の扱いを 2 度作り直した。1 ラウンド目の指摘
+  （`bash -c 'cargo test | tail'` の外に付けても効かない）の後、文字列の中の対象を全部拒否した。2 ラウンド目の指摘
   （`ssh host cargo test | tail` のように外に付けて効く形まで拒否する）の後、文字列の中のコマンドの `piped_into` と、
   文字列を実行するコマンドの `piped_into` の長さの差で文字列の中の後ろのステージを出し、その中に tail / head が
-  あるときだけ拒否する形にした。3 周目で、その形が効かない pipefail を付けて書き換える反例が出たので捨て、全部
+  あるときだけ拒否する形にした。3 ラウンド目で、その形が効かない pipefail を付けて書き換える反例が出たので捨て、全部
   拒否する形に戻した。反例: `bash -c 'cargo test 2>&1 | grep -v warn' | tail`（文字列の中のパイプが tail でない）、
   `bash -c 'cargo build; echo done' | tail`（対象が文字列の最後でない）、`bash -c "eval 'cargo test | tail'"`
   （`eval` の文字列の段を飛ばして数えた）、`script -qc 'cargo test' /dev/null | tail`（中の終了コードで終わらない）

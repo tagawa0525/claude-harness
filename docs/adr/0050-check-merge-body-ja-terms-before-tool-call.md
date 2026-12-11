@@ -86,7 +86,7 @@ pre-merge-commit の中で先に検査することもできない。
   ので、分岐していてマージコミットを作るときの件名の誤りは、今までどおり commit-msg が数分後に拒む。`--no-ff` でも、
   マージするものが既に取り込まれていれば（Already up to date）git はコミットせず commit-msg を呼ばないが、このルールは
   件名で止める（件名を直せば通る）
-- マージの衝突の後に `git commit` でマージを終える形も、pre-merge-commit（pre-commit から呼ぶ）の後に commit-msg が
+- マージのコンフリクトの後に `git commit` でマージを終える形も、pre-merge-commit（pre-commit から呼ぶ）の後に commit-msg が
   走る。このルールは `git merge` だけを見て、`git commit` のメッセージは ADR-0073 の check-commit-message が commit-msg と
   同じ検査で先に見る（#445）
 - 同じコマンドの前段が `-F` のファイルを引数に取るかリダイレクトで書く形は、書いた後の本文を実行の前に読めないので、

@@ -31,7 +31,7 @@ issues: ["#478"]
   ことになり、ADR-0021 が機械に移した判断が戻る
 - スクリプトの判定の置き方: はじめは、比較だけを `claude-hooks same-pr-diff <owner>/<repo> <base> <旧> <新>` として出し、
   記録の読み取りと比較元の選び方は bash（jq と awk）と Rust の両方に書いた。ローカルレビューで、形の崩れた記録や
-  コメントの 2 行目の記録の扱いが両者で食い違い、`decide-next.sh` が通すと言った head を hook が止める例が 2 周続けて
+  コメントの 2 行目の記録の扱いが両者で食い違い、`decide-next.sh` が通すと言った head を hook が止める例が 2 ラウンド続けて
   見つかったので、判定の全体を `local-review-covers` に移した
 - スクリプトの cwd の確認: 一時、`local-review-covers` は cwd の `remote.origin.url` が PR の GitHub のリポジトリのときだけ
   比べた（無関係なリポジトリで `git fetch` しないため）。ローカルレビューで、fork の clone（origin が fork）、ssh の別名、
