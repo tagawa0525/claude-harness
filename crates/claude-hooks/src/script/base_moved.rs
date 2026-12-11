@@ -8,7 +8,7 @@
 //! ブランチで比べる。--base が origin 以外のリモートの追跡ブランチなら fetch せず WARN を出す）。揃わない clone では、--base を渡されたときだけ fetch せずに比べ
 //! （リモートの無いリポジトリでは --base main を渡す）、--base がローカルのブランチでなければ WARN を出す。渡されなければ比べずに
 //! UNVERIFIED を出す。ほかのセッションが同じファイルを main に入れていると、マージの
-//! 直前の rebase まで気付けない。通知するだけで失敗にはしない（同じパスを触っても、衝突するとは限らない）。
+//! 直前の rebase まで気付けない。通知するだけで失敗にはしない（同じパスを触っても、コンフリクトするとは限らない）。
 //!
 //! 出力:
 //! - BASE が分岐点から進み、進んだ変更とブランチの変更が同じパスを触るときだけ:
@@ -252,7 +252,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     let paths: Vec<String> = common.iter().map(|p| super::wait_step::quote(p)).collect();
     println!(
-        "NEXT: git diff {fork}..{head} -- {} で {base} の変更を読む。同じ変更の二重なら作業を止め、衝突しうるなら PR 本文の Summary（/delegate のサブエージェントは報告）に書いて進める",
+        "NEXT: git diff {fork}..{head} -- {} で {base} の変更を読む。同じ変更の二重なら作業を止め、コンフリクトしうるなら PR 本文の Summary（/delegate のサブエージェントは報告）に書いて進める",
         paths.join(" ")
     );
     finish(warned)

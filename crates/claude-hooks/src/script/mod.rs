@@ -49,7 +49,7 @@ mod worktree_add;
 type Script = fn(&[String]) -> i32;
 
 /// サブコマンドの名前と実装。名前の順に並べる（使い方の文の一覧もここから作る。スクリプトを追加する PR どうしが、
-/// 一覧の 1 行で衝突しないように）
+/// 一覧の 1 行でコンフリクトしないように）
 const SCRIPTS: &[(&str, Script)] = &[
     ("base-moved", base_moved::main),
     ("branch-topics", branch_topics::main),

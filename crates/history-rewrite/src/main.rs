@@ -27,7 +27,7 @@
 //!       - 変更のある worktree は、commit-refs remap で番号を付け直し、書き換えたファイルのうち手を付けていないものを
 //!         新しい内容にし、変えたものに同じ変換を当てる。ステージしていたパスは、ステージし直す（git rm --cached で
 //!         除外したパスは除外したまま、git add -N のパスは add -N のまま）
-//!       - 機械で合わせられない worktree（対応表に無いコミット、部分のステージ、衝突やマージ、cherry-pick、revert、
+//!       - 機械で合わせられない worktree（対応表に無いコミット、部分のステージ、コンフリクトやマージ、cherry-pick、revert、
 //!         rebase、bisect の途中、assume-unchanged か skip-worktree の印のあるパス、index.lock を持たれた index、
 //!         パスの増減を含む書き換え、変換か remap が止まるファイル）は、何も変えずに LEFT に出す
 //!

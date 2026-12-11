@@ -121,7 +121,7 @@ fn path_in(w: &Path, p: &[u8]) -> PathBuf {
 }
 
 /// `ls-files -s -z` と `ls-tree -r -z` の行を、パスから「モードと番号」への表にする。ls-files のステージが 0 でない項
-/// （衝突の項）があれば残す
+/// （コンフリクトの項）があれば残す
 fn entries(raw: &[u8]) -> Result<HashMap<Vec<u8>, String>, Leave> {
     let mut out = HashMap::new();
     for line in raw.split(|b| *b == 0).filter(|l| !l.is_empty()) {
@@ -135,7 +135,7 @@ fn entries(raw: &[u8]) -> Result<HashMap<Vec<u8>, String>, Leave> {
             (fields[0], fields[2])
         } else {
             if fields.get(2) != Some(&"0") {
-                return Err(Leave(format!("衝突の途中（{}）", text(&path))));
+                return Err(Leave(format!("コンフリクトの途中（{}）", text(&path))));
             }
             (fields[0], fields[1])
         };
@@ -232,7 +232,7 @@ fn plan(w: &Path, old: &str, mapping: &CommitMap) -> Result<Plan, Halt> {
     }
     let rewritten = rewritten_paths(w, old, new)?;
 
-    // 衝突の項は先に見る（refresh は衝突の項があると needs merge で失敗し、理由を取り違える）
+    // コンフリクトの項は先に見る（refresh はコンフリクトの項があると needs merge で失敗し、理由を取り違える）
     let index = entries(&plain(w, &["ls-files", "-s", "-z"])?)?;
     let tree = entries(&plain(w, &["ls-tree", "-r", "-z", "--full-tree", old])?)?;
 

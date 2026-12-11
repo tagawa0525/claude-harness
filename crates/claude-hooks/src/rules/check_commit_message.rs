@@ -605,7 +605,7 @@ exit 0
     #[cfg(unix)]
     #[test]
     fn checks_commit_that_concludes_a_merge() {
-        // マージの衝突の後に git commit で終える形（MERGE_HEAD がある）も、同じ commit-msg が走る
+        // マージのコンフリクトの後に git commit で終える形（MERGE_HEAD がある）も、同じ commit-msg が走る
         let fake = Fake::new("merge-head");
         std::fs::write(fake.dir.0.join(".git/MERGE_HEAD"), "0".repeat(40) + "\n").unwrap();
         assert!(only_deny(&fake.check(&format!("git commit -m '{LONG}'"))).contains("❌"));

@@ -93,7 +93,7 @@ fn a_base_that_moved_and_touched_the_same_paths_is_reported() {
         text(&out.stdout),
         format!(
             "BASE_MOVED: main が分岐点から 2 commits 進んでいる（先頭 {head}、分岐点 {fork}）\nCOMMON: src/a.txt\n\
-             NEXT: git diff {fork}..{head} -- src/a.txt で main の変更を読む。同じ変更の二重なら作業を止め、衝突しうるなら PR 本文の Summary（/delegate のサブエージェントは報告）に書いて進める\n\
+             NEXT: git diff {fork}..{head} -- src/a.txt で main の変更を読む。同じ変更の二重なら作業を止め、コンフリクトしうるなら PR 本文の Summary（/delegate のサブエージェントは報告）に書いて進める\n\
              BEHIND: 2\n",
             head = head.trim(),
             fork = &fork.trim()[..head.trim().len()]
