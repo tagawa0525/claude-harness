@@ -81,7 +81,7 @@ fn number(arg: &str) -> std::result::Result<u32, UsageError> {
     arg.parse().ok().filter(|&n| n > 0).ok_or(UsageError)
 }
 
-/// 予約を使わずに置いておく日数の既定。担当が記録を作るまでに数日かかっても解放しない。
+/// 予約を使わずに置いておく日数の既定。サブエージェントが記録を作るまでに数日かかっても解放しない。
 const STALE_DAYS: u64 = 30;
 
 fn days(arg: &str) -> std::result::Result<u64, UsageError> {

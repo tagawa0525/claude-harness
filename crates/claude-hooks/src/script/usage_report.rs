@@ -1,12 +1,12 @@
 //! `claude-hooks script usage-report [--since <日時>] [--until <日時>] [--repo <リポジトリ>]... [TRANSCRIPT]`: Claude Code の
-//! 会話の記録から、区間の費用（ドル）を親・担当・レビュー・振り返りに分けて出す（ADR-0088。
+//! 会話の記録から、区間の費用（ドル）を親・サブエージェント・レビュー・振り返りに分けて出す（ADR-0088。
 //! `~/.claude/scripts/usage-report.sh` が呼ぶ。使い方と出力の形は sh の冒頭）。
 //!
 //! 記録の隣の `<セッション>/subagents/*.jsonl`（サブエージェントの記録）も読む。サブエージェントの区分は次で決める:
 //! 最初の依頼文が `Review target:` で始まるか（/code-review が渡す依頼文）、隣の .meta.json の name が `code-review` で
 //! 始まれば（/code-review が付ける名前。`code-review-2` など）レビュー。最初に読み込んだスキル（Skill ツールで呼ぶか、
 //! skills/<名前>/SKILL.md を Read か Bash で読む）が retro なら振り返り。スキルを読み込んでいなければ依頼文の最初の
-//! `/<スキル> を` が retro なら振り返り。ほかは担当。区間に応答の無い記録は数えない。
+//! `/<スキル> を` が retro なら振り返り。ほかはサブエージェント。区間に応答の無い記録は数えない。
 //!
 //! 1 回の応答は本文と tool_use などで複数の行に同じ message.id と usage で記録されるので、記録ごとに message.id の
 //! 2 行目からを数えない。記録の形は Claude Code の公開の仕様ではないので、価格表に無いモデル、書き込みの内訳
@@ -43,7 +43,7 @@ const HAIKU_5_5_LIMIT: u64 = 100_000;
 type Price = [f64; 5];
 
 const REWRITE_TOKENS: u64 = 250_000;
-const KINDS: [&str; 4] = ["親", "担当", "レビュー", "振り返り"];
+const KINDS: [&str; 4] = ["親", "サブエージェント", "レビュー", "振り返り"];
 const TOKEN_KEYS: [&str; 5] = ["input", "write_5m", "write_1h", "read", "output"];
 // Windows の Read の file_path は `\` で区切る
 static SKILL_FILE: LazyLock<Regex> =
@@ -253,7 +253,7 @@ fn invoked_skill(content: Option<&Value>) -> Option<String> {
                     .to_string(),
             );
         }
-        // 自動モードの担当は、ファイルを Read でなく Bash の cat や sed で読む
+        // 自動モードのサブエージェントは、ファイルを Read でなく Bash の cat や sed で読む
         let key = match name {
             Some("Read") => "file_path",
             Some("Bash") => "command",
@@ -449,7 +449,7 @@ fn read_transcript(
 
 fn kind_of(prompt: &str, skill: Option<String>, name: &str) -> &'static str {
     // 依頼文は親が書くので形がそろわない（「/retro を」「`retro` を Skill で」「（/retro）を行って」）。依頼文の語でなく、
-    // 担当が最初に読み込んだスキルで分け、スキルを読み込まずに進めた記録だけ依頼文の「/<スキル> を」で分ける
+    // サブエージェントが最初に読み込んだスキルで分け、スキルを読み込まずに進めた記録だけ依頼文の「/<スキル> を」で分ける
     if prompt.starts_with("Review target:") || name.starts_with("code-review") {
         return "レビュー";
     }
@@ -457,12 +457,12 @@ fn kind_of(prompt: &str, skill: Option<String>, name: &str) -> &'static str {
     if skill.as_deref() == Some("retro") {
         "振り返り"
     } else {
-        "担当"
+        "サブエージェント"
     }
 }
 
 /// サブエージェントの記録の隣の .meta.json の name（/code-review が起動したものは `code-review`、`code-review-2` など）。
-/// 親が自由に書く description は「/code-review の指摘を直す」のような担当にも付くので見ない。meta や name の無い記録は空
+/// 親が自由に書く description は「/code-review の指摘を直す」のようなサブエージェントにも付くので見ない。meta や name の無い記録は空
 fn meta_name(path: &Path) -> Result<String, ReportError> {
     let mut meta = path.as_os_str().to_owned();
     if let Some(stem) = path.to_str().and_then(|p| p.strip_suffix(".jsonl")) {

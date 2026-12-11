@@ -936,13 +936,13 @@ fn a_test_only_diff_must_be_read_in_its_test_files() {
 
 #[test]
 fn only_code_review_transcripts_started_after_the_round_count() {
-    // 前の周の記録、ほかのサブエージェント（差分を書いた担当など）の記録、周の行の直後に始まっていない記録は、この周に
+    // 前の周の記録、ほかのサブエージェント（差分を書いたサブエージェントなど）の記録、周の行の直後に始まっていない記録は、この周に
     // 読んだことを示さない
     let fake = FakeGh::new();
     reviewed_in_session(&fake, &[HEAD]);
     transcript(&fake, "old", "code-review", "low", BEFORE, &[READ_DIFF]);
     transcript(&fake, "other", "simplify", "low", AFTER, &[READ_DIFF]);
-    // 同じセッションで後に回した、別の PR の周（/delegate の担当は親のセッションを共有する）
+    // 同じセッションで後に回した、別の PR の周（/delegate のサブエージェントは親のセッションを共有する）
     transcript(
         &fake,
         "later",
@@ -1238,7 +1238,7 @@ fn a_review_whose_children_read_the_diff_needs_a_reason() {
 
 #[test]
 fn a_review_of_another_worktree_started_at_the_same_time_does_not_count() {
-    // /delegate の担当は親のセッションを共有し、同じ頃に別の PR を回す。周の行に書いた worktree と依頼文の対象で分ける
+    // /delegate のサブエージェントは親のセッションを共有し、同じ頃に別の PR を回す。周の行に書いた worktree と依頼文の対象で分ける
     let fake = FakeGh::new();
     reviewed_at(&fake, &[]);
     let [own, other] = ["wt-a", "wt-b"].map(|name| {

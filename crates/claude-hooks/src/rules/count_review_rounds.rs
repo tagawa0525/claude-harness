@@ -5,8 +5,8 @@
 //! 修正が誰にも読まれずに残るか、別の名前のブランチに移す回り道を誘うため。
 //!
 //! - 数える呼び出し: Skill の `code-review` だけ。対象は引数の中で最初にある、ディレクトリとして在る絶対パス（無ければ
-//!   hook の cwd）で、その worktree がチェックアウトしているブランチを数える。親が Agent で担当にレビューを依頼する
-//!   周も、担当が呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
+//!   hook の cwd）で、その worktree がチェックアウトしているブランチを数える。親が Agent でサブエージェントにレビューを依頼する
+//!   周も、サブエージェントが呼ぶ Skill で数える。Agent の prompt は見ない（自然文から「/code-review を頼む」を見分ける判定は、
 //!   否定や別のスキルを呼ぶ文に当たるか、依頼する文を落とした）
 //! - 保存先: リポジトリの共通の git ディレクトリの `claude-review-rounds/<ブランチ名>`（`/` は `%2F`）。1 行が 1 周で、
 //!   回したときの HEAD と時刻と、呼んだセッションの ID と、回した worktree を書く。worktree を消して作り直しても、rebase で HEAD が変わっても数は残る。ブランチの
@@ -155,7 +155,7 @@ pub(crate) fn round_ran_at(dir: &Path, head: &str) -> Option<(PathBuf, bool)> {
 
 fn context(branch: &str, round: usize) -> String {
     format!(
-        "ブランチ {branch} のローカルの /code-review の {round} 周目です（担当と親の周の合計。rebase の後の周も数えます）。\
+        "ブランチ {branch} のローカルの /code-review の {round} 周目です（サブエージェントと親の周の合計。rebase の後の周も数えます）。\
          周の数では止めません。直した後にもう 1 周回すかは、修正の大きさと危険で決めます（/git-merge の「直す指摘の基準」の「終わり」の項）。"
     )
 }

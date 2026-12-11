@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude/scripts/wait-step.sh（/delegate の担当が、ターンを終えずに待つ 1 ステップ）の配備の確認
+# claude/scripts/wait-step.sh（/delegate のサブエージェントが、ターンを終えずに待つ 1 ステップ）の配備の確認
 #
 # 実行: bash claude/tests/scripts/wait-step.sh（まとめて実行: bash claude/tests/scripts.sh）
 

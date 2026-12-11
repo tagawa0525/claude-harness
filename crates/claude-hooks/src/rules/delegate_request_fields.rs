@@ -11,7 +11,7 @@
 //! - 見出し: 行頭が欄の名前で始まり、直後に `:` か `（…）:` が続く行（`前提:`、`前提（確かめていない）:`）。`（…）` の
 //!   中には 1 段の入れ子の括弧を入れてよい（出典を括弧で添える）
 //! - 「変える範囲」の欄の内容: 見出し（`（…）` の限定を含む）から次の欄の見出し（無ければ依頼の終わり）までに
-//!   `issue` の語（大文字と小文字を区別しない。`docs/issues` も当たる）があること。担当が作業中に見つけた別の
+//!   `issue` の語（大文字と小文字を区別しない。`docs/issues` も当たる）があること。サブエージェントが作業中に見つけた別の
 //!   トピックを、範囲の外だとして報告にだけ残さないため。語があるかだけを見て、否定の文（「issue は作らない」）は
 //!   見分けない
 //!
@@ -108,7 +108,7 @@ fn description_finding(input: &Input) -> Option<Finding> {
     description_error(input).map(|error| {
         Finding::Deny(format!(
                 "/delegate を呼ぶ Agent の description の{error}（description: 「{}」）。\n\
-                 担当に触れる報告と通知で、どのモデルの担当かを見分けるため、description の先頭にモデル名を書きます（~/.claude/skills/delegate/references/requesting.md）。\n\
+                 サブエージェントに触れる報告と通知で、どのモデルのサブエージェントかを見分けるため、description の先頭にモデル名を書きます（~/.claude/skills/delegate/references/requesting.md）。\n\
                  判定: 先頭が英字のモデル名（`Opus`、`Sonnet 4.6` など）と `:` で始まるかを見ます。model を渡した呼び出しは、その名前で始まるかも見ます（subagent_type が fork なら model は無視されるので見ません）。\n\
                  修正方法: description を `<モデル名>: <作業>` の形（例: `Opus: 履歴の書き換えツールの PR`）にして、Agent を呼び直してください。model を渡すときはそのモデルの名前を、渡さないときと fork は親のモデルの名前を書きます。",
                 input.description,
@@ -254,7 +254,7 @@ impl Rule for DelegateRequestFields {
         {
             findings.push(Finding::Deny(format!(
                 "/delegate を呼ぶ依頼の「{scope}」の欄に issue の保存先がありません（{place}）。\n\
-                 担当は作業中に見つけた別のトピック（既存の不具合、残った作業）を issue に書きますが、欄に issue が無いと範囲の外だとして報告にだけ書き、親が気づかなければ残りが失われます（依頼する側の文の規則だけでは守られませんでした）。\n\
+                 サブエージェントは作業中に見つけた別のトピック（既存の不具合、残った作業）を issue に書きますが、欄に issue が無いと範囲の外だとして報告にだけ書き、親が気づかなければ残りが失われます（依頼する側の文の規則だけでは守られませんでした）。\n\
                  判定: 「{scope}」の見出しから次の欄の見出しまで（無ければ依頼の終わりまで）に `issue` の語（大文字と小文字は区別しない。`docs/issues/` も当たる）があることを見ます。\n\
                  修正方法: 「{scope}」の欄に、リポジトリの issue の保存先（`docs/issues/`、または「GitHub の issue（新しい issue の作成と、#N への追記）」）を追加して、Agent を呼び直してください。",
                 scope = FIELDS[SCOPE],
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn missing_fields_reason_points_to_the_requester_guide() {
-        // 依頼の定型は親だけが読む references/requesting.md にあり、担当の読む references/working.md には無い
+        // 依頼の定型は親だけが読む references/requesting.md にあり、サブエージェントの読む references/working.md には無い
         let prompt = COMPLETE.replace("完成の形: テストが通る\n", "");
         let reason = deny_reason(&check(&prompt)).to_string();
         assert!(

@@ -1,4 +1,4 @@
-//! delegate-report-fields: /delegate の担当の報告に、「除外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
+//! delegate-report-fields: /delegate のサブエージェントの報告に、「除外したもの、後回しにしたもの」の欄があるかを確かめる（ADR-0098）
 //!
 //! 報告の書式（~/.claude/skills/delegate/references/working.md の手順 9）は、「親が先に読む要点」の直後にこの欄を置く。
 //! 欄に書くもの（除外したものと後回しにしたもの。何を書くかは、同じ手順 9 の欄の説明）が成功の報告に
@@ -26,12 +26,12 @@ pub struct DelegateReportFields;
 const SUMMARY: &str = "親が先に読む要点";
 /// その直後に置く節の名前
 const DEFERRED: &str = "除外したもの、後回しにしたもの";
-/// DEFERRED の前の名前。この hook が入った後も、前の working.md を読んだ担当（スキルの claude-sync がまだの機械と、
-/// 配備の前から動いている担当）は前の名前で報告するので、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）。
+/// DEFERRED の前の名前。この hook が入った後も、前の working.md を読んだサブエージェント（スキルの claude-sync がまだの機械と、
+/// 配備の前から動いているサブエージェント）は前の名前で報告するので、移行の間は受け付ける（すべての機械に入った後に取り除く。#461）。
 /// 逆の向き（新しいスキルと前の hook）は覆わないので、スキルだけを先に claude-sync しない
 const DEFERRED_FORMER: &str = "外したもの、後回しにしたもの";
 
-/// 見出しの名前の部分が DEFERRED の節なら、書かれた名前（DEFERRED か DEFERRED_FORMER）。拒否の文は、担当が書いた名前で
+/// 見出しの名前の部分が DEFERRED の節なら、書かれた名前（DEFERRED か DEFERRED_FORMER）。拒否の文は、サブエージェントが書いた名前で
 /// 示す（新しい名前で示すと、見出しの名前を直せばよいと読める）
 fn deferred_name(title: &str) -> Option<&'static str> {
     [DEFERRED, DEFERRED_FORMER]
@@ -161,10 +161,10 @@ impl Rule for DelegateReportFields {
             format!("「{DEFERRED}」の節がありません")
         };
         vec![Finding::Deny(format!(
-            "/delegate の担当の報告（`## {SUMMARY}` で始まる節を持つメッセージ）で、{problem}。\n\
+            "/delegate のサブエージェントの報告（`## {SUMMARY}` で始まる節を持つメッセージ）で、{problem}。\n\
              除外したものと後回しにしたものが成功の報告に埋もれないよう、報告は「{SUMMARY}」の直後に「{DEFERRED}」の節を置きます（~/.claude/skills/delegate/references/working.md の手順 9）。\n\
              判定: コードブロック（``` か ~~~ のフェンスの間）の外の、行頭の `## ` の見出しを節とし、`## {SUMMARY}` の次の節が `## {DEFERRED}`（後ろに括弧の限定を 1 つ続けてもよい。移行の間は前の名前の `## {DEFERRED_FORMER}` も受け付ける）で、内容が空白だけでないことを見ます。\n\
-             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から除外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が依頼した担当の報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
+             修正方法: `## {SUMMARY}` の節の直後に `## {DEFERRED}` の節を置き、検査や対象から除外したもの、skip、条件を狭めて通したもの、issue にして残したレビューの指摘、測らずに置いた値や組と仮定、自分が依頼したサブエージェントの報告から受け入れた除外を書いて（無ければ「なし」と書いて）、送り直してください。報告の書式を引用するだけのメッセージなら、引用をコードブロック（```）に入れてください。"
         ))]
     }
 }

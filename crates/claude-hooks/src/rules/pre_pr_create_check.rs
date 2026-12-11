@@ -56,7 +56,7 @@ const NEXT_STEPS: &str = "PR を作ったら、gh pr create が出力した URL 
 - レビューコメントに対応する場合 → /gh-pr-review
 - レビューの後にマージする場合 → /gh-pr-merge
 - 状態を確かめる場合 → /git-info
-/delegate の担当は、待ち方とマージをこの案内でなく、/delegate の受ける側の手順（~/.claude/skills/delegate/references/working.md の「作業中の規則」の待ちの項と、手順 10「許可の後にマージする」）に従う";
+/delegate のサブエージェントは、待ち方とマージをこの案内でなく、/delegate の受ける側の手順（~/.claude/skills/delegate/references/working.md の「作業中の規則」の待ちの項と、手順 10「許可の後にマージする」）に従う";
 
 /// `--x=value` 形式なら value を、そうでなければそのまま
 pub(super) fn strip_opt_prefix<'a>(arg: &'a Arg, names: &[&str]) -> &'a str {

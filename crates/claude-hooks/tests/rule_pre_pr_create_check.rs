@@ -150,7 +150,10 @@ fn the_next_steps_defer_to_the_delegate_rules_for_workers() {
     let context = out["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap_or_default();
-    assert!(context.contains("/delegate の担当"), "{context}");
+    assert!(
+        context.contains("/delegate のサブエージェント"),
+        "{context}"
+    );
     assert!(
         context.contains("手順 10「許可の後にマージする」"),
         "{context}"
