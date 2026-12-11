@@ -21,7 +21,7 @@ Copilot code review の消費が増えた。数値は GitHub の API（PR のレ
   Balanced に変えたため（[changelog](https://github.blog/changelog/2026-10-02-copilot-code-review-api-support-and-new-default-effort-level)）。
   個人の設定（Copilot settings → Code review → Review effort level）を 2026-10-12 に Lite に戻した。設定の変更で、
   コードの変更はない
-- `decide-next.sh` のラウンド回の上限（5）は守られていない。2026-09-01 以降に作った PR のうち 23 件が 6 回以上レビューされ、
+- `decide-next.sh` のラウンドの上限（5）は守られていない。2026-09-01 以降に作った PR のうち 23 件が 6 回以上レビューされ、
   数え直しの印はどれにも無い。上限は回数だけを見るので、価値の低いラウンドも上限まで回る
 
 2026-09-19 からのレビュー本文（`<!-- ccr-overview-v2 -->`）は、指摘ごとに重大度（High / Medium / Low）と、その回に
