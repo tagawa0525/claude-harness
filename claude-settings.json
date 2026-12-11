@@ -154,7 +154,7 @@
       "WebFetch(domain:www.anthropic.com)",
       "WebSearch"
     ],
-    "defaultMode": "default",
+    "defaultMode": "auto",
     "deny": [
       "Bash(sudo:*)",
       "Read(~/.ssh/**)",
