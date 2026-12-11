@@ -99,3 +99,4 @@
 * [ADR-0112: 環境に固有の値を、環境の層が持つ 1 つの設定ファイルから claude-hooks が読む](0112-read-site-values-from-one-config-file.md) - 環境に固有の値を、環境の層が持つ 1 つの設定ファイルから claude-hooks が読む
 * [ADR-0113: GitHub Enterprise のホストを、gh の GH\_HOST でなくハーネスの変数 CLAUDE\_HOOKS\_GITHUB\_HOSTS で受ける](0113-list-github-enterprise-hosts-in-harness-variable.md) - GitHub Enterprise のホストを、gh の GH_HOST でなくハーネスの変数 CLAUDE_HOOKS_GITHUB_HOSTS で受ける
 * [ADR-0114: NixOS でない Linux には、Windows と同じスクリプトで cargo install と claude-setup により入れる](0114-install-on-linux-without-nix-with-the-windows-script.md)
+* [ADR-0115: 配る設定の permissions.defaultMode を auto にし、セッションを auto モードで始める](0115-start-sessions-in-auto-permission-mode.md)
