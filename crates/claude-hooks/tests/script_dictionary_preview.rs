@@ -186,7 +186,7 @@ fn only_assistant_text_outside_fences_is_read_once() {
     // サブエージェントの記録も読む。同じ行は 1 回だけ数える
     h.write(
         "p1/s1/subagents/agent-1.jsonl",
-        &format!("{}\n", assistant("説明の写しです。\n担当の行")),
+        &format!("{}\n", assistant("説明の写しです。\nサブエージェントの行")),
     );
     let r = h.preview(&[], &[("", 0)]);
     assert_eq!(r.code, 0, "{}", r.err);

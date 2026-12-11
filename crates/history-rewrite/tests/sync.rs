@@ -226,13 +226,13 @@ fn fixture() -> &'static Fixture {
         let removed = worktree("removed", "--detach", &second);
         removed.git(&["rm", "-q", "--cached", "a.md"]);
         w.insert("removed", removed);
-        // 衝突を解いてステージしたマージの途中（MERGE_HEAD が古い履歴のコミットを指す）
+        // コンフリクトを解いてステージしたマージの途中（MERGE_HEAD が古い履歴のコミットを指す）
         let side = worktree("side-branch", "-bside", &first);
         side.write("notes.md", "横の記録\n");
         side.commit("docs: side notes\n");
         repo.git(&["worktree", "remove", &side.path.display().to_string()]);
         let merging = worktree("merging", "--detach", &second);
-        assert!(!merging.output(&["merge", "-q", "side"], None).status.success(), "notes.md の add/add で衝突するはず");
+        assert!(!merging.output(&["merge", "-q", "side"], None).status.success(), "notes.md の add/add でコンフリクトするはず");
         merging.write("notes.md", &format!("{} の記録\n横の記録\n", &first[..8]));
         merging.git(&["add", "notes.md"]);
         w.insert("merging", merging);
@@ -260,7 +260,7 @@ fn fixture() -> &'static Fixture {
         permissions.set_readonly(true);
         std::fs::set_permissions(readonly.path.join("a.md"), permissions).unwrap();
         w.insert("readonly", readonly);
-        // 操作の印の無い衝突の項（stash pop や apply --3way の衝突と同じ index）
+        // 操作の印の無いコンフリクトの項（stash pop や apply --3way のコンフリクトと同じ index）
         let unmerged = worktree("unmerged", "--detach", &second);
         let blob = unmerged.git(&["rev-parse", "HEAD:b.md"]);
         let mut info = format!("0 {}\tb.md\n", "0".repeat(40));
@@ -650,7 +650,7 @@ fn conflict_entries_without_an_operation_are_left_as_a_conflict() {
     let f = fixture();
     assert!(
         f.stdout
-            .contains(&format!("LEFT: {} (衝突の途中", f.path("unmerged"))),
+            .contains(&format!("LEFT: {} (コンフリクトの途中", f.path("unmerged"))),
         "{}",
         f.stdout
     );

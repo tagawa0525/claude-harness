@@ -2,8 +2,8 @@
 //! decide-next.sh も読む）。
 //!
 //! 出力:
-//! - `ROUND: <n>`: PR の上の Copilot のレビューの件数（周回の数そのものではない。decide-next.sh がレビューの要求の件数と
-//!   突き合わせて周回を決める）。0 なら `NOTE:` の行だけを続けて終える
+//! - `ROUND: <n>`: PR の上の Copilot のレビューの件数（ラウンドの数そのものではない。decide-next.sh がレビューの要求の件数と
+//!   突き合わせてラウンドを決める）。0 なら `NOTE:` の行だけを続けて終える
 //! - `REVIEW_ID`、`STATE`、`HEADLINE`（本文の 1 行目）
 //! - `REVIEW_FAILED: yes|no`: Copilot がレビューできずに終わったレビューか
 //! - `SUCCESSFUL_REVIEWS: <n>`: 失敗していない Copilot のレビューの件数（文書だけの PR は、一度でも成功していれば後の
@@ -76,7 +76,7 @@ pub fn summary(pr: &pr_url::Pr) -> Result<String, i32> {
             out.push('\n');
         }};
     }
-    // Copilot のレビューを提出の順に全件（周回の数に全件が要る）。--paginate に配列を返す --jq を渡すと、ページごとの
+    // Copilot のレビューを提出の順に全件（ラウンドの数に全件が要る）。--paginate に配列を返す --jq を渡すと、ページごとの
     // 配列がつながって不正な JSON になるので、要素を 1 つずつ出させて読む
     let stdout = crate::gh::output_for_repo(
         pr,
@@ -235,7 +235,7 @@ fn suppressed_section<'a>(lines: &[&'a str]) -> Vec<&'a str> {
 
 /// v2 の本文（2026-09-19 から）の節。指摘ごとに重大度のアイコン（alt="High severity" など）を持ち、節は見出しの行
 /// （`<summary><strong>…`）で分かれる。"N open findings"（2026-09 の本文は "Open (N)"）は開いている指摘（その回の
-/// 新しい指摘と、前の周から残る指摘。"- " で始まる行）、"Previously missed" は前の周で見落とした、変わっていない
+/// 新しい指摘と、前のラウンドから残る指摘。"- " で始まる行）、"Previously missed" は前のラウンドで見落とした、変わっていない
 /// コードへの指摘（入れ子の `<summary>` の行。本文にだけあってスレッドにならない）。ほかの節（解決した指摘、
 /// "What changed in this PR" の変更の一覧など）は数えない。節は外側の `</details>` で閉じる（Previously missed の中の
 /// 入れ子の `<details>` は深さで数える）。節の切り替えを見出しの行だけで行うのは、指摘の題名に同じ語が入りうるため

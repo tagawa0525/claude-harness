@@ -10,11 +10,11 @@
 //! - `FILES: <変更ファイルの数>`
 //! - `LEVEL: low | medium | high`: 差分のどのファイルも下の「文書」なら low。文書のほかが設定のファイル（`is_settings`）
 //!   だけで、その追加した行と消した行が合わせて `SMALL_SETTINGS_LINES` 以下なら medium。ほかは high。指摘の上限が高いと
-//!   文書の周ごとに 8〜10 件が出て、指摘の数が収束の目安にならない（ADR-0066）
+//!   文書のラウンドごとに 8〜10 件が出て、指摘の数が収束の目安にならない（ADR-0066）
 //! - `NEXT: /code-review <LEVEL> <WORKTREE>（…）`: 回す 1 行。WORKTREE が none なら対象を `<PR の URL>` にし、PR が無い
 //!   ときの取り出し方を添える
 //!
-//! 「文書」は、凍結せずマージの後も直せるので、周を重ねて取り切るより後で直す方が安いもの:
+//! 「文書」は、凍結せずマージの後も直せるので、ラウンドを重ねて取り切るより後で直す方が安いもの:
 //! - docs/ の下の、ADR（docs/adr/NNNN-*.md）でない .md（issue、計画、説明の文書）
 //! - 規則の文書: どこかの .claude/ の下か、リポジトリの先頭の claude/（ハーネスの配布元）の下の .md（スキルの文書、
 //!   hook の一覧）と、どこにある CLAUDE.md と SKILL.md も
@@ -147,7 +147,7 @@ pub fn main(args: &[String]) -> i32 {
     println!("WORKTREE: {}", worktree.as_deref().unwrap_or("none"));
     println!("FILES: {}", files.len());
     println!("LEVEL: {level}");
-    const ROUND: &str = "1 周目はこの LEVEL で回す。直した後の周のレベルは /git-merge の「直す指摘の基準」の「終わり」の項で決める";
+    const ROUND: &str = "1 ラウンド目はこの LEVEL で回す。直した後のラウンドのレベルは /git-merge の「直す指摘の基準」の「終わり」の項で決める";
     match worktree {
         Some(path) => println!(
             "NEXT: /code-review {level} {}（{ROUND}）",

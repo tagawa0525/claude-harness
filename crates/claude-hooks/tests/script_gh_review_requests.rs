@@ -1,5 +1,5 @@
 //! `claude-hooks script gh-review-requests <PR の URL>` が、PR の Copilot 宛てのレビューの要求の時刻を古い順に 1 行ずつ
-//! 出すことを確かめる（ADR-0087。`~/.claude/scripts/gh-review-requests.sh` が呼ぶ）。「レビューを待つ」「何周目か」
+//! 出すことを確かめる（ADR-0087。`~/.claude/scripts/gh-review-requests.sh` が呼ぶ）。「レビューを待つ」「何ラウンド目か」
 //! 「再レビューが登録されたか」はどれもこの列から決まる
 
 mod common;

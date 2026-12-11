@@ -1,4 +1,4 @@
-//! `claude-hooks script wait-step` が、/delegate の担当の待ちの 1 ステップを進め、終わり、1 ステップ、待ちの線を見分けて、
+//! `claude-hooks script wait-step` が、/delegate のサブエージェントの待ちの 1 ステップを進め、終わり、1 ステップ、待ちの線を見分けて、
 //! 次の行動を示すことを確かめる（`~/.claude/scripts/wait-step.sh` が呼ぶ）。sh から呼ぶ配備の確認は
 //! `claude/tests/scripts/wait-step.sh`
 
@@ -209,7 +209,7 @@ fn past_the_limit_the_wait_ends_with_the_next_action_and_removes_the_clock() {
     );
     assert!(out.contains("SubagentHandback で報告して終える"), "{out}");
     assert!(!out.contains("REPORT"), "{out}");
-    // 終える担当の時計を消すので、同じ worktree の次の担当は今から数える
+    // 終えるサブエージェントの時計を消すので、同じ worktree の次のサブエージェントは今から数える
     let (code, out) = d.wait_at(103, 2, 3, &["/wt/c", &log]);
     assert_wait(code, &out);
 }

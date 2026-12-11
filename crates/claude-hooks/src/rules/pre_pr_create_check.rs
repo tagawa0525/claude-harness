@@ -11,7 +11,7 @@
 //!    （`git push -u origin HEAD && gh pr create …`。ADR-0042 の普通に書く形。push の引数や `;` `||` は読まない）
 //! 4. --web を使わない（ブラウザを開かず URL を報告する）
 //! 5. ブランチが新しい ADR を 2 件以上加えていない（1 ブランチ 1 トピック。判定はマージの時点の
-//!    pre-git-merge-check と共有する。レビューの周を回した後にマージで止まると、その周が無駄になる）。
+//!    pre-git-merge-check と共有する。レビューのラウンドを回した後にマージで止まると、そのラウンドが無駄になる）。
 //!    base は --base（`origin/<base>`）、無ければ gh と同じく head のブランチの gh-merge-base の設定、
 //!    それも無ければ既定ブランチ。head は --head（`origin/<head>`）、
 //!    無ければ HEAD。`owner:branch` の head と、-R / --repo / GH_REPO で origin と別のリポジトリに出す
@@ -56,7 +56,7 @@ const NEXT_STEPS: &str = "PR を作ったら、gh pr create が出力した URL 
 - レビューコメントに対応する場合 → /gh-pr-review
 - レビューの後にマージする場合 → /gh-pr-merge
 - 状態を確かめる場合 → /git-info
-/delegate の担当は、待ち方とマージをこの案内でなく、/delegate の受ける側の手順（~/.claude/skills/delegate/references/working.md の「作業中の規則」の待ちの項と、手順 10「許可の後にマージする」）に従う";
+/delegate のサブエージェントは、待ち方とマージをこの案内でなく、/delegate の受ける側の手順（~/.claude/skills/delegate/references/working.md の「作業中の規則」の待ちの項と、手順 10「許可の後にマージする」）に従う";
 
 /// `--x=value` 形式なら value を、そうでなければそのまま
 pub(super) fn strip_opt_prefix<'a>(arg: &'a Arg, names: &[&str]) -> &'a str {

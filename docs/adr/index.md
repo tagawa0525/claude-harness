@@ -50,7 +50,7 @@
 * [ADR-0062: 未コミットの変更がある worktree での git reset --hard を止める](0062-guard-git-reset-hard.md)
 * [ADR-0064: /git-merge はマージの前に、実装した proposed の ADR を一覧に出し、止めない](0064-list-proposed-adrs-before-merge.md)
 * [ADR-0065: 依頼で括るユーザーの言葉は会話の記録からコピーし、受ける側が記録で確かめる](0065-quote-user-words-from-the-transcript.md)
-* [ADR-0066: ローカルの /code-review は再現を書ける指摘だけを直し、それが無い周で終える](0066-fix-only-reproducible-review-findings.md)
+* [ADR-0066: ローカルの /code-review は再現を書ける指摘だけを直し、それが無いラウンドで終える](0066-fix-only-reproducible-review-findings.md)
 * [ADR-0067: 決定の一部の変更は同じ ADR の「## 変更」に書き、帰結と確認は確定後も今の事実に直す](0067-keep-decision-history-in-one-adr.md)
 * [ADR-0068: Slurm のジョブに区分と目的を必須にし、待ち行列の順を区分で決めて、依頼の計算の本数の上限をやめる](0068-order-slurm-jobs-by-class-and-purpose.md)
 * [ADR-0069: 先端が既定ブランチに含まれる feature ブランチでの git commit --amend を hook で止める](0069-stop-amend-of-default-branch-commit-on-branch.md)
@@ -82,12 +82,12 @@
 * [ADR-0095: Rust の crate は crates/ に、Nix のモジュールは nix/ に置き、modules/home/parts/ をやめる](0095-place-crates-and-nix-modules-at-top-level.md)
 * [ADR-0096: 崩れた語の辞書を、共通の辞書と、リポジトリの .ja-terms/prh.yml の 2 つに分けて重ねる](0096-layer-repository-dictionary-over-ja-terms-dictionary.md)
 * [ADR-0097: ja-terms の共通の辞書を、ビルドに埋めず、claude-setup sync がホームの下に配るファイルから読む](0097-deliver-common-ja-terms-dictionary-with-claude-setup-sync.md)
-* [ADR-0098: 担当の報告に除外したもの、後回しにしたものの欄を置き、hook で確かめる](0098-keep-excluded-items-in-delegate-reports.md)
+* [ADR-0098: サブエージェントの報告に除外したもの、後回しにしたものの欄を置き、hook で確かめる](0098-keep-excluded-items-in-delegate-reports.md)
 * [ADR-0099: 閉じた issue の resolution に、決まった語のほか、根拠（ADR、コミット）と理由を書く形も通す](0099-accept-evidence-in-issue-resolution.md)
 * [ADR-0100: セッションの引き継ぎを /handoff にまとめ、置き場の無いものだけを memory に書く](0100-write-session-handoff-to-memory-in-handoff-skill.md) - セッションの引き継ぎは /handoff の 1 本で渡して受け、issue、計画、PR に置き場の無いものだけを memory に書く
 * [ADR-0101: 残る sh のロジック（Slurm の 4 本と check-each-commit）を claude-hooks のサブコマンドに移し、中断の後片付けは ctrlc で受ける](0101-move-remaining-shell-logic-into-claude-hooks.md) - Slurm の 4 本と check-each-commit.sh の中身を claude-hooks のサブコマンドに移し、sh は呼ぶだけにする。中断の後片付けは ctrlc で受ける
 * [ADR-0102: require-pipefail は、止める形を拒否せず、判断を返さない updatedInput で set -o pipefail; を前に付けて通し、additionalContext で知らせる](0102-rewrite-pipefail-commands-in-hook-instead-of-denying.md) - require-pipefail は止める形を拒否せず、許可の判断を返さない updatedInput で command の前に set -o pipefail; を付けて通し、付けたことを additionalContext で知らせる。ほかのルールが拒否する呼び出しでは拒否だけを返す
-* [ADR-0103: 0 件のローカルレビューの記録は、その周の /code-review の記録に PR の差分が入っているときだけ付ける](0103-check-zero-finding-records-against-review-transcripts.md) - 0 件のローカルレビューの記録は、count-review-rounds の行に書いたセッションの /code-review のサブエージェントの記録の tool の結果に、前の周から変わった PR の差分の追加行が全部入っているときだけ record-local-review.sh が付ける。記録を引けなければ --unlogged の理由を求める
+* [ADR-0103: 0 件のローカルレビューの記録は、そのラウンドの /code-review の記録に PR の差分が入っているときだけ付ける](0103-check-zero-finding-records-against-review-transcripts.md) - 0 件のローカルレビューの記録は、count-review-rounds の行に書いたセッションの /code-review のサブエージェントの記録の tool の結果に、前のラウンドから変わった PR の差分の追加行が全部入っているときだけ record-local-review.sh が付ける。記録を引けなければ --unlogged の理由を求める
 * [ADR-0104: fix-markdown-lint は Markdown のブロックの構造を pulldown-cmark で読み、表の揃え直しとフェンスの言語の付け足しをその範囲だけに当てる](0104-read-markdown-blocks-with-pulldown-cmark-in-fix-markdown-lint.md) - fix-markdown-lint は、表とフェンスの範囲を pulldown-cmark で読み、表の揃え直しは表の範囲の行だけに、言語の付け足しは言語の無いフェンスの開きの行だけに当てる
 * [ADR-0105: git のグローバルの attributes に、改行を LF にそろえる規則を、Windows は claude-setup、Linux は home-manager の programs.git.attributes で置く](0105-deliver-global-git-attributes-with-lf.md) - git のグローバルの attributes に、すべてのパスの text=auto eol=lf と、拡張子 bat と cmd の eol=crlf を置く。正は config/git/attributes で、Windows は claude-setup git-attributes、Linux は home-manager の programs.git.attributes が置き、ユーザーのファイルと core.attributesFile は奪わない
 * [ADR-0106: Claude Code のセッションの env に PYTHONUTF8=1 を置き、セッションの Python を UTF-8 モードで動かす](0106-set-python-utf8-mode-in-session-env.md) - 静的な設定（claude-settings.json）の env に PYTHONUTF8=1 を置き、Claude Code のセッションが起動する Python を、すべての機械で UTF-8 モードで動かす

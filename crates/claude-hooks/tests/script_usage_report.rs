@@ -1,5 +1,5 @@
 //! `claude-hooks script usage-report [--since <日時>] [--until <日時>] [--repo <リポジトリ>]... [TRANSCRIPT]` が、会話の
-//! 記録から区間の費用を親・担当・レビュー・振り返りに分けて出すことを確かめる（ADR-0088。`~/.claude/scripts/usage-report.sh`
+//! 記録から区間の費用を親・サブエージェント・レビュー・振り返りに分けて出すことを確かめる（ADR-0088。`~/.claude/scripts/usage-report.sh`
 //! が呼ぶ）。sh から呼ぶ配備の確認は `claude/tests/scripts/usage-report.sh`
 
 mod common;
@@ -80,7 +80,7 @@ impl Home {
         std::fs::write(path, text).unwrap();
     }
 
-    /// sh のテストと同じ記録（親、レビュー、振り返り、担当 2 本、区間の外の担当）を置き、親の記録のパスを返す
+    /// sh のテストと同じ記録（親、レビュー、振り返り、サブエージェント 2 本、区間の外のサブエージェント）を置き、親の記録のパスを返す
     fn first_session(&self) -> PathBuf {
         let main = self.project().join(format!("{SESSION}.jsonl"));
         let sub = self.project().join(SESSION).join("subagents");
@@ -104,7 +104,7 @@ impl Home {
                             "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}}}}),
             ],
         );
-        // 担当（Opus 5.5: 入力 4、5 分 5、1 時間 8、読み出し 0.20、出力 20）
+        // サブエージェント（Opus 5.5: 入力 4、5 分 5、1 時間 8、読み出し 0.20、出力 20）
         self.write_lines(
             &sub.join("agent-review.jsonl"),
             &[
@@ -132,7 +132,7 @@ impl Home {
         self.write_lines(
             &sub.join("agent-delegate.jsonl"),
             &[
-                // 依頼文のディレクトリの名前に retro を含む /delegate の依頼は担当に数える
+                // 依頼文のディレクトリの名前に retro を含む /delegate の依頼はサブエージェントに数える
                 user_text("依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。"),
                 reply("d1", "2026-11-07T05:00:00.000Z", "claude-opus-5-5", [0, 0, 0, 1000000, 50000]),
             ],
@@ -159,7 +159,7 @@ impl Home {
         self.write_lines(
             &sub.join("agent-old.jsonl"),
             &[
-                user_text("前の日の担当"),
+                user_text("前の日のサブエージェント"),
                 reply(
                     "o1",
                     "2026-11-05T05:00:00.000Z",
@@ -273,13 +273,13 @@ fn the_report_splits_the_cost_of_the_range_by_kind() {
             "TOTAL: $10.18",
             // 親は 1 時間の書き込みを 2 倍の単価で数え、同じ message.id の 2 行目を数えない
             "COST: 親 1 本 $6.27 61.6% 書き直し 1 回 $6.00",
-            // 依頼文のパスに retro を含むだけの依頼と、ほかのサブエージェントは担当に数え、区間に行の無い記録は数えない
-            "COST: 担当 2 本 $1.31 12.9% 書き直し 0 回 $0.00",
+            // 依頼文のパスに retro を含むだけの依頼と、ほかのサブエージェントはサブエージェントに数え、区間に行の無い記録は数えない
+            "COST: サブエージェント 2 本 $1.31 12.9% 書き直し 0 回 $0.00",
             // Review target: で始まる依頼はレビュー、/retro を呼ぶ依頼は振り返り
             "COST: レビュー 1 本 $0.60 5.9% 書き直し 0 回 $0.00",
             "COST: 振り返り 1 本 $2.00 19.6% 書き直し 1 回 $2.00",
             "TOKENS: 親 input=1000 write_5m=0 write_1h=300000 read=1000000 output=200",
-            "TOKENS: 担当 input=300000 write_5m=0 write_1h=0 read=1000000 output=50000",
+            "TOKENS: サブエージェント input=300000 write_5m=0 write_1h=0 read=1000000 output=50000",
             "TOKENS: レビュー input=100000 write_5m=0 write_1h=0 read=0 output=10000",
             "TOKENS: 振り返り input=0 write_5m=400000 write_1h=0 read=0 output=0",
             // 文脈の書き直し（25 万トークンを超える書き込み）の回数と費用
@@ -297,9 +297,9 @@ fn the_report_splits_the_cost_of_the_range_by_kind() {
         lines_with(&out, "TOP: "),
         [
             "TOP: $2.00 振り返り 1 回 文脈の最大 400,000 11-07 13:00-13:00 最初に /retro を Skill で呼び、その手順に従って進める。",
-            "TOP: $1.20 担当 1 回 文脈の最大 1,000,000 11-07 14:00-14:00 依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。",
+            "TOP: $1.20 サブエージェント 1 回 文脈の最大 1,000,000 11-07 14:00-14:00 依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。",
             "TOP: $0.60 レビュー 1 回 文脈の最大 100,000 11-07 12:00-12:00 Review target: `/w/repo`",
-            "TOP: $0.11 担当 2 回 文脈の最大 200,000 11-07 15:00-15:01 調べる",
+            "TOP: $0.11 サブエージェント 2 回 文脈の最大 200,000 11-07 15:00-15:01 調べる",
         ]
     );
 }
@@ -313,8 +313,8 @@ fn the_report_ends_with_the_rows_of_the_cost_table() {
     args.extend(["--repo", &repo_s, &main_s]);
     let out = stdout(&home.report(&args, None));
     let rows = [
-        "TABLE: | 区間 | 合計 | 親 | 担当 | レビュー | 振り返り | マージ 1 本あたりの費用 | 文脈の書き直しの回数 |",
-        "TABLE: | ---- | ---- | -- | ---- | -------- | -------- | ----------------------- | -------------------- |",
+        "TABLE: | 区間 | 合計 | 親 | サブエージェント | レビュー | 振り返り | マージ 1 本あたりの費用 | 文脈の書き直しの回数 |",
+        "TABLE: | ---- | ---- | -- | ---------------- | -------- | -------- | ----------------------- | -------------------- |",
         "TABLE: | 2026-11-07T00:00:00+09:00〜2026-11-08T00:00:00+09:00 | $10.18 | $6.27（61.6%） | $1.31（12.9%） | $0.60（5.9%） | $2.00（19.6%） | $5.09（マージ 2 本） | 2 回 $8.00 |",
     ];
     assert_eq!(lines_with(&out, "TABLE: "), rows);
@@ -564,7 +564,7 @@ fn the_kind_comes_from_the_first_skill_and_the_meta_name() {
     home.write_lines(
         &sub.join("agent-delegate-skill.jsonl"),
         &[
-            // /delegate を呼ぶ依頼文の後ろに /retro の語があっても担当
+            // /delegate を呼ぶ依頼文の後ろに /retro の語があってもサブエージェント
             user_text("最初に /delegate を呼び、その手順に従って進める。/retro の手順を直す。"),
             tool_call("k3", ts, "Skill", json!({"skill": "delegate"})),
         ],
@@ -572,7 +572,7 @@ fn the_kind_comes_from_the_first_skill_and_the_meta_name() {
     home.write_lines(
         &sub.join("agent-topic-first.jsonl"),
         &[
-            // 最初に別のスキルを呼び、後で retro の SKILL.md を読む担当
+            // 最初に別のスキルを呼び、後で retro の SKILL.md を読むサブエージェント
             user_text("retro のスキルを直す"),
             tool_call("k4", ts, "Skill", json!({"skill": "topic-start"})),
             tool_call(
@@ -586,7 +586,7 @@ fn the_kind_comes_from_the_first_skill_and_the_meta_name() {
     home.write_lines(
         &sub.join("agent-fix-review.jsonl"),
         &[
-            // description が /code-review で始まるだけの担当
+            // description が /code-review で始まるだけのサブエージェント
             user_text("最初に /delegate を呼び、その手順に従って進める。"),
             tool_call("k6", ts, "Skill", json!({"skill": "delegate"})),
         ],
@@ -624,7 +624,7 @@ fn the_kind_comes_from_the_first_skill_and_the_meta_name() {
         costs,
         [
             "COST: 親 1 本 $0.00 0.0% 書き直し 0 回 $0.00",
-            "COST: 担当 3 本 $0.08 50.0% 書き直し 0 回 $0.00",
+            "COST: サブエージェント 3 本 $0.08 50.0% 書き直し 0 回 $0.00",
             "COST: レビュー 2 本 $0.04 25.0% 書き直し 0 回 $0.00",
             "COST: 振り返り 2 本 $0.04 25.0% 書き直し 0 回 $0.00",
         ]

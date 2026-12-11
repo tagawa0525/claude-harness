@@ -37,7 +37,7 @@ main の上でマージコミットの本文を amend で直した正当な例�
   リポジトリごとの hook の置き場（prek など）との重なりもある
 - 案 5: 案 1 に加えて、同じコマンドの中で amend の前に先端か HEAD を動かしうる git のコマンド（commit、reset、checkout、
   rebase など）があれば止める（`git reset --soft main && git commit --amend` のような同じ行の形を拾う）。PR #539 で実装したが、
-  reset と checkout の引数の解釈（パスか、コミットか、作業ツリーに無い名前か）が育ち、3 周のレビューの後の記録の周でも
+  reset と checkout の引数の解釈（パスか、コミットか、作業ツリーに無い名前か）が育ち、3 ラウンドのレビューの後の記録のラウンドでも
   `git reset HEAD && git commit --amend` と、消した追跡ファイルを戻す `git checkout <file> && git commit --amend` を誤って止めた
   （#538）。同じ行の形は今回の事故（別の呼び出しの amend）と違い、hook の境界の外に置き、モデルの判断とレビューに任せる
 

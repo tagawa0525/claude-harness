@@ -8,7 +8,7 @@
 //! ブランチで比べる。--base が origin 以外のリモートの追跡ブランチなら fetch せず WARN を出す）。揃わない clone では、--base を渡されたときだけ fetch せずに比べ
 //! （リモートの無いリポジトリでは --base main を渡す）、--base がローカルのブランチでなければ WARN を出す。渡されなければ比べずに
 //! UNVERIFIED を出す。ほかのセッションが同じファイルを main に入れていると、マージの
-//! 直前の rebase まで気付けない。通知するだけで失敗にはしない（同じパスを触っても、衝突するとは限らない）。
+//! 直前の rebase まで気付けない。通知するだけで失敗にはしない（同じパスを触っても、コンフリクトするとは限らない）。
 //!
 //! 出力:
 //! - BASE が分岐点から進み、進んだ変更とブランチの変更が同じパスを触るときだけ:
@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// WARN を出した後の行（BEHIND の代わり）
-const UNVERIFIED: &str = "UNVERIFIED: 重なりと遅れの件数は未確認（WARN: の原因を直して再実行するか、未確認のまま進めると PR 本文（/delegate の担当は報告）に書く）";
+const UNVERIFIED: &str = "UNVERIFIED: 重なりと遅れの件数は未確認（WARN: の原因を直して再実行するか、未確認のまま進めると PR 本文（/delegate のサブエージェントは報告）に書く）";
 
 /// 比較元が決まらず比べなかったときの行
 const NO_BASE: &str = "UNVERIFIED: 比較元が決まらないので比べていない（GitHub の origin か、その既定のブランチが無い）。--base <比較元> を渡して再実行する";
@@ -252,7 +252,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     let paths: Vec<String> = common.iter().map(|p| super::wait_step::quote(p)).collect();
     println!(
-        "NEXT: git diff {fork}..{head} -- {} で {base} の変更を読む。同じ変更の二重なら作業を止め、衝突しうるなら PR 本文の Summary（/delegate の担当は報告）に書いて進める",
+        "NEXT: git diff {fork}..{head} -- {} で {base} の変更を読む。同じ変更の二重なら作業を止め、コンフリクトしうるなら PR 本文の Summary（/delegate のサブエージェントは報告）に書いて進める",
         paths.join(" ")
     );
     finish(warned)

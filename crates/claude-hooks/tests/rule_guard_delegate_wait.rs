@@ -1,4 +1,4 @@
-//! guard-delegate-wait が、/delegate の担当（hook の入力に agent_id がある呼び出し）の slurm-run.sh を、終わりの見込みが
+//! guard-delegate-wait が、/delegate のサブエージェント（hook の入力に agent_id がある呼び出し）の slurm-run.sh を、終わりの見込みが
 //! 55 分を超えるか分からなければ止め、slurm-wait.sh を止め、親の呼び出しは通すこと（ADR-0078 の 2026-11-20 の変更）。
 //! 見込みの計算の場合分けは src/script/delegate_wait.rs の単体のテストが確かめる
 

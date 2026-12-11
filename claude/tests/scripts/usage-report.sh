@@ -48,7 +48,7 @@ reply() {
         cache_creation: {ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0}}}}'
 } >"$MAIN"
 
-# 担当（Opus 5.5: 入力 4、5 分 5、1 時間 8、読み出し 0.20、出力 20）
+# サブエージェント（Opus 5.5: 入力 4、5 分 5、1 時間 8、読み出し 0.20、出力 20）
 {
   user_text 'Review target: `/w/repo`'
   reply r1 2026-11-07T03:00:00.000Z claude-opus-5-5 100000 0 0 0 10000
@@ -58,7 +58,7 @@ reply() {
   reply t1 2026-11-07T04:00:00.000Z claude-opus-5-5 0 400000 0 0 0
 } >"$SUB/agent-retro.jsonl"
 {
-  # 依頼文のディレクトリの名前に retro を含む /delegate の依頼は担当に数える
+  # 依頼文のディレクトリの名前に retro を含む /delegate の依頼はサブエージェントに数える
   user_text "依頼文は /tmp/s/retro-eve/brief.md にある。最初に /delegate を呼び、その手順に従って進める。"
   reply d1 2026-11-07T05:00:00.000Z claude-opus-5-5 0 0 0 1000000 50000
 } >"$SUB/agent-delegate.jsonl"
@@ -69,7 +69,7 @@ reply() {
   reply h2 2026-11-07T06:01:00.000Z claude-haiku-5-5 100000 0 0 0 0
 } >"$SUB/agent-explore.jsonl"
 {
-  user_text "前の日の担当"
+  user_text "前の日のサブエージェント"
   reply o1 2026-11-05T05:00:00.000Z claude-opus-5-5 1000000 0 0 0 0
 } >"$SUB/agent-old.jsonl"
 
@@ -107,9 +107,9 @@ it "usage-report: Review target: で始まる依頼はレビュー、/retro を�
 assert_contains "$out" "COST: レビュー 1 本 \$0.60 5.9% 書き直し 0 回 \$0.00"
 assert_contains "$out" "COST: 振り返り 1 本 \$2.00 19.6% 書き直し 1 回 \$2.00"
 
-it "usage-report: 依頼文のパスに retro を含むだけの依頼と、ほかのサブエージェントは担当に数え、区間に行の無い記録は数えない"
-assert_contains "$out" "COST: 担当 2 本 \$1.31 12.9% 書き直し 0 回 \$0.00"
-assert_contains "$out" "TOKENS: 担当 input=300000 write_5m=0 write_1h=0 read=1000000 output=50000"
+it "usage-report: 依頼文のパスに retro を含むだけの依頼と、ほかのサブエージェントはサブエージェントに数え、区間に行の無い記録は数えない"
+assert_contains "$out" "COST: サブエージェント 2 本 \$1.31 12.9% 書き直し 0 回 \$0.00"
+assert_contains "$out" "TOKENS: サブエージェント input=300000 write_5m=0 write_1h=0 read=1000000 output=50000"
 
 it "usage-report: 文脈の書き直し（25 万トークンを超える書き込み）の回数と費用を出す"
 assert_contains "$out" "REWRITES: 2 回 \$8.00"
@@ -180,18 +180,18 @@ TS=2026-11-07T02:00:00.000Z
   tool_call k2 $TS Bash '{"command": "cat ~/.claude/skills/retro/SKILL.md"}'
 } >"$SUB2/agent-retro-cat.jsonl"
 {
-  # /delegate を呼ぶ依頼文の後ろに /retro の語があっても担当
+  # /delegate を呼ぶ依頼文の後ろに /retro の語があってもサブエージェント
   user_text "最初に /delegate を呼び、その手順に従って進める。/retro の手順を直す。"
   tool_call k3 $TS Skill '{"skill": "delegate"}'
 } >"$SUB2/agent-delegate-skill.jsonl"
 {
-  # 最初に別のスキルを呼び、後で retro の SKILL.md を読む担当
+  # 最初に別のスキルを呼び、後で retro の SKILL.md を読むサブエージェント
   user_text "retro のスキルを直す"
   tool_call k4 $TS Skill '{"skill": "topic-start"}'
   tool_call k5 2026-11-07T02:01:00.000Z Read '{"file_path": "/home/u/.claude/skills/retro/SKILL.md"}'
 } >"$SUB2/agent-topic-first.jsonl"
 {
-  # description が /code-review で始まるだけの担当
+  # description が /code-review で始まるだけのサブエージェント
   user_text "最初に /delegate を呼び、その手順に従って進める。"
   tool_call k6 $TS Skill '{"skill": "delegate"}'
 } >"$SUB2/agent-fix-review.jsonl"
@@ -213,7 +213,7 @@ it "usage-report: 区分は、最初に読み込んだスキル（Skill、Read�
 out=$("$REPORT" "${RANGE[@]}" "$PROJECT/$SESSION2.jsonl" 2>&1)
 assert_eq 0 $?
 assert_contains "$out" "COST: 振り返り 2 本 \$0.04"
-assert_contains "$out" "COST: 担当 3 本 \$0.08"
+assert_contains "$out" "COST: サブエージェント 3 本 \$0.08"
 assert_contains "$out" "COST: レビュー 2 本 \$0.04"
 
 it "usage-report: 時差の無い日時は失敗にする"

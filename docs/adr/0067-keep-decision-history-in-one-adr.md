@@ -33,7 +33,7 @@ ADR を確定した後の扱いは、次の 3 つの決定が定めている。
 - 確定した ADR はマージの後に直せないので、PR のレビューでは ADR の事実の誤りをマージの前に直し切る必要がある。
   2026-10-29 の PR #517（ADR-0066）のコミットには、「record that ADR-0066 amends ADR-0023's round rule」
   「give the review cap an exit and fix its facts」「keep security in the High definition and fix ADR-0066's facts」
-  のように、ADR の事実を直したものが並ぶ（`gh pr view 517 --json commits`）。レビューの周の数のうち、どれだけがこの規則の
+  のように、ADR の事実を直したものが並ぶ（`gh pr view 517 --json commits`）。レビューのラウンドの数のうち、どれだけがこの規則の
   せいかは確かめていない
 - xlc では、実装をマージした後も proposed のまま残った ADR が 6 件あった（xlc の docs/issues/0188）。#0188 は、ADR-0202
   について「accepted にすると、以後の広げ方は新しい ADR（`amends`）になる」と書いている。6 件が残った原因が、直せなくなる
