@@ -2,7 +2,7 @@
 type: ADR
 status: accepted
 date: 2026-12-11
-requires: []
+requires: ["ADR-0102"]
 supersedes: []
 superseded-by:
 issues: []
@@ -22,7 +22,8 @@ description: 配る設定（claude-settings.json）の permissions.defaultMode �
 
 - A. 配る設定の `defaultMode` を `auto` にする。すべての機械とセッションが auto で始まる
 - B. 配る設定は `default` のまま、必要なセッションで Shift+Tab で切り替える。セッションごとに手がかかり、resume でも戻る
-- C. 機械ごとに `settings.local.json` で上書きする。機械ごとに手で置き、配る設定と別に管理する
+- C. 機械ごとに上書きする。ユーザー単位の `settings.local.json` は無く、環境の層の設定も permissions は allow しか重ねられない
+  （`crates/claude-setup/src/settings.rs` の `layer_site`）ので、重ね方を足す実装が要る
 
 ## 決定と理由
 
@@ -32,7 +33,10 @@ A を採る。ユーザーの指示（既定にする）をそのまま満たし
 
 - `permissions.deny`（`Bash(sudo:*)`、秘密の置き場の Read）と claude-hooks の PreToolUse の拒否は、auto モードでも効く
 - `permissions.allow` に無い操作も、確認なしに進むことがある。止めたい操作は deny か hook に置く
-- 確認を求めたいセッションは、Shift+Tab で切り替える
+- 確認を求めたいセッションは、Shift+Tab で切り替える。機械ごとに既定を戻す口は無い（環境の層は `defaultMode` を重ねられない）。
+  要る機械が出たら、`layer_site` が `permissions.defaultMode` を受けるようにする
+- pipefail の書き換え（ADR-0102）は、auto モードで拒否されうる。そのときは ADR-0102 の帰結のとおり、知らせる文に従って
+  pipefail を付けたコマンドを打ち直す。これが毎回のセッションの経路になる
 
 ### 確認
 
