@@ -3145,11 +3145,35 @@ fn new_keeps_the_record_when_the_index_cannot_be_written() {
 }
 
 #[test]
+fn new_says_to_read_the_created_record_before_writing_it() {
+    let t = TempRepo::new("new-read-first");
+    for (args, path) in [
+        (
+            vec!["new", "use-foo", "foo を使う"],
+            "docs/adr/0001-use-foo.md",
+        ),
+        (
+            vec!["new", "--kind", "issue", "fix-bar", "bar を直す"],
+            "docs/issues/0001-fix-bar.md",
+        ),
+    ] {
+        let out = t.run(&args);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert_eq!(stdout(&out), format!("{path}\n"));
+        assert!(
+            stderr(&out).contains(&format!("NEXT: read {path} before you write it")),
+            "{}",
+            stderr(&out)
+        );
+    }
+}
+
+#[test]
 fn new_outside_a_bundle_writes_no_index() {
     let t = TempRepo::new("okf-new-plain");
     let out = t.run(&["new", "use-foo", "foo を使う"]);
     assert!(out.status.success(), "{}", stderr(&out));
-    assert_eq!(stderr(&out), "");
+    assert!(!stderr(&out).contains("index"), "{}", stderr(&out));
     assert!(!t.dir.join("docs/adr/index.md").exists());
 }
 
