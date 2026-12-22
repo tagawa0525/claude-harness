@@ -804,6 +804,34 @@ fn queued_commands_before(fake: &FakeGh, id: &str, times: &[&str]) {
     std::fs::write(&path, text).unwrap();
 }
 
+/// [`transcript`] の記録を、フォアグラウンドで終わった /code-review の形にする（隣に `.forked-skill.json` が無く、レベルは
+/// 依頼文にだけある）
+fn in_foreground(fake: &FakeGh, id: &str, effort: &str) {
+    let dir = config(fake).join(format!("projects/-work-app/{SESSION}/subagents"));
+    std::fs::remove_file(dir.join(format!("agent-{id}.forked-skill.json"))).unwrap();
+    std::fs::write(
+        dir.join(format!("agent-{id}.meta.json")),
+        r#"{"agentType":"general-purpose","requestShape":"foreground"}"#,
+    )
+    .unwrap();
+    replace_in_transcript(
+        fake,
+        id,
+        "## Turn 1",
+        &format!("`{effort} effort → 1 diff pass`\\n\\n## Turn 1"),
+    );
+}
+
+/// 記録の JSONL の字面の from を to に置き換える
+fn replace_in_transcript(fake: &FakeGh, id: &str, from: &str, to: &str) {
+    let path = config(fake).join(format!(
+        "projects/-work-app/{SESSION}/subagents/agent-{id}.jsonl"
+    ));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(from), "{text}");
+    std::fs::write(&path, text.replace(from, to)).unwrap();
+}
+
 /// 0 件で記録する（gh は head、権限、PR の差分、コメントの順に呼ばれる）
 fn record_zero(fake: &FakeGh, head: &str, diff: &str, extra: &[&str]) -> std::process::Output {
     let mut args = vec![URL, head, "0", "0", "0"];
@@ -1017,6 +1045,53 @@ fn a_transcript_starts_at_its_prompt_after_the_queued_commands_of_the_parent() {
     assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert!(stderr(&out).contains("--unlogged"), "{}", stderr(&out));
     assert!(!fake.log().contains("pr comment"), "{}", fake.log());
+}
+
+#[test]
+fn a_foreground_review_is_checked_like_a_background_one() {
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(&fake, "a1", "code-review", "low", AFTER, &[READ_DIFF]);
+    in_foreground(&fake, "a1", "low");
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+
+    // 差分を読んでいなければ、依頼文のレベルから次のラウンドを示す
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(&fake, "a1", "code-review", "low", AFTER, &["nothing"]);
+    in_foreground(&fake, "a1", "low");
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(
+        stdout(&out).contains("NEXT: /code-review medium"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
+fn a_foreground_review_whose_children_read_the_diff_needs_a_reason() {
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(&fake, "a1", "code-review", "max", AFTER, &["summary"]);
+    in_foreground(&fake, "a1", "max");
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("max のラウンド"), "{}", stderr(&out));
+}
+
+#[test]
+fn an_agent_without_a_review_target_is_not_a_foreground_review() {
+    // 差分を書いたサブエージェントなどの記録にも `.forked-skill.json` は無い
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(&fake, "a1", "code-review", "low", AFTER, &[READ_DIFF]);
+    in_foreground(&fake, "a1", "low");
+    replace_in_transcript(&fake, "a1", "Review target: ", "実装する。Review target: ");
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--unlogged"), "{}", stderr(&out));
 }
 
 #[test]
