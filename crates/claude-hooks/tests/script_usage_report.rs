@@ -669,6 +669,30 @@ fn a_range_whose_start_is_not_before_its_end_fails() {
 }
 
 #[test]
+fn opus_5_6_and_sonnet_5_6_are_priced() {
+    let home = Home::new();
+    let main = home.project().join(format!("{SESSION}.jsonl"));
+    let ts = "2026-11-07T01:00:00.000Z";
+    let all_kinds = [1000000; 5];
+    home.write_lines(
+        &main,
+        &[
+            user_text("始める"),
+            // 入力 4、5 分 5、1 時間 8、読み出し 0.20、出力 20
+            reply("o56", ts, "claude-opus-5-6", all_kinds),
+            // 入力 2、5 分 2.50、1 時間 4、読み出し 0.10、出力 10
+            reply("s56", ts, "claude-sonnet-5-6", all_kinds),
+        ],
+    );
+    let main_s = main.display().to_string();
+    let mut args = RANGE.to_vec();
+    args.push(&main_s);
+    let out = stdout(&home.report(&args, None));
+    let costs = lines_with(&out, "COST: 親 ");
+    assert!(costs[0].starts_with("COST: 親 1 本 $55.80 "), "{out}");
+}
+
+#[test]
 fn a_model_missing_from_the_price_table_fails() {
     let home = Home::new();
     let main = home.first_session();
