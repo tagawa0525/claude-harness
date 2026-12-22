@@ -713,21 +713,19 @@ fn review_transcripts(
     found
 }
 
-/// 記録を読む。最初の行（依頼文）の時刻が windows のどれにも入らないか、入ったウィンドウの worktree と別の worktree が対象なら、残りの
+/// 記録を読む。依頼文の行の時刻が windows のどれにも入らないか、入ったウィンドウの worktree と別の worktree が対象なら、残りの
 /// 行を読まずに None。別の worktree かは git の worktree の根で比べ（本体の下の `.claude/worktrees/<名前>` は別、本体の下の
 /// ディレクトリは同じ。ドライブの文字の大小と symlink は git が揃える）。ウィンドウに worktree が無い前のバージョンの行、
 /// 対象のディレクトリが無い依頼文、対象が git の worktree の中に無い依頼文では問わない
 fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
     let mut reader = std::io::BufReader::new(std::fs::File::open(path).ok()?);
-    let mut first = Vec::new();
-    reader.read_until(b'\n', &mut first).ok()?;
-    let head = serde_json::from_str::<Value>(&String::from_utf8_lossy(&first)).ok()?;
+    let head = read_prompt_line(&mut reader)?;
     let started = head
         .get("timestamp")
         .and_then(Value::as_str)
         .and_then(parse_time)
         .map(|t| t.micros)?;
-    // 最初の行は依頼文（/code-review が渡す `Review target: `<対象> <焦点>``）
+    // /code-review が渡す `Review target: `<対象> <焦点>``
     let prompt = head
         .pointer("/message/content")
         .and_then(Value::as_str)
@@ -786,6 +784,27 @@ fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
         target,
         text: results,
     })
+}
+
+/// 記録の依頼文の行（`type` が `user` で、`message.content` が文字列の最初の行）まで読み、その行を返す。fork した
+/// /code-review の記録は、先頭に親のセッションの queued_command の attachment の行を、依頼文より前の時刻で置くので、
+/// 1 行目を依頼文とみなさない（時刻が記録の始まりでない）。依頼文の行が無ければ None
+fn read_prompt_line(reader: &mut impl BufRead) -> Option<Value> {
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if reader.read_until(b'\n', &mut line).ok()? == 0 {
+            return None;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(&String::from_utf8_lossy(&line)) else {
+            continue;
+        };
+        if v.get("type").and_then(Value::as_str) == Some("user")
+            && v.pointer("/message/content").is_some_and(Value::is_string)
+        {
+            return Some(v);
+        }
+    }
 }
 
 /// path（無ければ在る一番近い上のディレクトリ）を含む git の worktree の根
