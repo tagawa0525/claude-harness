@@ -291,7 +291,7 @@ struct Missed {
 }
 
 /// サブエージェントの記録（`<設定>/projects/<プロジェクト>/<セッション>/subagents/agent-<id>.jsonl`）のうち、
-/// /code-review が起動したもの（隣の `.forked-skill.json` の skillName が `code-review`）
+/// /code-review が起動したもの（[`review_transcripts`]）
 struct Transcript {
     path: PathBuf,
     /// 最初の行の時刻（UNIX のマイクロ秒）
@@ -323,7 +323,11 @@ const LINE_CHARS: usize = 200;
 /// 始まりがラウンドの行の 1 秒以内だった。同じセッションで後に回したほかの PR のラウンドを数えないためのウィンドウ
 const START_WINDOW: i64 = 60;
 
-/// 子のエージェントに差分を読ませる /code-review のレベル。子の記録は `.forked-skill.json` を持たないので数えない。
+/// 依頼文に /code-review が書くレベル（`` `high effort → 4 inline angles…` ``）
+static PROMPT_EFFORT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^`(low|medium|high|xhigh|max) effort\b").unwrap());
+
+/// 子のエージェントに差分を読ませる /code-review のレベル。子の記録は /code-review の記録の形でないので数えない。
 /// レベルの読めない記録はここに入れない（読んだかを確かめられないとして --unlogged で通すと、未実施を通す）
 const CHILD_READING: [&str; 2] = ["xhigh", "max"];
 
@@ -661,6 +665,9 @@ fn config_dir() -> PathBuf {
         .unwrap_or_else(|| crate::shell::home().join(".claude"))
 }
 
+/// フォアグラウンドで終わった /code-review の記録には、隣の `.forked-skill.json` が無い（#473）。無い記録は、依頼文が
+/// /code-review の渡す `` Review target: ` `` で始まるものだけを数え、レベルも依頼文から読む
+///
 /// sessions のサブエージェントの記録のうち、/code-review が起動し、windows（UNIX のマイクロ秒の [始まり, 終わり)）の
 /// どれかの中で、そのウィンドウの worktree を対象に始まったもの（始まった順）。記録の形は Claude Code の公開の仕様ではないので、読めない行と記録は飛ばす
 /// （飛ばした結果、記録が無ければ、確かめられないとして理由を求める）
@@ -681,31 +688,26 @@ fn review_transcripts(
             };
             for entry in entries.flatten() {
                 let path = entry.path();
-                let Some(stem) = path
-                    .to_str()
-                    .and_then(|p| p.strip_suffix(".forked-skill.json"))
-                else {
-                    continue;
-                };
-                let Some(meta) = std::fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-                else {
-                    continue;
-                };
-                if meta.get("skillName").and_then(Value::as_str) != Some("code-review") {
+                if path.extension().is_none_or(|e| e != "jsonl") {
                     continue;
                 }
-                let jsonl = PathBuf::from(format!("{stem}.jsonl"));
-                let Some(mut t) = read_transcript(&jsonl, windows) else {
-                    continue;
+                let skill = path.with_extension("forked-skill.json");
+                let effort = if skill.exists() {
+                    let Some(meta) = std::fs::read_to_string(&skill)
+                        .ok()
+                        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                    else {
+                        continue;
+                    };
+                    if meta.get("skillName").and_then(Value::as_str) != Some("code-review") {
+                        continue;
+                    }
+                    let effort = meta.get("effort").and_then(Value::as_str);
+                    Some(effort.unwrap_or_default().to_string())
+                } else {
+                    None
                 };
-                t.effort = meta
-                    .get("effort")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string();
-                found.push(t);
+                found.extend(read_transcript(&path, windows, effort));
             }
         }
     }
@@ -713,11 +715,12 @@ fn review_transcripts(
     found
 }
 
-/// 記録を読む。依頼文の行の時刻が windows のどれにも入らないか、入ったウィンドウの worktree と別の worktree が対象なら、残りの
+/// 記録を読む。effort は `.forked-skill.json` のレベルで、None（ファイルが無い）なら依頼文で /code-review の記録かを
+/// 見分け、レベルを読む。依頼文の行の時刻が windows のどれにも入らないか、入ったウィンドウの worktree と別の worktree が対象なら、残りの
 /// 行を読まずに None。別の worktree かは git の worktree の根で比べ（本体の下の `.claude/worktrees/<名前>` は別、本体の下の
 /// ディレクトリは同じ。ドライブの文字の大小と symlink は git が揃える）。ウィンドウに worktree が無い前のバージョンの行、
 /// 対象のディレクトリが無い依頼文、対象が git の worktree の中に無い依頼文では問わない
-fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
+fn read_transcript(path: &Path, windows: &[Window], effort: Option<String>) -> Option<Transcript> {
     let mut reader = std::io::BufReader::new(std::fs::File::open(path).ok()?);
     let head = read_prompt_line(&mut reader)?;
     let started = head
@@ -730,6 +733,14 @@ fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
         .pointer("/message/content")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    let effort = match effort {
+        Some(effort) => effort,
+        None if prompt.starts_with("Review target: `") => PROMPT_EFFORT
+            .captures(prompt)
+            .map(|c| c[1].to_string())
+            .unwrap_or_default(),
+        None => return None,
+    };
     let hits: Vec<&Window> = windows
         .iter()
         .filter(|w| (w.from..w.to).contains(&started))
@@ -780,7 +791,7 @@ fn read_transcript(path: &Path, windows: &[Window]) -> Option<Transcript> {
     Some(Transcript {
         path: path.to_path_buf(),
         started,
-        effort: String::new(),
+        effort,
         target,
         text: results,
     })

@@ -168,6 +168,9 @@ tool の結果と求める行の比べ方で比べた案:
 - 記録の始まりと依頼文は、`type` が `user` で `message.content` が文字列の最初の行で読む。fork の /code-review の記録は、
   依頼文の前に、親のセッションの queued_command の `type: "attachment"` の行を、依頼文より前の時刻で置く（#490。背景の
   「最初の行は依頼文」は 2026-11-20 の形）。1 行目が依頼文の記録も同じ規則で読む
+- フォアグラウンドで終わった /code-review の記録は、隣に `.forked-skill.json` を持たない（#473）。決定の「`skillName` が
+  `code-review`」は、ファイルのある記録にだけ問い、無い記録は、依頼文が `` Review target: ` `` で始まるものを数え、レベルも
+  依頼文から読む（usage-report がレビューを見分けるのと同じ形）。xhigh と max の子の記録は、この形で始まらないので数えない
 - 記録の形が変わると、記録を引けない（`--unlogged` を求める）か、tool の結果を読めずに「読んでいない」とする。どちらも
   黙って通さない
 - 指摘のあるラウンドは確かめない。指摘を出した後に残りを読まなかったラウンドは見分けない
@@ -181,7 +184,8 @@ tool の結果と求める行の比べ方で比べた案:
   変わった行を求める、rebase の後は base が足した行を PR の変更と数えない、同じ head のラウンドを合わせて数える、xhigh と max の
   ラウンドは `--unlogged` を求める、レベルの読めないラウンドは確かめる、別の worktree の同じ頃のラウンドを数えない、対象に worktree を書かない
   ラウンドは行の worktree のラウンドと数える、本体の下に置いた worktree のラウンドは本体のラウンドと数えない、UTF-8 でないバイトを含む記録も読む、
-  壊れた時刻の行で溢れない、先頭に queued_command の行がある記録は依頼文の時刻で引く（`a_transcript_starts_at_its_prompt_after_the_queued_commands_of_the_parent`）
+  壊れた時刻の行で溢れない、先頭に queued_command の行がある記録は依頼文の時刻で引く（`a_transcript_starts_at_its_prompt_after_the_queued_commands_of_the_parent`）、
+  フォアグラウンドの記録も同じく確かめる（`a_foreground_review_is_checked_like_a_background_one`）
 - 同じファイルの単体テスト: テストのファイルの形、英数字が 3 字に満たない行を比べないこと、引用したパスを戻すこと、
   依頼文の対象の切り方
 - 結合テストの `the_previous_round_is_taken_from_the_branch_of_the_clone`、`a_required_line_must_end_a_line_of_a_tool_result`、
@@ -204,3 +208,6 @@ tool の結果と求める行の比べ方で比べた案:
 - 2026-12-22: lc-lc のセッション 5b534db9 の `subagents/` の `.forked-skill.json` を持つ記録 11 件は、どれも 1 行目が
   queued_command の attachment の行（時刻 2026-12-20T16:02:52.669Z）で、依頼文はその後の最初の `user` の行だった。1 行目の
   時刻で引いた版は、どのラウンドも「60 秒以内に始まった記録が無い」で `--unlogged` を求めた（#490）
+- 2026-12-22: Windows の 1 台の `~/.claude/projects` の、`.meta.json` の `requestShape` が `foreground` の記録 454 件は、どれも
+  `.forked-skill.json` を持たず、433 件の依頼文が `` Review target: ` `` で始まった。`background` で `.forked-skill.json` の
+  無い 541 件に、この形で始まるものは無かった（#473）
