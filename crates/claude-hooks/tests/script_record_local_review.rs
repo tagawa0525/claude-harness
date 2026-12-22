@@ -783,6 +783,27 @@ fn transcript_of(
     std::fs::write(dir.join(format!("agent-{id}.jsonl")), text).unwrap();
 }
 
+/// [`transcript`] の記録の先頭に、fork した /code-review の記録に Claude Code が置く、親のセッションの queued_command の
+/// attachment の行を足す（時刻は親のセッションの始まりや、親が受けた発言の時刻で、依頼文より前）
+fn queued_commands_before(fake: &FakeGh, id: &str, times: &[&str]) {
+    let path = config(fake).join(format!(
+        "projects/-work-app/{SESSION}/subagents/agent-{id}.jsonl"
+    ));
+    let mut text: String = times
+        .iter()
+        .map(|t| {
+            let line = serde_json::json!({
+                "type": "attachment",
+                "timestamp": t,
+                "attachment": {"type": "queued_command", "prompt": "/code-review medium /work/app-feat-x"},
+            });
+            format!("{line}\n")
+        })
+        .collect();
+    text.push_str(&std::fs::read_to_string(&path).unwrap());
+    std::fs::write(&path, text).unwrap();
+}
+
 /// 0 件で記録する（gh は head、権限、PR の差分、コメントの順に呼ばれる）
 fn record_zero(fake: &FakeGh, head: &str, diff: &str, extra: &[&str]) -> std::process::Output {
     let mut args = vec![URL, head, "0", "0", "0"];
@@ -960,6 +981,42 @@ fn only_code_review_transcripts_started_after_the_round_count() {
         "{}",
         stdout(&out)
     );
+}
+
+#[test]
+fn a_transcript_starts_at_its_prompt_after_the_queued_commands_of_the_parent() {
+    // fork した /code-review の記録の先頭には、親のセッションの queued_command の行が依頼文より前の時刻で並ぶ。記録の
+    // 始まりは依頼文の行の時刻で、先頭の行の時刻ではない（最初の行が依頼文の記録は、ほかのテストの形）
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(&fake, "a1", "code-review", "low", AFTER, &[READ_DIFF]);
+    queued_commands_before(&fake, "a1", &["2026-11-10T00:00:00.000Z", BEFORE]);
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        fake.log().contains(&format!(
+            "gh pr comment 42 --body <!-- local-review sha={HEAD} high=0 medium=0 low=0 -->\n"
+        )),
+        "{}",
+        fake.log()
+    );
+
+    // queued_command の行がラウンドの行の直後でも、依頼文がその後に始まった（後に回した別のラウンドの）記録は数えない
+    let fake = FakeGh::new();
+    reviewed_in_session(&fake, &[HEAD]);
+    transcript(
+        &fake,
+        "later",
+        "code-review",
+        "low",
+        "2026-11-17T07:30:00.000Z",
+        &[READ_DIFF],
+    );
+    queued_commands_before(&fake, "later", &[AFTER]);
+    let out = record_zero(&fake, HEAD, PR_DIFF, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+    assert!(stderr(&out).contains("--unlogged"), "{}", stderr(&out));
+    assert!(!fake.log().contains("pr comment"), "{}", fake.log());
 }
 
 #[test]
