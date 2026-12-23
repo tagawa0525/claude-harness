@@ -39,10 +39,10 @@ $ARGUMENTS の PR（省略時は現在のブランチの PR）について:
 
 - 上の出力から、マージのメッセージの Why を 1 文で書けるか確かめる。2 文要るならマージせず /topic-triage で分ける。
   PR の head が今のブランチでなければ、`git fetch` のあと `~/.claude/scripts/branch-topics.sh origin/<base> origin/<head>` で見る
-- head にローカルレビューの記録（`record-local-review.sh`、High なし）があれば、Copilot のレビューを待たずにマージできる。
+- head にローカルレビューの記録（`record-local-review.sh`、High なし）があれば、Copilot のレビューが無くてもマージできる。
   記録が無く自動レビューも未着なら `~/.claude/scripts/gh-wait-review.sh <PR の URL>` で待つ（約 10 分。URL は PR の
   リポジトリの worktree で `cd <worktree> && gh pr view [PR番号] --json url -q .url`）
-- CI が実行中か、push の直後で check が未登録なら `~/.claude/scripts/gh-wait-checks.sh <PR の URL> <push したコミットの SHA>` で待つ
+- CI か Copilot の自動レビューの check が実行中か、push の直後で check が未登録なら `~/.claude/scripts/gh-wait-checks.sh <PR の URL> <push したコミットの SHA>` で待つ
 - 待ちの出力の次の一手（`次の一手:`、`NEXT:`）に従う
 - 指摘への対応が残っていれば /gh-pr-review に戻る
 - 対応しなかった指摘（マージの本文の `再現なし:` の行）が会話に無ければ、ローカルレビューの記録のコメントの「指摘:」から

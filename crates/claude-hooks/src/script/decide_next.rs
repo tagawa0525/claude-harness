@@ -286,7 +286,10 @@ fn next_step(verdict: &str, url: &str) -> String {
         "LOCAL_REVIEW_NEEDED" => format!(
             "回すかを Step 6 の「ローカルレビュー」のとおり決める。回すなら{record}。回さないなら Step 7 へ"
         ),
-        "STOP_LOCAL_REVIEWED" => "Copilot を要求も待ちもせず Step 7 へ".to_string(),
+        "STOP_LOCAL_REVIEWED" => format!(
+            "再レビューを要求せず Step 7 へ。マージの hook は、実行中のチェックがあれば（Copilot の自動レビューでも）止めるので、マージの前に {} {url} を run_in_background=true で待つ",
+            path("scripts/gh-wait-checks.sh")
+        ),
         "STOP_DOCS_REVIEWED" => "再レビューを要求せず Step 7 へ。この後に直す文は GitHub のレビューを受けないので、fix のコミットを push する前に、Step 6 の「ローカルレビュー」の回し方で /code-review low を回す".to_string(),
         "STOP_DECLINED" => "再レビューを要求せず Step 7 へ".to_string(),
         "STOP_PREVIOUSLY_MISSED" => "下の --- previously missed --- の本文を読んで Step 3 で処置を決める。fix するなら Step 4 で直して push し、次の判定はローカルレビューから。しないなら台帳に理由を書いて Step 7 へ".to_string(),
