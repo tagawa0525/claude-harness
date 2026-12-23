@@ -3161,7 +3161,9 @@ fn new_says_to_read_the_created_record_before_writing_it() {
         assert!(out.status.success(), "{}", stderr(&out));
         assert_eq!(stdout(&out), format!("{path}\n"));
         assert!(
-            stderr(&out).contains(&format!("NEXT: read {path} before you write it")),
+            stderr(&out).contains(&format!(
+                "NEXT: read {path} with the Read tool before you write it (cat does not count)"
+            )),
             "{}",
             stderr(&out)
         );
