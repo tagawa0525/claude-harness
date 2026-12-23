@@ -160,8 +160,11 @@ fn new(kind: Kind, slug: &str, title: &str) -> Result<ExitCode> {
     }
     let path = numbering::new(kind, slug, title, &today()?)?;
     println!("{path}");
-    // 作った記録には、もうテンプレートが入っている。Claude Code の Write は、読んでいない既存のファイルへの書き込みを拒む
-    eprintln!("NEXT: read {path} before you write it (it already has the template)");
+    // 作った記録には、もうテンプレートが入っている。Claude Code の Write は、Read ツールで読んでいない既存の
+    // ファイルへの書き込みを拒み、cat で読んでも読んだと数えない
+    eprintln!(
+        "NEXT: read {path} with the Read tool before you write it (cat does not count); it already has the template"
+    );
     // OKF のバンドルでは、記録を追加すると索引に載っていない文書になり、check が止める。index と同じ行を追加し、
     // 一緒にコミットする索引を示す。パスを受ける呼び出し（`$(design-records new …)`）を壊さないよう、標準エラーに出す
     // 番号の予約と記録はもう済んでいるので、索引を書けなくても失敗で終えない（呼び直すと番号をもう 1 つ予約する）
