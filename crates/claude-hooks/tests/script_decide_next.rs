@@ -205,7 +205,8 @@ fn local_reviewed_before_the_requested_review_arrives_notes_the_ledger_of_the_ea
 #[test]
 fn local_reviewed_without_copilot_findings_has_no_ledger_note() {
     let text = decide(None, "", true, "src/a.rs\n");
-    // マージの hook は、実行中のチェックがあれば（Copilot の自動レビューでも）止めるので、待つコマンドを示す
+    // マージの hook は、実行中のチェックがあれば（Copilot の自動レビューでも）止めるので、待つコマンドを示す。
+    // 待つ間に届いた指摘のうち、スレッドの無いもの（Previously missed など）は hook が見ないので、再実行も示す
     assert_next(
         &text,
         "STOP_LOCAL_REVIEWED",
@@ -213,6 +214,7 @@ fn local_reviewed_without_copilot_findings_has_no_ledger_note() {
             "Step 7",
             &format!("scripts/gh-wait-checks.sh {URL}"),
             "Copilot",
+            &format!("scripts/decide-next.sh {URL}"),
         ],
     );
     assert!(!text.contains("NOTE: "), "{text}");
