@@ -103,4 +103,7 @@ EOF
 
 ## 完了
 
+PR の head で `/code-review` を回していて、push できるリポジトリの PR なら、結果を
+`~/.claude/skills/gh-pr-review/scripts/record-local-review.sh` で記録する（引数と、回していない head の扱いは /gh-pr-review の
+「ローカルレビュー」の項）。
 URL の報告と次のステップは、`gh pr create` に hook が添える案内に従う。

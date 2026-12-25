@@ -110,7 +110,7 @@ cd <worktree> && ~/.claude/scripts/kept-sentences.sh --base <base> <パス>…
 
 - /gh-pr-create を Read で読み、その形で PR を作る。その「ローカルレビュー（PR を出す前）」の段落は上のラウンドで置き換え、ほかの規則は
   従う。`cd <worktree> && git push -u origin <ブランチ名>` と `cd <worktree> && gh pr create …` は別々の呼び出しにする
-- PR の head にローカルレビューの記録（`record-local-review.sh`）があれば、Copilot のレビューを待たずに手順 8 へ進める。Copilot の
+- PR の head にローカルレビューの記録（`~/.claude/skills/gh-pr-review/scripts/record-local-review.sh`）があれば、Copilot のレビューを待たずに手順 8 へ進める。Copilot の
   指摘を受けたいときと、/gh-pr-review の中の再レビューの依頼（`request-rereview.sh`。約 10 分待つ）は、background で実行して
   「作業中の規則」の待ちの項のとおり待つ
 - /gh-pr-review を Read で読み、その手順で対応する。ラウンドの終わりは `decide-next.sh` の `VERDICT` に従うが、要判断（escalate）は
