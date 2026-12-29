@@ -71,6 +71,18 @@ assert_eq 2 $?
 assert_contains "$out" "ERROR: "
 assert_not_contains "$out" "FAILED: "
 
+it "リモートのビルダーに届かず手元のビルドも無効なら、手元でビルドして実行し直す方法を示す"
+out=$(FAKE_CONTRACT_OUT="       Reason: local builds are disabled (max-jobs = 0)" FAKE_CONTRACT_EXIT=1 "$CHECK" testhost 2>&1)
+assert_eq 2 $?
+assert_contains "$out" "ERROR: "
+assert_contains "$out" "NIX_CONFIG="
+assert_contains "$out" "max-jobs = auto"
+
+it "ほかの理由で検査を実行できなければ、手元のビルドを案内しない"
+out=$(FAKE_CONTRACT_OUT="error: flake does not provide attribute" FAKE_CONTRACT_EXIT=1 "$CHECK" testhost 2>&1)
+assert_eq 2 $?
+assert_not_contains "$out" "NIX_CONFIG="
+
 it "lock を向けられなければ、検査を呼ばずに ERROR を出して 2 で終わる"
 out=$(FAKE_NIX_EXIT=1 "$CHECK" testhost 2>&1)
 assert_eq 2 $?
