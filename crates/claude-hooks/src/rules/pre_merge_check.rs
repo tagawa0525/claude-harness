@@ -427,7 +427,10 @@ fn last_successful_review(
             "--paginate",
             &format!("repos/{owner}/{name}/pulls/{number}/reviews"),
             "--jq",
-            "[.[] | select(.user.type == \"Bot\") | select((.body // \"\") | (split(\"\\n\")[0] // \"\") | test(\"wasn'?t able to review|unable to review|encountered an error\"; \"i\") | not) | .commit_id] | last // \"\"",
+            &format!(
+                "[.[] | select(.user.type == \"Bot\") | select((.body // \"\") | (split(\"\\n\")[0] // \"\") | test(\"{}\"; \"i\") | not) | .commit_id] | last // \"\"",
+                crate::script::get_latest_review::FAILED_PATTERN
+            ),
         ],
     )?;
     // --paginate はページごとに --jq を適用するので、最後の空でない行が最後のレビュー
