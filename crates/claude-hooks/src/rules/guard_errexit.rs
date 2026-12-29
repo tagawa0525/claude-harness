@@ -25,6 +25,10 @@ fn enables_errexit(cmd: &Cmd) -> bool {
         let Some(flags) = arg.strip_prefix('-').filter(|f| !f.starts_with('-')) else {
             // `+x` はほかのオプションを切るだけで、後ろの `-e` は読まれる
             if arg.starts_with('+') {
+                // `+o` も `-o` と同じく、次の語がオプションの名前
+                if arg.ends_with('o') {
+                    rest.next();
+                }
                 continue;
             }
             return false;
@@ -88,6 +92,7 @@ mod tests {
             "set -o errexit; cargo test",
             "set -o pipefail -e; cargo test",
             "set +x -e; cargo test",
+            "set +o pipefail -e; cargo test",
             "(set -e; cargo test; git push)",
         ] {
             assert!(denies(command), "止めるはず: {command}");
