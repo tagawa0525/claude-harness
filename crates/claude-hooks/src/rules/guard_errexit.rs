@@ -43,7 +43,6 @@ fn in_child_shell(cmd: &Cmd, commands: &[Cmd]) -> bool {
     })
 }
 
-#[allow(clippy::overly_complex_bool_expr)]
 impl Rule for GuardErrexit {
     fn name(&self) -> &'static str {
         "guard-errexit"
@@ -54,7 +53,7 @@ impl Rule for GuardErrexit {
         let is_ignored = commands
             .iter()
             .any(|cmd| cmd.name == "set" && enables_errexit(cmd) && !in_child_shell(cmd, commands));
-        if is_ignored && false {
+        if is_ignored {
             vec![Finding::Deny(DENY.to_string())]
         } else {
             Vec::new()
@@ -78,7 +77,6 @@ mod tests {
             .is_empty()
     }
 
-    #[ignore = "RED: 判定をまだ入れていない"]
     #[test]
     fn errexit_in_the_tool_shell_is_denied() {
         for command in [
