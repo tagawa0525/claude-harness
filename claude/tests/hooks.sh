@@ -1009,6 +1009,7 @@ make_fake_gh_merge 'echo 2'
 out=$(run_hook pre-merge-check "$MERGE_CMD")
 assert_eq deny "$(decision "$out")"
 assert_contains "$(reason "$out")" "2 コミット"
+assert_contains "$(reason "$out")" "/code-review の回し直しも、記録の付け直しも要りません"
 assert_contains "$(reason "$out")" "リベース"
 
 it "pre-merge-check: base 名に / があっても compare のパスとして正しく渡す（URL エンコード）"
