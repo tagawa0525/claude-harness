@@ -91,6 +91,9 @@ if bash "$contract" "$host" 2>&1 | tee "$work/contract.out"; then
 elif grep -q '^✗' "$work/contract.out"; then
   echo "FAILED: nixfiles の検査が、${head:0:8} のバージョンで落ちました（✗ の行が原因）。ハーネスが約束を変えたなら nixfiles を合わせる PR を先に出し（確かめるのは NIXFILES_REF）、検査の前提が古ければ検査を直します" >&2
   exit 1
+elif grep -q 'local builds are disabled' "$work/contract.out"; then
+  # 自動では切り替えない。リモートのビルダーに寄せる設定の機械で、手元のビルドを始めるかは呼ぶ側が決める
+  die "リモートのビルダーでビルドできず、手元のビルドも無効（max-jobs = 0）なので、検査を実行できませんでした。ビルダーが止まっているなら、同じ呼び出しの前に次を付けて、手元のビルドで実行し直してください: NIX_CONFIG=\$'builders =\\nmax-jobs = auto'"
 else
   die "nixfiles の検査を最後まで実行できませんでした（✗ の行が無い。構成 nixosConfigurations.$host を評価できないか、ビルドの失敗。上の nix の error の行が原因）"
 fi
