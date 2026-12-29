@@ -29,10 +29,14 @@ use std::sync::LazyLock;
 const USAGE: &str = "Usage: get-latest-review.sh <PR の URL>";
 const V2_MARK: &str = "<!-- ccr-overview-v2 -->";
 
-/// レビューの失敗は本文の 1 行目に出る（インラインの指摘もサマリーも無い）
-static FAILED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(wasn'?t able to review|unable to review|encountered an error)").unwrap()
-});
+/// ジョブを開始できなかったレビューの本文（GitHub Actions の支払いの失敗か支出の上限）
+const NOT_STARTED: &str = "job was not started";
+/// レビューの失敗は本文の 1 行目に出る（インラインの指摘もサマリーも無い）。pre-merge-check は jq の正規表現に埋め込む
+/// ので、大文字と小文字を区別しない指定は使う側で付け、逆斜線と二重引用符は使わない
+pub const FAILED_PATTERN: &str =
+    "wasn'?t able to review|unable to review|encountered an error|job was not started";
+static FAILED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(&format!("(?i)({FAILED_PATTERN})")).unwrap());
 static VERDICT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^### .*(Approval recommended|Changes recommended|Needs a closer look)")
         .unwrap()
@@ -204,6 +208,11 @@ fn text(value: &Value) -> String {
         Value::String(s) => s.clone(),
         other => other.to_string(),
     }
+}
+
+/// ジョブを開始できず、レビューが実行されなかったことを示す本文か
+pub fn not_started(body: &str) -> bool {
+    first_line(body).to_ascii_lowercase().contains(NOT_STARTED)
 }
 
 fn first_line(body: &str) -> &str {

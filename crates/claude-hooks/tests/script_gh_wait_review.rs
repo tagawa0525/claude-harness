@@ -57,6 +57,25 @@ fn a_copilot_review_after_since_is_the_review_it_waits_for() {
 }
 
 #[test]
+fn a_review_whose_job_was_not_started_is_a_failed_run() {
+    let fake = FakeGh::new();
+    let reviews = r#"{"reviews":[{"author":{"login":"copilot-pull-request-reviewer"},"state":"COMMENTED","submittedAt":"2026-09-08T03:00:00Z","body":"The job was not started because recent GitHub Actions payments have failed or your spending limit needs to be increased."}]}"#;
+    let out = fake.run_calls_with_env(
+        "gh-wait-review",
+        &[URL, "--since", "2026-09-08T02:00:00Z"],
+        &[("", 0), ("{\"number\":42}", 0), (reviews, 0)],
+        NO_WAIT,
+    );
+    let text = stdout(&out);
+    assert_eq!(out.status.code(), Some(7), "{text}{}", stderr(&out));
+    assert!(!text.contains("OK: "), "{text}");
+    assert!(
+        text.contains("ERROR: ") && text.contains("was not started"),
+        "{text}"
+    );
+}
+
+#[test]
 fn without_since_it_waits_for_reviews_after_the_last_request() {
     let fake = FakeGh::new();
     let out = fake.run_calls_with_env(

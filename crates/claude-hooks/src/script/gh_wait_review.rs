@@ -18,7 +18,7 @@
 //! 認証していない）、5 = 引数の誤り、6 = レビューの要求が無い（待っても来ない）か取れない、7 = レビューの実行が失敗
 //! している（トークン切れ、内部エラーなど。待っても来ない）
 
-use super::{gh_review_requests, pr_url};
+use super::{get_latest_review, gh_review_requests, pr_url};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -102,8 +102,8 @@ pub fn main(args: &[String]) -> i32 {
 
     let mut elapsed = 0u64;
     for interval in intervals("GH_WAIT_INTERVALS", INTERVALS) {
-        if arrived(&pr, &since, elapsed) {
-            return 0;
+        if let Some(code) = arrived(&pr, &canonical, &since, elapsed) {
+            return code;
         }
         if copilot_run_failed(&pr) {
             println!(
@@ -119,8 +119,8 @@ pub fn main(args: &[String]) -> i32 {
         std::thread::sleep(Duration::from_secs(interval));
         elapsed += interval;
     }
-    if arrived(&pr, &since, elapsed) {
-        return 0;
+    if let Some(code) = arrived(&pr, &canonical, &since, elapsed) {
+        return code;
     }
     println!(
         "TIMEOUT: 約10分待ちましたがPR #{} に新しいレビューが来ていません",
@@ -245,35 +245,46 @@ fn reviews(pr: &pr_url::Pr) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// since より後に Copilot のレビューが提出されていれば、報告して true（ISO 8601 は文字列の順が時刻の順）。
+/// since より後に Copilot のレビューが提出されていれば、報告して終了コード（ISO 8601 は文字列の順が時刻の順）。0 は
+/// 到着、7 は、最新のものがジョブを開始できなかったことを伝える本文だけで、レビューが実行されていない。
 /// 待っているのは要求した Copilot のレビューだけ。PR の作成者がインラインコメントに返信すると作成者の名義の
 /// COMMENTED のレビューが作られるので、投稿者を問わずに見ると返信を到着と誤る。reviews の author には種別が無いので、
 /// gh-review-requests と同じく login に copilot を含むかで見分ける。投稿者が消えたレビューは author が null
-fn arrived(pr: &pr_url::Pr, since: &str, elapsed: u64) -> bool {
-    let latest = reviews(pr)
+fn arrived(pr: &pr_url::Pr, canonical: &str, since: &str, elapsed: u64) -> Option<i32> {
+    let reviews = reviews(pr);
+    let (latest, body) = reviews
         .iter()
         .filter(|r| {
             r["author"]["login"]
                 .as_str()
                 .is_some_and(|l| l.to_ascii_lowercase().contains("copilot"))
         })
-        .filter_map(|r| r["submittedAt"].as_str().map(str::to_string))
-        .max();
-    let Some(latest) = latest.filter(|at| at.as_str() > since) else {
-        return false;
-    };
+        .filter_map(|r| Some((r["submittedAt"].as_str()?, r["body"].as_str().unwrap_or(""))))
+        .filter(|(at, _)| *at > since)
+        .max_by_key(|(at, _)| *at)?;
+    if get_latest_review::not_started(body) {
+        println!(
+            "ERROR: PR #{} のレビューは実行されていません: {}",
+            pr.number,
+            body.trim()
+        );
+        println!(
+            "次の一手: GitHub の支払いと支出の上限をユーザーに確認してもらう。レビューは /code-review を回して記録する（{canonical} は、記録があれば Copilot のレビューが無くてもマージできる）"
+        );
+        return Some(7);
+    }
     println!(
         "OK: PR #{} に新しいレビューが到着しました（{latest}、待機{elapsed}秒）",
         pr.number
     );
-    for review in reviews(pr) {
+    for review in &reviews {
         println!(
             "- {}: {}",
             text(&review["author"]["login"]),
             text(&review["state"])
         );
     }
-    true
+    Some(0)
 }
 
 fn text(value: &Value) -> String {

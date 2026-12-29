@@ -9,7 +9,7 @@ mod decide_next;
 pub(crate) mod delegate_wait;
 pub(crate) mod dictionary_preview;
 mod fix_markdown_lint;
-mod get_latest_review;
+pub mod get_latest_review;
 mod get_pr_info;
 mod get_review_comments;
 mod gh_actions_diagnose;
