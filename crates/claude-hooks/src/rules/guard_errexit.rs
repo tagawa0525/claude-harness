@@ -3,7 +3,7 @@
 //! Bash ツールは、渡したコマンドを `eval '…' && …` の左側で実行する。bash は `&&` の左側では errexit を無視するので、
 //! `set -e` を書いてもエラーなく無効になり、失敗した後のコマンドも実行される（チェックに失敗した版を push する）。
 //! `(…)`、`{ …; }`、関数の中に書いても同じ。`bash -c '…'` やヒアドキュメントで渡す子のシェルでは効くので通す。
-//! 拒否の文で勧めるのは `bash -ec '…'` だけにする。ヒアドキュメントの本文は、ほかのルールがコマンドとして読まず（main への push なども
+//! 拒否の文で勧めるのは `bash -euo pipefail -c '…'` だけにする。ヒアドキュメントの本文は、ほかのルールがコマンドとして読まず（main への push なども
 //! 通る）、標準入力を読むコマンドが残りの手順を飲み込んで、成功で終わることもある。
 
 use super::Rule;
@@ -14,7 +14,7 @@ use crate::unwrap::basename;
 
 pub struct GuardErrexit;
 
-const DENY: &str = "Bash ツールの中では、`set -e` は効きません。ツールがコマンドを `&&` の左側で実行し、bash がそこでは errexit を無視するためで、エラーも出ずに、失敗した後のコマンドまで実行されます（`(…)` や関数の中でも同じ）。\n続けてよいのが成功したときだけのコマンドは `&&` でつないでください（例: run-checks.sh > log 2>&1 && git commit … && git push）。長い手順なら、子のシェルに文字列で渡せば効きます: bash -ec '…'。\n`set -o pipefail` だけなら、そのまま使えます。";
+const DENY: &str = "Bash ツールの中では、`set -e` は効きません。ツールがコマンドを `&&` の左側で実行し、bash がそこでは errexit を無視するためで、エラーも出ずに、失敗した後のコマンドまで実行されます（`(…)` や関数の中でも同じ）。\n続けてよいのが成功したときだけのコマンドは `&&` でつないでください（例: run-checks.sh > log 2>&1 && git commit … && git push）。長い手順なら、子のシェルに文字列で渡せば効きます: bash -euo pipefail -c '…'（外側に書いた `set -o pipefail` は、子のシェルに引き継がれません）。";
 
 /// `set` の引数が errexit を有効にするか（`-e`、`-eu`、`-euo pipefail`、`-o errexit`）
 fn enables_errexit(cmd: &Cmd) -> bool {
@@ -99,6 +99,7 @@ mod tests {
         for command in [
             "bash -c 'set -e; cargo test; git push'",
             "bash -ec 'cargo test; git push'",
+            "bash -euo pipefail -c 'cargo test | tail; git push'",
             "bash -e <<'EOF'\ncargo test\ngit push\nEOF",
             "bash <<'EOF'\nset -e\ncargo test\nEOF",
             "cat > run.sh <<'EOF'\nset -e\ncargo test\nEOF",
