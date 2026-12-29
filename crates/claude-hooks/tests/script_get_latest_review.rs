@@ -115,6 +115,22 @@ fn a_review_that_could_not_review_is_failed() {
 }
 
 #[test]
+fn a_review_whose_job_was_not_started_is_failed() {
+    // GitHub Actions の支払いの失敗か支出の上限で、ジョブを開始できなかったときの本文
+    let fake = FakeGh::new();
+    let out = fake.run_calls(
+        "get-latest-review",
+        &[URL],
+        &[(&reviews(&["The job was not started because recent GitHub Actions payments have failed or your spending limit needs to be increased."]), 0), ("", 0)],
+    );
+    assert!(
+        stdout(&out).contains("REVIEW_FAILED: yes\nSUCCESSFUL_REVIEWS: 0\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
 fn a_v2_body_counts_the_open_findings_by_severity() {
     let body = v2_body(
         "🟡 Changes recommended",

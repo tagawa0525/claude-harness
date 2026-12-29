@@ -1766,6 +1766,8 @@ reviews_json() {
 it "pre-merge-check: 失敗かは bot のレビューの本文の 1 行目で見る（get-latest-review.sh と同じ）"
 out=$(reviews_json '[{"user":{"type":"Bot"},"commit_id":"abc","body":"Copilot wasn'"'"'t able to review any files in this pull request."}]')
 assert_eq deny "$(decision "$out")"
+out=$(reviews_json '[{"user":{"type":"Bot"},"commit_id":"abc","body":"The job was not started because recent GitHub Actions payments have failed or your spending limit needs to be increased."}]')
+assert_eq deny "$(decision "$out")"
 out=$(reviews_json '[{"user":{"type":"Bot"},"commit_id":"abc","body":"Overview\nhandles reviews where Copilot encountered an error"}]')
 assert_eq allow "$(decision "$out")"
 
