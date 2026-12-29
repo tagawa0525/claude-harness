@@ -1,7 +1,7 @@
 //! require-pipefail: 成否を判断するコマンドを、pipefail なしで tail / head につなぐ形に pipefail を付けて通す
 //!
 //! パイプの終了コードは最後のステージ（tail / head）のものになり、`nix build | tail` のビルドの失敗を見落とす。
-//! 対象は `nix build`、`nix flake check`、`cargo`、`run-checks.sh` を、後ろのステージに tail か head がある
+//! 対象は `nix build`、`nix flake check`、`cargo`、`run-checks.sh`、`design-records check` を、後ろのステージに tail か head がある
 //! パイプの途中に置いた形。コマンドに `set -o pipefail` / `bash -o pipefail` のシェルのオプションがあれば何もしない。
 //! pipefail が実際に効く位置かは読まない（ADR-0042: 普通に書く形だけを見る）。対象の形は止めずに、command の前に
 //! `set -o pipefail; ` を付けた入力で実行させ、付けたことを Claude に伝える（ADR-0102。許可の判断は返さないので、
@@ -37,6 +37,15 @@ fn judges_success(cmd: &Cmd) -> bool {
     match basename(&cmd.name) {
         "cargo" | "run-checks.sh" => true,
         "nix" => first == Some("build") || (first == Some("flake") && second == Some("check")),
+        // サブコマンドの前に置けるのは `-C <dir>` だけ
+        "design-records" => {
+            let subcommand = if first == Some("-C") {
+                cmd.args.get(2).map(|a| a.text.as_str())
+            } else {
+                first
+            };
+            subcommand == Some("check")
+        }
         _ => false,
     }
 }
