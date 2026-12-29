@@ -1136,7 +1136,7 @@ impl Rule for PreMergeCheck {
                 match behind {
                     None => reasons.push("base ブランチとの差を確認できません（compare API が失敗）".to_string()),
                     Some(n) if n > 0 => reasons.push(format!(
-                        "head が {base_ref} より {n} コミット遅れています。origin/{base_ref} にリベースして --force-with-lease で push し直してからマージしてください。最後のローカルレビューの記録に High が無く、リベースで PR の差分が変わらなければ、記録は新しい head に引き継がれるので、この検査のための /code-review の回し直しも、記録の付け直しも要りません"
+                        "head が {base_ref} より {n} コミット遅れています。origin/{base_ref} にリベースして --force-with-lease で push し直してからマージしてください。最後のローカルレビューの記録に High が無く、PR の差分がその記録のコミットから変わっていなければ（記録の後がリベースだけなら）、記録は新しい head に引き継がれるので、この検査のための /code-review の回し直しも、記録の付け直しも要りません"
                     )),
                     Some(_) => {}
                 }
