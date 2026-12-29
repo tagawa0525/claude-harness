@@ -40,7 +40,7 @@ use crate::git::git;
 use crate::input::Input;
 use crate::output::Finding;
 use crate::script::pr_url;
-use crate::shell::{Arg, Cmd, Escape, Shell, asks_help, has_flag, help_hint, opt_value};
+use crate::shell::{Arg, Cmd, Escape, Piece, Shell, asks_help, has_flag, help_hint, opt_value};
 use design_records::is_adr_path;
 use serde_json::Value;
 
@@ -69,7 +69,7 @@ fn earlier_commands_hint(shell: &Shell, merge: &Cmd) -> String {
 /// （`gh pr merge -R owner/repo 12 …` と、本文の後ろに指定を置く形にも対応）。指定の形はここで解かず、そのまま
 /// `gh pr view` に渡す（gh pr merge と同じ解き方で同じ PR を検査する。形ごとに手で解くと、解けない形のときに cwd の
 /// ブランチの PR を検査したまま、gh は指定の PR をマージする）
-fn pr_selector(args: &[Arg]) -> Option<String> {
+fn pr_selector(args: &[Arg]) -> Option<&Arg> {
     // gh pr merge の、値を次の語で取るフラグ（`--flag=値` の形は 1 語なので、下の `-` で始まる語として飛ばす）
     const VALUE_FLAGS: &[&str] = &[
         "-R",
@@ -92,7 +92,7 @@ fn pr_selector(args: &[Arg]) -> Option<String> {
         } else if VALUE_FLAGS.contains(&t) {
             skip = true;
         } else if !t.starts_with('-') && !t.is_empty() {
-            return Some(t.to_string());
+            return Some(a);
         }
     }
     None
@@ -825,7 +825,6 @@ impl Rule for PreMergeCheck {
             if let Some(r) = repo.as_deref() {
                 repo_args.extend(["-R", r]);
             }
-            let selector = pr_selector(args);
 
             // コマンドの文字列だけで決まる理由の数。前のコマンドの実行で変わりえない（ファイルや GitHub の状態を読まない）
             // ので、これだけで拒むときは投げ直しの案内を付けない
@@ -866,6 +865,28 @@ impl Rule for PreMergeCheck {
                     }
                 }
             }
+
+            // 変数は、同じ呼び出しの代入からも展開しない。代入の位置とスコープ、for や read での変更、語の分割を読み違えると、
+            // 検査した PR と違う PR を gh がマージする（例: `U=34 gh pr merge $U` は cwd のブランチの PR をマージする）
+            let selector = match pr_selector(args) {
+                None => None,
+                Some(arg) if arg.pieces.iter().all(|p| matches!(p, Piece::Lit(_))) => {
+                    Some(arg.text.clone())
+                }
+                // 下の検査はどれも読めないので、PR の状態の理由を並べず、書き方だけを示す
+                Some(arg) => {
+                    let hint = match help_hint(args, "gh pr merge") {
+                        Some(hint) => format!("\n{hint}"),
+                        None if reasons.len() > text_reasons => earlier_commands_hint(shell, cmd),
+                        None => String::new(),
+                    };
+                    reasons.push(format!(
+                        "PR の指定 {} は、hook が変数を展開せずに読むので、対象の PR が分かりません。PR の URL をそのまま書いてください",
+                        arg.text
+                    ));
+                    return vec![Finding::Deny(format!("{}{hint}", reasons.join("\n")))];
+                }
+            };
 
             // --- 4. CI チェック ---
             let mut view_args: Vec<&str> = vec!["pr", "view"];
@@ -1462,7 +1483,7 @@ mod tests {
     fn pr_selector_skips_option_values_and_stops_at_body() {
         let selector = |cmd: &str| {
             let cs = Shell::parse(cmd).commands().to_vec();
-            pr_selector(cs[0].gh_subcommand(&["pr", "merge"]).unwrap())
+            pr_selector(cs[0].gh_subcommand(&["pr", "merge"]).unwrap()).map(|a| a.text.clone())
         };
         assert_eq!(
             selector("gh pr merge -R owner/repo 12 --merge --body \"PR 99\"").as_deref(),
