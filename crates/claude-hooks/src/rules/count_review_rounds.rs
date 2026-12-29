@@ -239,7 +239,9 @@ impl Rule for CountReviewRounds {
         let Some(state_dir) = state_dir(&dir) else {
             return Vec::new();
         };
-        let _ = (is_pull_request, behind, stale);
+        if !is_pull_request && let Some((base, count)) = behind(&dir, &branch) {
+            return vec![Finding::Deny(stale(&dir, &branch, &base, count))];
+        }
         let path = state_dir.join(branch_file_name(&branch));
         let mut lines = live_rounds(&dir, &branch, &path);
         let head = git::git(&dir, &["rev-parse", "HEAD"]).unwrap_or_default();
@@ -567,7 +569,6 @@ mod tests {
         })
     }
 
-    #[ignore = "RED: 判定をまだ入れていない"]
     #[test]
     fn a_branch_behind_the_default_branch_is_denied_until_rebased() {
         let r = repo_behind("feat/x", 2);
@@ -603,7 +604,6 @@ mod tests {
         round(&review(&fork));
     }
 
-    #[ignore = "RED: 判定をまだ入れていない"]
     #[test]
     fn a_review_of_a_pull_request_does_not_check_the_branch_of_cwd() {
         let r = repo_behind("feat/x", 1);
