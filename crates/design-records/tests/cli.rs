@@ -420,6 +420,41 @@ fn check_fails_on_errors_and_lists_them() {
     );
 }
 
+/// `check | head -5` の終了コードを pipefail で見ても、検査の結果のままにする
+#[test]
+fn check_keeps_its_verdict_when_the_reader_closes_the_pipe() {
+    for (name, status, code) in [
+        ("closed-pipe-warning", "proposed", 0),
+        ("closed-pipe-error", "approved", 1),
+    ] {
+        let t = TempRepo::new(name);
+        t.run(&["new", "use-foo", "foo を使う"]);
+        let path = "docs/adr/0001-use-foo.md";
+        t.write(
+            path,
+            &t.read(path)
+                .replace("### 確認\n", "")
+                .replace("status: proposed", &format!("status: {status}")),
+        );
+        t.git(&["add", "-A"]);
+        assert!(stdout(&t.run(&["check"])).contains("warning: no section `確認`"));
+        // 読む側を起動の前に閉じ、最初の書き込みから必ず失敗させる
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_design-records"));
+        isolate(&mut command);
+        let out = command
+            .arg("check")
+            .current_dir(&t.dir)
+            .stdout(Stdio::from(writer))
+            .stderr(Stdio::piped())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{}", stderr(&out));
+        assert_eq!(stderr(&out), "");
+    }
+}
+
 #[test]
 fn check_with_files_shows_warnings_only_for_them_but_errors_for_all() {
     let t = TempRepo::new("scope");

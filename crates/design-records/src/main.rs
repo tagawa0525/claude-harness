@@ -36,7 +36,7 @@ mod numbering;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
@@ -257,8 +257,12 @@ fn run_check(files: &[&str], changed_only: bool) -> Result<ExitCode> {
         found.retain(|f| f.severity == Severity::Error || files.contains(&f.path.as_str()));
     }
     found.extend(branch_changes(&root, &adrs, files, changed_only)?);
-    for finding in &found {
-        println!("{finding}");
+    let report: String = found.iter().map(|f| format!("{f}\n")).collect();
+    // println! は、head などの読む側が先に閉じると panic し、検査の結果でない 101 で終わる
+    if let Err(e) = std::io::stdout().write_all(report.as_bytes())
+        && e.kind() != std::io::ErrorKind::BrokenPipe
+    {
+        return Err(format!("cannot write the findings: {e}"));
     }
     Ok(if found.iter().any(|f| f.severity == Severity::Error) {
         ExitCode::FAILURE

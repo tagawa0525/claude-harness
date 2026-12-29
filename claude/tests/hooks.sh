@@ -3824,7 +3824,8 @@ it "require-pipefail: 成否を判断するコマンドを pipefail なしで ta
 # shellcheck disable=SC2088  # 展開前のコマンド文字列をそのまま hook に渡す
 for cmd in 'nix build .#x 2>&1 | tail -20' 'nix flake check | tail' 'cargo test 2>&1 | tail -5' \
   'cargo clippy | head -50' '~/.claude/skills/language-checks/scripts/run-checks.sh -C wt | tail' \
-  'cd wt && cargo test 2>&1 | tail' 'cargo test | tee log | tail'; do
+  'cd wt && cargo test 2>&1 | tail' 'cargo test | tee log | tail' \
+  'design-records check | tail -2' '~/.claude/bin/design-records -C wt check 2>&1 | head -5'; do
   out=$(run_hook require-pipefail "$cmd")
   assert_eq none "$(decision "$out" none)"
   assert_eq "$(rewritten "$cmd")" "$(updated_input "$out")"
@@ -3870,7 +3871,7 @@ done
 
 it "require-pipefail: pipefail を設けた形と、対象外の形は何も返さない"
 for cmd in 'set -o pipefail; cargo test 2>&1 | tail -5' "bash -o pipefail -c 'nix build .#x | tail'" \
-  'cargo test' 'cargo test > log 2>&1; tail log' 'git log | tail' 'cargo test | grep ok' 'echo x | cargo run'; do
+  'cargo test' 'cargo test > log 2>&1; tail log' 'design-records status | tail' 'git log | tail' 'cargo test | grep ok' 'echo x | cargo run'; do
   out=$(run_hook require-pipefail "$cmd")
   assert_eq "" "$out"
 done
