@@ -1,4 +1,5 @@
-//! count-review-rounds: ローカルの /code-review のラウンドをブランチごとに数え、何ラウンド目かをモデルに伝える（止めない）
+//! count-review-rounds: ローカルの /code-review のラウンドをブランチごとに数え、何ラウンド目かをモデルに伝える（ラウンドの数では止めない）。
+//! 既定ブランチから遅れたブランチのレビューは、数える前に止めて、先に rebase させる
 //!
 //! 1 ラウンド目の後にもう 1 ラウンド行うかは、修正の大きさと危険からモデルが決める（/git-merge の「直す指摘の基準」）。数えるのは
 //! 決定的なので hook が行い、判断の材料としてラウンドの数を渡す。ラウンドの数で止めないのは、確かめた誤りの修正まで数で止めると、
@@ -13,6 +14,11 @@
 //!   reflog の最も古い時刻より前の行は、消した前の同じ名前のブランチのものとして数えない（ブランチを消すと reflog も
 //!   消え、作り直すと新しく始まる。rebase では続く。マージの前に rebase した HEAD は既定ブランチの祖先にならないので、
 //!   祖先かでは見分けられない）
+//! - 遅れ: マージの hook（pre-merge-check）は、遅れた head を拒否する。レビューの後に rebase すると head が変わり、レビューの記録が
+//!   使えずにもう 1 ラウンド要るので、origin を fetch して遅れを数え、あれば止める。止めた回を行に書くと、record-local-review が
+//!   その head でレビューしたと読むので、別のルールに分けず、行を書く前に見る。rebase の先が既定ブランチでないか、自分の
+//!   ブランチでないもの（`gh-merge-base` のあるブランチ、fork、HEAD の作者が別の人、引数が PR を指す呼び出し）と、fetch できない
+//!   ときは見ない
 //! - 呼び出しの結果は見ないので、対象を見つけられなかった回とエラーの回も数える
 
 use super::Rule;
@@ -153,6 +159,55 @@ pub(crate) fn round_ran_at(dir: &Path, head: &str) -> Option<(PathBuf, bool)> {
     Some((state_dir, found))
 }
 
+/// 引数が、worktree でなく PR（URL か番号）を指すか
+fn names_pull_request(args: &str) -> bool {
+    args.split(is_word_stop).any(|word| {
+        let number = word.strip_prefix('#').unwrap_or(word);
+        word.contains("/pull/")
+            || (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
+/// 自分のブランチが GitHub の origin の既定ブランチから遅れていれば、既定ブランチと遅れのコミットの数
+fn behind(dir: &Path, branch: &str) -> Option<(String, u64)> {
+    if !git::has_github_remote(dir) || git::is_fork(dir) {
+        return None;
+    }
+    let base = git::default_branch(dir).filter(|b| b.starts_with("origin/"))?;
+    let name = git::local_name(&base);
+    let stacked_on = git::git(
+        dir,
+        &["config", "--get", &format!("branch.{branch}.gh-merge-base")],
+    );
+    if branch == name || stacked_on.is_some_and(|b| b != name) {
+        return None;
+    }
+    let author = git::git(dir, &["log", "-1", "--format=%ae", "HEAD"]);
+    let me = git::git(dir, &["config", "--get", "user.email"]);
+    if me.is_some() && me != author {
+        return None;
+    }
+    git::git(dir, &["fetch", "-q", "origin"])?;
+    let count = git::git(dir, &["rev-list", "--count", &format!("HEAD..{base}")])?;
+    let count: u64 = count.trim().parse().ok()?;
+    (count > 0).then_some((base, count))
+}
+
+fn stale(dir: &Path, branch: &str, base: &str, count: u64) -> String {
+    let dir = dir.display();
+    format!(
+        "ブランチ {branch} は {base} より {count} コミット遅れています。/code-review の前に rebase してください。\
+         マージの hook は遅れたブランチを拒否し、レビューの後に rebase すると、head が変わってレビューをやり直すことになります。\n\
+         手順: 変更をコミットしてから、\n\
+         1. git -C \"{dir}\" rebase {base}\n\
+         2. その worktree で ~/.claude/skills/language-checks/scripts/run-checks.sh --base {base}\n\
+         3. push 済みなら git -C \"{dir}\" push --force-with-lease\n\
+         4. 同じ引数で /code-review を呼び直す\n\
+         ほかのブランチの上に積んだブランチなら、rebase せずに土台を記録すると、この検査の対象から外れます: \
+         git -C \"{dir}\" config branch.{branch}.gh-merge-base <土台のブランチ>"
+    )
+}
+
 fn context(branch: &str, round: usize) -> String {
     format!(
         "ブランチ {branch} のローカルの /code-review の {round} ラウンド目です（サブエージェントと親のラウンドの合計。rebase の後のラウンドも数えます）。\
@@ -174,7 +229,9 @@ impl Rule for CountReviewRounds {
             return Vec::new();
         }
         // 対象を書かない /code-review は cwd の差分を見る
-        let dir = first_directory(&input.args).unwrap_or_else(|| input.cwd.clone());
+        let named = first_directory(&input.args);
+        let is_pull_request = named.is_none() && names_pull_request(&input.args);
+        let dir = named.unwrap_or_else(|| input.cwd.clone());
         let branch = git::current_branch(&dir);
         if branch.is_empty() {
             return Vec::new();
@@ -182,6 +239,7 @@ impl Rule for CountReviewRounds {
         let Some(state_dir) = state_dir(&dir) else {
             return Vec::new();
         };
+        let _ = (is_pull_request, behind, stale);
         let path = state_dir.join(branch_file_name(&branch));
         let mut lines = live_rounds(&dir, &branch, &path);
         let head = git::git(&dir, &["rev-parse", "HEAD"]).unwrap_or_default();
@@ -478,5 +536,90 @@ mod tests {
         for _ in 0..3 {
             assert!(run(&review(&r)).is_empty());
         }
+    }
+
+    /// origin の main が `commits` 進んだ、GitHub のリモートのあるリポジトリ（origin はローカルの bare）
+    fn repo_behind(branch: &str, commits: usize) -> Repo {
+        let r = repo(branch);
+        let origin = r.dir.with_file_name("origin.git");
+        let origin = origin.to_str().unwrap();
+        git(&r.dir, &["init", "-q", "--bare", "-b", "main", origin]);
+        git(&r.dir, &["remote", "add", "origin", origin]);
+        git(&r.dir, &["remote", "add", "gh", "https://github.com/o/r"]);
+        git(&r.dir, &["config", "user.email", "t@example.com"]);
+        git(&r.dir, &["push", "-q", "origin", "main"]);
+        git(&r.dir, &["fetch", "-q", "origin"]);
+        // ほかのセッションのマージのように、手元の追跡ブランチを変えずに origin だけを進める
+        let other = r.dir.with_file_name("other-clone");
+        git(&r.dir, &["clone", "-q", origin, other.to_str().unwrap()]);
+        git(&other, &["config", "core.hooksPath", "/nonexistent/hooks"]);
+        for n in 0..commits {
+            commit(&other, &format!("on-main-{n}"));
+        }
+        git(&other, &["push", "-q", "origin", "main"]);
+        r
+    }
+
+    fn denial(input: &Input) -> Option<String> {
+        run(input).into_iter().find_map(|f| match f {
+            Finding::Deny(s) => Some(s),
+            _ => None,
+        })
+    }
+
+    #[ignore = "RED: 判定をまだ入れていない"]
+    #[test]
+    fn a_branch_behind_the_default_branch_is_denied_until_rebased() {
+        let r = repo_behind("feat/x", 2);
+        let text = denial(&review(&r)).expect("遅れていれば止めるはず");
+        for part in [
+            "feat/x",
+            "origin/main より 2 コミット",
+            "rebase origin/main",
+        ] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+        // 止めた回は、レビューしたと読まれないよう、数えない
+        let (_, files) = rounds(&r.dir).unwrap();
+        assert!(files.is_empty());
+        git(&r.dir, &["rebase", "-q", "origin/main"]);
+        assert!(round(&review(&r)).contains("1 ラウンド目"));
+    }
+
+    #[test]
+    fn a_branch_that_is_not_mine_or_not_on_the_default_branch_is_not_checked() {
+        let stacked = repo_behind("feat/top", 1);
+        let key = "branch.feat/top.gh-merge-base";
+        git(&stacked.dir, &["config", key, "feat/base"]);
+        round(&review(&stacked));
+
+        let other = repo_behind("feat/theirs", 1);
+        git(&other.dir, &["config", "user.email", "me@example.com"]);
+        round(&review(&other));
+
+        let fork = repo_behind("feat/fork", 1);
+        let url = "https://github.com/up/r";
+        git(&fork.dir, &["remote", "add", "upstream", url]);
+        round(&review(&fork));
+    }
+
+    #[ignore = "RED: 判定をまだ入れていない"]
+    #[test]
+    fn a_review_of_a_pull_request_does_not_check_the_branch_of_cwd() {
+        let r = repo_behind("feat/x", 1);
+        for args in ["high 12", "high #12", "high https://github.com/o/r/pull/12"] {
+            round(&skill("code-review", args, &r.dir));
+        }
+        assert!(denial(&skill("code-review", "high", &r.dir)).is_some());
+    }
+
+    #[test]
+    fn a_failed_fetch_does_not_stop_the_review() {
+        let r = repo_behind("feat/x", 1);
+        git(
+            &r.dir,
+            &["remote", "set-url", "origin", "/nonexistent/r.git"],
+        );
+        round(&review(&r));
     }
 }
