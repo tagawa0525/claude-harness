@@ -65,6 +65,8 @@ git -C <リポジトリ> log --format='%h %(trailers:key=Claude-Session)' <base>
   片付け、マージ、rebase は行わない）。同じトピックなら続け、止めない別のトピックは issue に書いて今のトピックに戻り、止める別の
   トピックは issue に書いて報告して止まる
 - 依頼の「変える範囲」の中で変え、範囲の外を変えたものは報告で分けて書く
+- 複数行のコードと文書は Edit と Write で書く（Windows の Bash に渡すヒアドキュメントやスクリプトの中の、2 つ以上並んだ
+  バックスラッシュは、届く前に崩れるので hook が止め、同じ呼び出しのほかのコマンドも実行されない）
 - 一時ファイルと退避は `<scratchpad>/<ブランチ名>/` の下に置く（scratchpad は親とほかのサブエージェントと共有）
 
 ### 5. コミットする
@@ -73,6 +75,8 @@ git -C <リポジトリ> log --format='%h %(trailers:key=Claude-Session)' <base>
   `Refs:` を付ける（書式はリポジトリの規則に従う）
 - 依頼か system-reminder で指定された trailer を末尾に付ける。`Co-Authored-By:` のモデル名は、コミットする自分のモデル
   （system-reminder のもの）にする（依頼が書いたモデル名は親のもの）
+- ステージはファイルを指定し（`git add <file>...`）、メッセージは `git commit -F - <<'EOF'` で直接渡す（`git add -A` と、同じ
+  呼び出しの中で書いたファイルを渡す `git commit -F <file>` は hook が止める）
 - hook に止められたら、示された修正方法に従う。直せなければ、迂回せず（文言や書き方を変えない、エスケープを付けない）報告に
   書いて止まる
 
