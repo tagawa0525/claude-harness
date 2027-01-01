@@ -1052,6 +1052,30 @@ out=$(run_hook pre-merge-check "${MERGE_CMD/gh pr merge 1/gh pr merge feat/x}")
 assert_eq allow "$(decision "$out")"
 assert_contains "$(cat "$FAKE_GH_LOG")" "repos/octo/repo/pulls/34/reviews"
 
+it "pre-merge-check: 変数やコマンド置換で渡した PR は、URL をそのまま書くことだけを示して止める"
+make_fake_gh_merge 'echo 0' 'echo abc'
+# shellcheck disable=SC2016  # 展開前のコマンド文字列をそのまま hook に渡す
+for form in 'U=https://github.com/example/heredoc/pull/1; gh pr merge $U' 'gh pr merge "$(gh pr view --json url -q .url)"' \
+  'for U in 1 2; do gh pr merge $U'; do
+  end=''
+  [[ "$form" == for* ]] && end='; done'
+  out=$(run_hook pre-merge-check "$form --merge --subject x --body x$end")
+  assert_eq deny "$(decision "$out")"
+  assert_contains "$(reason "$out")" "URL をそのまま書いて"
+  assert_not_contains "$(reason "$out")" "前にあるコマンド"
+  # 本文の形の誤りも同時に示し、打ち直しを 1 度で済ませる
+  assert_contains "$(reason "$out")" "## Why"
+  assert_not_contains "$(reason "$out")" "ネットワーク"
+done
+
+it "pre-merge-check: 変数で渡した PR を止めるときも、実行されなかった前のコマンドと、単独の --help の形を示す"
+# shellcheck disable=SC2016  # 展開前のコマンド文字列をそのまま hook に渡す
+out=$(run_hook pre-merge-check 'touch /nonexistent-dir/body.md && gh pr merge $U --merge --subject x --body-file /nonexistent-dir/body.md')
+assert_contains "$(reason "$out")" "（touch）"
+# shellcheck disable=SC2016
+out=$(run_hook pre-merge-check 'gh pr merge $U --help')
+assert_contains "$(reason "$out")" "gh pr merge --help"
+
 it "pre-merge-check: -R と URL の両方があれば、どちらも gh pr view に渡して gh の解いた PR を検査する"
 make_fake_gh_merge_selector '-R a/b https://github.com/octo/repo/pull/34'
 out=$(run_hook pre-merge-check "${MERGE_CMD/gh pr merge 1/gh pr merge -R a/b https://github.com/octo/repo/pull/34}")
